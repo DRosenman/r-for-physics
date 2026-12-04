@@ -38,6 +38,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
 <link href="./01-install.html" rel="next">
+<link href="./logo.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -103,7 +104,11 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="./index.html" class="sidebar-logo-link">
+      <img src="./logo.svg" alt="" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./logo.svg" alt="" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">R for Physics</a> 
         <div class="sidebar-tools-main tools-wide">
@@ -301,8 +306,9 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
+
 <section id="preface" class="level1 unnumbered">
-<h1 class="unnumbered">Preface</h1>
+<h1 class="unnumbered">Preface</h1><p><img src="logo.svg" title="R for Physics" class="quarto-cover-image nolightbox img-fluid" alt="R for Physics hex logo: a blue R at the center of three electron orbits"></p>
 <p>This is the R a physics student needs, and not much more. It is meant to be read in an afternoon or two, with RStudio open next to it. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a lab report.</p>
 <p>R suits physics coursework for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.</p>
 <p>Python and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over.</p>
