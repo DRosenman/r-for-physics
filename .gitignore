@@ -1,0 +1,11 @@
+_book/
+.quarto/
+*.log
+*.aux
+*.toc
+
+/.quarto/
+**/*.quarto_ipynb
+.Rhistory
+.RData
+.Rproj.user/

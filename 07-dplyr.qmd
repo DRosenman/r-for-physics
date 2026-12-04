@@ -1,0 +1,219 @@
+# Transforming Data with dplyr {#sec-dplyr}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Raw lab data is never the table you want. You timed ten swings, but you need the period. You took three trials, but you need their mean and some idea of how much they disagree. dplyr is the tidyverse package for getting from the first table to the second. It is built around a handful of functions, called verbs, that each do one job.
+
+Load the tidyverse and read the pendulum data into a tibble, as in @sec-tidyverse:
+
+```{r}
+library(tidyverse)
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE)
+pendulum
+```
+
+Every dplyr verb works the same way. The first argument is a data frame, the remaining arguments say what to do using bare column names (no `pendulum$`, no quotes), and the result is a new data frame. The original is never changed. If you want to keep a result, assign it to a name.
+
+## Keeping rows with filter()
+
+`filter()` keeps the rows where a condition is true. The conditions are the comparisons from @sec-vectors, written with column names:
+
+```{r}
+pendulum |>
+  filter(length_m == 0.5)
+```
+
+Combine conditions with `&` (and) or `|` (or). Separating conditions with a comma also means "and".
+
+```{r}
+pendulum |>
+  filter(length_m > 0.8 & trial == 1)
+```
+
+To match any of several values, `%in%` is tidier than a chain of `|`:
+
+```{r}
+pendulum |>
+  filter(length_m %in% c(0.2, 1.0), trial != 2)
+```
+
+## Keeping columns with select()
+
+`select()` keeps the columns you name, in the order you name them. A minus sign drops a column instead.
+
+```{r}
+pendulum |>
+  select(length_m, time_10_s)
+```
+
+`pendulum |> select(-trial)` gives the same table. A data logger will happily give you forty columns, and you will want five of them.
+
+`rename()` keeps every column and changes a name. The new name goes on the left:
+
+```{r}
+pendulum |>
+  rename(swing_time_s = time_10_s)
+```
+
+## Adding columns with mutate()
+
+`mutate()` adds new columns computed from existing ones. The period
+ is the time for ten swings divided by ten:
+
+```{r}
+pendulum <- pendulum |>
+  mutate(period_s = time_10_s / 10)
+```
+
+This is the first time the result has been assigned back to `pendulum`, so this is the first change that sticks.
+
+For small swings the period of a simple pendulum is $T = 2\pi\sqrt{L/g}$. Solve for $g$ and every row of the table becomes a measurement of the acceleration due to gravity:
+
+$$
+g = \frac{4\pi^2 L}{T^2}
+$$
+
+```{r}
+pendulum <- pendulum |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2)
+
+pendulum
+```
+
+A column created inside a `mutate()` call can be used later in the same call, so the two steps could have been one.
+
+## Sorting with arrange()
+
+`arrange()` sorts the rows, smallest first. Wrap a column in `desc()` to sort largest first:
+
+```{r}
+pendulum |>
+  arrange(desc(g_m_s2))
+```
+
+```{r}
+#| include: false
+g_range <- range(pendulum$g_m_s2)
+g_range
+```
+
+The largest single estimate of $g$ is `r sprintf("%.2f", g_range[2])` m/s² and the smallest, which `arrange(g_m_s2)` puts at the top, is `r sprintf("%.2f", g_range[1])` m/s². Nothing is wildly off, which is worth knowing before you average anything.
+
+## Collapsing rows with summarise()
+
+`summarise()` reduces a table to a single row of summary values. You name each summary and say how to compute it. The helper `n()` counts the rows.
+
+```{r}
+pendulum |>
+  summarise(
+    mean_g = mean(g_m_s2),
+    sd_g   = sd(g_m_s2),
+    n      = n()
+  )
+```
+
+More often you want one row per something: per length, per trial, per sample. The `.by` argument names the column that defines the groups, and `summarise()` then produces one row for each distinct value in it.
+
+```{r}
+pendulum |>
+  summarise(mean_time_10_s = mean(time_10_s), .by = length_m)
+```
+
+That is the job `aggregate()` did in @sec-data-frames, written so you can read it.
+
+::: {.callout-note title="group_by() in older code"}
+`.by` arrived in dplyr 1.1.0, in 2023. Code written before that, and plenty written since, does the same job with a separate step: `pendulum |> group_by(length_m) |> summarise(...)`. The results are the same. This book uses `.by` throughout.
+:::
+
+## The payoff: a summary table with uncertainties
+
+Three trials at each length give you three things: a best estimate of the period (the mean), a measure of the scatter between trials (the standard deviation $s$), and the uncertainty in the mean itself, the **standard error** $s/\sqrt{n}$. The standard error is the number that belongs after the $\pm$ in a lab report and on the error bars of a plot.
+
+One `summarise()` computes all of them. Start from the file so the whole calculation is in one place:
+
+```{r}
+pendulum_summary <- read_csv("data/pendulum.csv", show_col_types = FALSE) |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(
+    period_sd = sd(period_s),
+    n         = n(),
+    period_s  = mean(period_s),
+    period_se = period_sd / sqrt(n),
+    .by = length_m
+  ) |>
+  select(length_m, period_s, period_sd, period_se, n)
+
+pendulum_summary
+```
+
+Read it top to bottom: read the file, compute the period, then for each length compute the standard deviation, the count, the mean, and the standard error, and finally put the columns in a sensible order. The next two chapters and the report in @sec-reports all start by building `pendulum_summary`, with as many of these columns as they need.
+
+::: {.callout-warning title="Order matters inside summarise()"}
+Like `mutate()`, `summarise()` can use a summary it has just made, which is how `period_se` uses `period_sd` and `n`. It also means that once you write `period_s = mean(period_s)`, the name `period_s` refers to the mean, a single number, and `sd(period_s)` after that line would be `NA`. That is why the standard deviation is computed first here.
+:::
+
+```{r}
+#| include: false
+range(pendulum_summary$period_se)
+```
+
+The standard errors are a few milliseconds, from about 0.001 s to 0.004 s. Timing ten swings instead of one is what makes them that small.
+
+Now the result of the experiment. Each row of `pendulum_summary` gives an estimate of $g$, and the mean of the nine, with its standard error, is the answer:
+
+```{r}
+g_result <- pendulum_summary |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2) |>
+  summarise(
+    g_mean = mean(g_m_s2),
+    g_se   = sd(g_m_s2) / sqrt(n())
+  )
+
+g_result
+```
+
+The mean is 9.82 m/s² with a standard error of 0.006 m/s². Quoted to two decimal places that is $g = 9.82 \pm 0.01$ m/s², consistent with the standard value of 9.81 m/s². @sec-fitting gets $g$ the way most lab manuals ask for it, from the slope of a fitted line.
+
+## Counting with count()
+
+`count()` is a shortcut for the most common summary of all, the number of rows in each group. It is a good check that the data has the shape you think it has:
+
+```{r}
+pendulum |>
+  count(trial)
+```
+
+Nine measurements in each trial, so nothing is missing.
+
+## Joining two tables
+
+Sometimes the information you need is in a second table. Suppose the short strings were swung at bench A and the long ones at bench B, and that was written down separately:
+
+```{r}
+benches <- tibble(
+  length_m = c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+  bench    = c("A", "A", "A", "A", "B", "B", "B", "B", "B")
+)
+
+pendulum_summary |>
+  left_join(benches, by = "length_m") |>
+  select(length_m, period_s, bench)
+```
+
+`left_join()` keeps every row of the left-hand table and attaches the matching columns from the right-hand one, matching rows on the **key** column named in `by`. A row with no match gets `NA`.
+
+## Saving the result
+
+`write_csv()` is readr's counterpart to `read_csv()`. It never writes row names, so there is nothing to switch off:
+
+```{r}
+#| eval: false
+write_csv(pendulum_summary, "data/pendulum_summary.csv")
+```
+
+You now have a table of periods with uncertainties, built by a short script you can rerun whenever the data changes. @sec-ggplot2 turns it into a plot, error bars included.
+

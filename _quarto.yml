@@ -1,0 +1,83 @@
+project:
+  type: book
+  output-dir: _book
+  resources:
+    - CNAME        # tells GitHub Pages the custom domain on every publish
+    - data/*.csv   # the book's data sets, downloadable from the site
+
+book:
+  title: "R for Physics"
+  subtitle: "A Whirlwind Tour of R for Physics Students"
+  author: "Dave Rosenman"
+  site-url: https://rforphysics.daverosenman.com
+  repo-url: https://github.com/DRosenman/r-for-physics
+  repo-actions: [edit, issue]
+  search: true
+  sidebar:
+    style: docked
+    collapse-level: 1
+    tools:
+      - icon: github
+        href: https://github.com/DRosenman
+        text: GitHub
+      - icon: book
+        href: https://orbit-r.com
+        text: orbitr documentation
+      - icon: person-circle
+        href: https://daverosenman.com
+        text: About the author
+  page-footer:
+    left: "Copyright 2026 [Dave Rosenman](about.qmd). Free to read under CC BY-NC-ND 4.0."
+    center: "[orbit-r.com](https://orbit-r.com) · [book.orbit-r.com](https://book.orbit-r.com) · [daverosenman.com](https://daverosenman.com)"
+    right: "Built with [Quarto](https://quarto.org)."
+  chapters:
+    - index.qmd
+    - part: "Getting Started"
+      chapters:
+        - 01-install.qmd
+        - 02-calculator.qmd
+    - part: "Base R"
+      chapters:
+        - 03-vectors.qmd
+        - 04-functions.qmd
+        - 05-data-frames.qmd
+    - part: "The Tidyverse"
+      chapters:
+        - 06-tidyverse.qmd
+        - 07-dplyr.qmd
+        - 08-ggplot2.qmd
+        - 09-fitting.qmd
+    - part: "Doing Physics"
+      chapters:
+        - 10-simulation.qmd
+        - 11-orbitr.qmd
+        - 12-lab-reports.qmd
+        - 13-where-next.qmd
+  appendices:
+    - about.qmd
+
+# Every chapter is executed with R/knitr. `freeze: auto` caches results so a
+# chapter is only re-run when its source changes. Commit _freeze/ so the site
+# can be published from CI without R installed.
+execute:
+  freeze: auto
+  echo: true
+  warning: false
+  message: false
+
+callout-icon: false
+code-overflow: wrap
+number-depth: 2
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    fig-width: 7
+    fig-height: 4.5
+    code-copy: true
+    code-tools: false
+    smooth-scroll: true
+    link-external-newwindow: true
