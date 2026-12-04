@@ -1,0 +1,1118 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "R for Physics",
+    "section": "",
+    "text": "Preface\nThis is the R a physics student needs, and not much more. It is meant to be read in an afternoon or two, with RStudio open next to it. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a lab report.\nR suits physics coursework for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.\nPython and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over.\nThe format is borrowed, with gratitude, from Jake VanderPlas’s A Whirlwind Tour of Python: short chapters, one idea each, lots of small examples.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "index.html#who-this-book-is-for",
+    "href": "index.html#who-this-book-is-for",
+    "title": "R for Physics",
+    "section": "Who this book is for",
+    "text": "Who this book is for\nPhysics undergraduates who have never used R. You do not need to have programmed before. You do need first-year mechanics and calculus, and it helps to have written a lab report by hand or in a spreadsheet, because then you already know the problem this book solves.\nIf you program in another language, you can read it faster. Skim the early chapters and slow down at 6  Meet the Tidyverse.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "index.html#what-is-in-this-book",
+    "href": "index.html#what-is-in-this-book",
+    "title": "R for Physics",
+    "section": "What is in this book",
+    "text": "What is in this book\nGetting Started installs R and RStudio (1  Installing R and RStudio) and uses R as a calculator for constants, units, and formulas (2  R as a Calculator).\nBase R covers the language itself: vectors, which hold a set of measurements (3  Vectors), writing your own functions, decisions, and loops (4  Functions, Decisions, and Loops), and data frames, R’s tables (5  Data Frames).\nThe Tidyverse is the set of packages most R users reach for first. 6  Meet the Tidyverse introduces it, 7  Transforming Data with dplyr transforms and summarizes tables, 8  Plotting with ggplot2 plots them, and 9  Fitting Models to Lab Data fits straight lines and curves to lab data and reads off the uncertainties.\nDoing Physics puts it to work. 10  Simulating Motion steps equations of motion forward in time, 11  Orbits with orbitr simulates orbits with my orbitr package, 12  Lab Reports with Quarto writes a lab report in Quarto, and 13  Where to Go Next says what to read after this.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "index.html#what-you-need",
+    "href": "index.html#what-you-need",
+    "title": "R for Physics",
+    "section": "What you need",
+    "text": "What you need\n\nA computer running Windows, macOS, or Linux.\nR, version 4.1 or later, and RStudio. Both are free.\nThe tidyverse, broom, and orbitr packages.\nTwo small data files, pendulum.csv and cooling.csv, which are simulated lab measurements. They live at https://rforphysics.daverosenman.com/data/pendulum.csv and https://rforphysics.daverosenman.com/data/cooling.csv.\n\n1  Installing R and RStudio walks through installing the software and downloading the files.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "index.html#how-the-code-works",
+    "href": "index.html#how-the-code-works",
+    "title": "R for Physics",
+    "section": "How the code works",
+    "text": "How the code works\nCode appears in shaded blocks, with its output directly below. Every number and every figure in this book was produced by the code next to it when the book was built, so if you run the same code you should get the same result.\nType the code rather than copying it. You will make typos, and reading the error messages they produce is part of learning the language. Then change something, a length, a mass, a time step, and see what happens.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "index.html#where-this-book-stops",
+    "href": "index.html#where-this-book-stops",
+    "title": "R for Physics",
+    "section": "Where this book stops",
+    "text": "Where this book stops\nThis is a tour, and it leaves a great deal out. For the rest of the tidyverse, read R for Data Science (https://r4ds.hadley.nz), which is free online. For the physics and numerical methods behind orbit simulation, my longer book Orbital Mechanics with R (https://book.orbit-r.com) picks up where 11  Orbits with orbitr ends. 13  Where to Go Next has the fuller list.",
+    "crumbs": [
+      "Preface"
+    ]
+  },
+  {
+    "objectID": "01-install.html",
+    "href": "01-install.html",
+    "title": "1  Installing R and RStudio",
+    "section": "",
+    "text": "1.1 Installing R\nYou need two programs, both free, installed in this order. R is the language. RStudio is the editor you will actually open: a window for writing R code, running it, and looking at the results. RStudio does nothing without R underneath it, which is why R goes first.\nGo to https://cran.r-project.org. The links for the three operating systems are at the top of the page.\nThis book assumes R 4.1 or later. Anything you download today is far newer than that.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#installing-r",
+    "href": "01-install.html#installing-r",
+    "title": "1  Installing R and RStudio",
+    "section": "",
+    "text": "Windows. Click “Download R for Windows”, then “base”, then the large download link at the top. Run the installer and accept every default.\nmacOS. Click “Download R for macOS”. There are two .pkg installers. Pick the one labeled for Apple silicon (arm64) if your Mac has an M-series chip, and the Intel (x86_64) one otherwise. Apple menu, then About This Mac, tells you which you have. Open the .pkg and click through.\nLinux. Use your package manager. On Ubuntu that is sudo apt install r-base.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#installing-rstudio",
+    "href": "01-install.html#installing-rstudio",
+    "title": "1  Installing R and RStudio",
+    "section": "1.2 Installing RStudio",
+    "text": "1.2 Installing RStudio\nGo to https://posit.co/download/rstudio-desktop/. The page detects your operating system and offers one download button for RStudio Desktop. Install it like any other program. It finds your R installation by itself.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#the-four-panes",
+    "href": "01-install.html#the-four-panes",
+    "title": "1  Installing R and RStudio",
+    "section": "1.3 The four panes",
+    "text": "1.3 The four panes\nOpen RStudio. The window is divided into panes, each with tabs along its top.\n\nConsole, on the left. This is R itself. You type a line at the &gt; prompt, press Enter, and R answers.\nSource, top left, above the Console. This is the text editor for your files. It only appears once a file is open, so on first launch the Console fills the whole left side.\nEnvironment, top right. A list of every object you have created in this session, with its value. It is empty now.\nFiles, Plots, Packages, Help, bottom right. A file browser, the place figures appear, the list of installed packages, and the documentation viewer.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#a-first-command",
+    "href": "01-install.html#a-first-command",
+    "title": "1  Installing R and RStudio",
+    "section": "1.4 A first command",
+    "text": "1.4 A first command\nClick in the Console, type 2 + 2, and press Enter.\n\n2 + 2\n#&gt; [1] 4\n\nIn this book, code sits in a shaded box and R’s reply is shown below it after #&gt;. Your Console shows the reply without the #&gt;.\nThe answer is 4. The [1] in front of it is a counter: it says that this line of output begins with the first element of the result. It earns its place in Chapter 3, where results have hundreds of elements.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#scripts",
+    "href": "01-install.html#scripts",
+    "title": "1  Installing R and RStudio",
+    "section": "1.5 Scripts",
+    "text": "1.5 Scripts\nThe Console forgets. Close RStudio and whatever you typed is gone. Work you want to keep goes in a script, a plain text file of R commands.\nFrom the menu bar choose File, then New File, then R Script. An empty tab called “Untitled1” opens in the Source pane. Type these lines into it.\n\n# Period of a 1 m pendulum, in seconds\n2 * pi * sqrt(1 / 9.81)\n#&gt; [1] 2.006067\n\nPut the cursor on the second line and press Ctrl+Enter (Cmd+Enter on a Mac). RStudio sends that line to the Console and runs it. Select several lines first and the same keys run all of them. A 1 m pendulum takes about 2.006 s per full swing. pi is built in and sqrt() takes a square root. Chapter 2 covers both.\nThe first line is a comment. R ignores everything from a # to the end of the line, so comments are notes to the reader, who is usually you in three weeks.\nSave with Ctrl+S (Cmd+S) and give the file a name ending in .R, such as pendulum.R. The script is the record of what you did. The Console is for trying things out.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#projects",
+    "href": "01-install.html#projects",
+    "title": "1  Installing R and RStudio",
+    "section": "1.6 Projects",
+    "text": "1.6 Projects\nA script needs to know where its data files are. RStudio’s answer is the project: one folder for one course or one lab, holding the scripts, the data, and the figures together.\nChoose File, then New Project. In the dialog pick New Directory, then New Project. Type a directory name such as physics-lab, choose where it should live, and click Create Project. RStudio restarts inside the new folder. It contains a file ending in .Rproj. Double-click that file in future to reopen the project.\nR now looks for files starting from the project folder. A path like \"data/pendulum.csv\" means “the file pendulum.csv in the data folder of this project”, and it keeps meaning that on a lab partner’s computer. You never have to type C:/Users/....\nThe book uses two small data sets. Run these lines in the Console once to create a data folder in your project and download both files into it.\n\ndir.create(\"data\")\ndownload.file(\"https://rforphysics.daverosenman.com/data/pendulum.csv\",\n              \"data/pendulum.csv\")\ndownload.file(\"https://rforphysics.daverosenman.com/data/cooling.csv\",\n              \"data/cooling.csv\")\n\nClick the data folder in the Files tab to confirm they arrived. They are used from Chapter 5 onward.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#packages",
+    "href": "01-install.html#packages",
+    "title": "1  Installing R and RStudio",
+    "section": "1.7 Packages",
+    "text": "1.7 Packages\nMost of what this book uses after Chapter 5 comes from packages, add-ons that anyone can write and publish. Installing one downloads it to your computer. You do this once.\n\ninstall.packages(c(\"tidyverse\", \"broom\", \"orbitr\"))\n\nThis takes a few minutes and prints a great deal of text. The tidyverse is a collection of packages for data and plotting, broom tidies up the results of fits, and orbitr simulates gravitational systems.\n\n\n\n\n\n\nNoteWindows and Rtools\n\n\n\nOn Windows, R may print a warning that Rtools is required. It is not required for these packages. Rtools is for building packages from source code, and these arrive already built. Ignore the message.\n\n\nAn installed package is not yet available. You load it with library() at the start of every session, which in practice means at the top of every script.\n\nlibrary(tidyverse)\n\nNote the difference: quotes in install.packages(), none in library().",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#getting-help",
+    "href": "01-install.html#getting-help",
+    "title": "1  Installing R and RStudio",
+    "section": "1.8 Getting help",
+    "text": "1.8 Getting help\nType a question mark followed by a function’s name.\n\n?sqrt\n\nThe Help tab opens the documentation for sqrt(). Every help page has the same layout: a description, the arguments, and runnable examples at the bottom, which are often the fastest way in.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "01-install.html#reading-error-messages",
+    "href": "01-install.html#reading-error-messages",
+    "title": "1  Installing R and RStudio",
+    "section": "1.9 Reading error messages",
+    "text": "1.9 Reading error messages\nYou will see error messages daily, and so does everyone else who uses R. An error stops the command that caused it and breaks nothing else. Read the message, fix the line, run it again. Three errors account for most of a beginner’s first week.\n\nsquareroot(16)\n#&gt; Error in `squareroot()`:\n#&gt; ! could not find function \"squareroot\"\n\nR knows no function by that name. Either it is misspelled, as here, or it lives in a package you have not loaded with library().\n\nlength_m\n#&gt; Error:\n#&gt; ! object 'length_m' not found\n\nR knows no object by that name. You have not created it yet, or you created it with a different spelling. R is case-sensitive, so Length_m and length_m are different names.\nThe third is a typing error.\n\n2 * pi sqrt(1 / 9.81)\n#&gt; Error in parse(text = input): &lt;text&gt;:1:8: unexpected symbol\n#&gt; 1: 2 * pi sqrt\n#&gt;            ^\n\n“Unexpected symbol” means R met something that cannot come next. The message quotes the line up to the point where R gave up, so the mistake is at or just before the end of the quoted text. Here a * is missing between pi and sqrt. Missing commas and unclosed brackets produce relatives of this message.\n\n\n\n\n\n\nTipThe + prompt\n\n\n\nIf the Console shows + instead of &gt;, R thinks your command is unfinished, usually because of an unclosed bracket or quote. Press Esc to cancel and start the line again.\n\n\nThe setup is finished. Chapter 2 starts using R for what it does best on day one: arithmetic with physical quantities.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Installing R and RStudio</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html",
+    "href": "02-calculator.html",
+    "title": "2  R as a Calculator",
+    "section": "",
+    "text": "2.1 Arithmetic\nThe quickest way to start using R is to treat it as a calculator that never loses your working. Everything here can be typed straight into the Console from Chapter 1.\nThe four basic operators are what you would guess, and ^ raises to a power.\n3 + 4\n#&gt; [1] 7\n10 - 2.5\n#&gt; [1] 7.5\n6 * 7\n#&gt; [1] 42\n9.81 / 2\n#&gt; [1] 4.905\n2^10\n#&gt; [1] 1024\nSpaces around operators are optional. Two more operators are worth knowing. %/% is integer division and %% gives the remainder. A stopwatch reading of 200 seconds is 3 whole minutes with 20 seconds left over:\n200 %/% 60\n#&gt; [1] 3\n200 %% 60\n#&gt; [1] 20\nR follows the usual order of operations: powers first, then multiplication and division, then addition and subtraction. Parentheses override it, exactly as on paper.\n2 + 3 * 4\n#&gt; [1] 14\n(2 + 3) * 4\n#&gt; [1] 20\n-2^2\n#&gt; [1] -4\n(-2)^2\n#&gt; [1] 4\nThe third line catches people. The power is applied before the minus sign, so -2^2 is \\(-(2^2)\\). When in doubt, add parentheses.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#scientific-notation",
+    "href": "02-calculator.html#scientific-notation",
+    "title": "2  R as a Calculator",
+    "section": "2.2 Scientific notation",
+    "text": "2.2 Scientific notation\nPhysics is full of numbers that are too large or too small to type out. Write them with e, which means “times ten to the power of”.\n\n3e8\n#&gt; [1] 3e+08\n6.674e-11\n#&gt; [1] 6.674e-11\n1.5e3 * 2e-3\n#&gt; [1] 3\n\nSo 3e8 is \\(3 \\times 10^8\\) and 6.674e-11 is \\(6.674 \\times 10^{-11}\\). R prints in this notation too, whenever that is the shorter way to write a number.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#built-in-functions-and-pi",
+    "href": "02-calculator.html#built-in-functions-and-pi",
+    "title": "2  R as a Calculator",
+    "section": "2.3 Built-in functions and pi",
+    "text": "2.3 Built-in functions and pi\nThe usual mathematical functions are built in. You call one by writing its name followed by its input in parentheses.\n\nsqrt(2)\n#&gt; [1] 1.414214\nexp(1)\n#&gt; [1] 2.718282\nlog(100)\n#&gt; [1] 4.60517\nlog10(100)\n#&gt; [1] 2\n\nNotice that log() is the natural logarithm, the one your textbook writes as \\(\\ln\\). For base 10, use log10().\nThe constant pi is built in, and the trigonometric functions take angles in radians, not degrees.\n\npi\n#&gt; [1] 3.141593\nsin(pi / 2)\n#&gt; [1] 1\nsin(90)\n#&gt; [1] 0.8939967\n\nsin(90) is the sine of 90 radians, which is not what anyone launching a projectile at 90 degrees wants. To convert degrees to radians, multiply by pi / 180:\n\nsin(30 * pi / 180)\n#&gt; [1] 0.5\ncos(60 * pi / 180)\n#&gt; [1] 0.5\n\nBoth are one half, as they should be.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#storing-values-with-names",
+    "href": "02-calculator.html#storing-values-with-names",
+    "title": "2  R as a Calculator",
+    "section": "2.4 Storing values with names",
+    "text": "2.4 Storing values with names\nA calculation is more useful when you can keep the result. The assignment arrow &lt;- stores a value under a name. Type it as a less-than sign and a hyphen, or press Alt and the minus key in RStudio (Option and minus on a Mac).\n\nmass_kg &lt;- 0.145\nspeed_m_s &lt;- 40\n\nAssignment prints nothing. To see a value, type its name. To use it, put the name in a calculation. This is the kinetic energy, \\(\\frac{1}{2}mv^2\\), of a baseball thrown at 40 m/s:\n\nmass_kg\n#&gt; [1] 0.145\nkinetic_energy_j &lt;- 0.5 * mass_kg * speed_m_s^2\nkinetic_energy_j\n#&gt; [1] 116\n\nThat is 116 joules. Every name you create also shows up in RStudio’s Environment pane.\nNames can contain letters, digits, underscores, and dots, and should start with a letter. They cannot contain spaces, and they are case-sensitive, as the object not found error in Chapter 1 showed.\nThis book writes names in lowercase with underscores between words, a style called snake_case, and puts the unit at the end: mass_kg, speed_m_s, length_m. R knows nothing about units. It will happily add meters to seconds. The name is the only place the unit lives, so it is worth the extra letters.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#function-arguments",
+    "href": "02-calculator.html#function-arguments",
+    "title": "2  R as a Calculator",
+    "section": "2.5 Function arguments",
+    "text": "2.5 Function arguments\nThe inputs to a function are called arguments. Many functions take more than one, separated by commas, and each argument has a name. round() takes a number and how many decimal places to keep; signif() takes a number and how many significant figures to keep.\n\nround(kinetic_energy_j / 3, digits = 2)\n#&gt; [1] 38.67\nsignif(299792458, digits = 3)\n#&gt; [1] 3e+08\nround(2.71828, 2)\n#&gt; [1] 2.72\n\nYou can leave the name out, as in the last line, and R matches the arguments by position. Naming them makes code easier to read, and this book usually names everything after the first argument. The help page, ?round, lists a function’s arguments.\nRounding is for the number you report at the end. Keep full precision in the stored values and round only what you print.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#three-short-calculations",
+    "href": "02-calculator.html#three-short-calculations",
+    "title": "2  R as a Calculator",
+    "section": "2.6 Three short calculations",
+    "text": "2.6 Three short calculations\nNames and scientific notation together make a formula read almost as it does on paper. Newton’s law of gravitation, \\(F = G m_1 m_2 / r^2\\), gives the force between the Earth and the Moon:\n\ngravitational_constant &lt;- 6.674e-11   # N m^2 / kg^2\nmass_earth_kg &lt;- 5.972e24\nmass_moon_kg &lt;- 7.348e22\ndistance_m &lt;- 3.844e8                 # average Earth-Moon distance\n\nforce_n &lt;- gravitational_constant * mass_earth_kg * mass_moon_kg / distance_m^2\nforce_n\n#&gt; [1] 1.982022e+20\n\nAbout \\(2 \\times 10^{20}\\) newtons.\nA ball launched at speed \\(v_0\\) and angle \\(\\theta\\) above level ground lands a distance \\(R = v_0^2 \\sin(2\\theta) / g\\) away, ignoring air resistance. The angle has to be converted to radians first.\n\nlaunch_speed_m_s &lt;- 20\nlaunch_angle_deg &lt;- 30\ng &lt;- 9.81                             # m/s^2\n\nlaunch_angle_rad &lt;- launch_angle_deg * pi / 180\nrange_m &lt;- launch_speed_m_s^2 * sin(2 * launch_angle_rad) / g\nrange_m\n#&gt; [1] 35.31194\nround(range_m, digits = 1)\n#&gt; [1] 35.3\n\nTo try a different angle, change launch_angle_deg and run the lines again. That is the advantage over a pocket calculator: the working is written down and can be rerun.\nThe third calculation is the baseball’s kinetic energy from earlier. Here it is converted to electron volts, a unit no sports broadcaster uses:\n\nkinetic_energy_j / 1.602e-19          # in electron volts\n#&gt; [1] 7.240949e+20",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#comparisons-and-logical-values",
+    "href": "02-calculator.html#comparisons-and-logical-values",
+    "title": "2  R as a Calculator",
+    "section": "2.7 Comparisons and logical values",
+    "text": "2.7 Comparisons and logical values\nComparison operators ask a yes-or-no question and return TRUE or FALSE. They are &lt;, &gt;, &lt;=, &gt;=, == for “is equal to”, and != for “is not equal to”.\n\nrange_m &gt; 30\n#&gt; [1] TRUE\nlaunch_angle_deg == 30\n#&gt; [1] TRUE\nmass_moon_kg != mass_earth_kg\n#&gt; [1] TRUE\n\nTesting equality takes two equals signs. A single = means something else in R, and mixing them up is a common early mistake.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#floating-point",
+    "href": "02-calculator.html#floating-point",
+    "title": "2  R as a Calculator",
+    "section": "2.8 Floating point",
+    "text": "2.8 Floating point\nR stores numbers in binary with about 16 significant digits, so most decimal values are held with a tiny rounding error. Those errors show up when you test for exact equality:\n\nsqrt(2)^2\n#&gt; [1] 2\nsqrt(2)^2 == 2\n#&gt; [1] FALSE\nsqrt(2)^2 - 2\n#&gt; [1] 4.440892e-16\n\nThe printed value looks like 2, but it differs from 2 around the sixteenth decimal place. Every programming language does this. To ask whether two numbers are equal for practical purposes, use all.equal(), wrapped in isTRUE() so that the answer is always a plain TRUE or FALSE:\n\nisTRUE(all.equal(sqrt(2)^2, 2))\n#&gt; [1] TRUE\n\nIt bites in ordinary calculations too. The baseball’s kinetic energy printed as 116, but 0.145 has no exact binary form:\n\nkinetic_energy_j == 116\n#&gt; [1] FALSE\nisTRUE(all.equal(kinetic_energy_j, 116))\n#&gt; [1] TRUE\n\n\n\n\n\n\n\nWarningDo not test measured or calculated numbers with ==\n\n\n\nUse == for whole numbers you typed in and for text. For anything that came out of a calculation, compare with isTRUE(all.equal(a, b)), or check that the difference is smaller than some tolerance you choose.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "02-calculator.html#types-of-values",
+    "href": "02-calculator.html#types-of-values",
+    "title": "2  R as a Calculator",
+    "section": "2.9 Types of values",
+    "text": "2.9 Types of values\nEvery value in R has a type, and three of them cover almost everything in this book. Numbers are numeric. Text, written inside quotation marks, is character. The values TRUE and FALSE are logical. The function class() tells you which one you have.\n\nclass(9.81)\n#&gt; [1] \"numeric\"\nclass(\"pendulum\")\n#&gt; [1] \"character\"\nclass(TRUE)\n#&gt; [1] \"logical\"\nclass(range_m &gt; 30)\n#&gt; [1] \"logical\"\n\nThe quotation marks matter. \"9.81\" is text that happens to look like a number, and R will refuse to do arithmetic with it. TRUE and FALSE are written in capitals, with no quotation marks.\nSo far every name has held a single number. A real experiment produces many: ten timings, fifty positions. R’s answer to that is the vector, which is the subject of Chapter 3.",
+    "crumbs": [
+      "Getting Started",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>R as a Calculator</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html",
+    "href": "03-vectors.html",
+    "title": "3  Vectors",
+    "section": "",
+    "text": "3.1 Making vectors\nIn Chapter 2 every name held one number. Physics rarely works that way. You take five readings of a period, or you want the height of a ball at fifty instants, and you want to treat the whole set as one thing. R’s basic object for that is the vector: an ordered sequence of values of the same type. A single number in R is just a vector of length one, which is why every result so far has printed with a [1] in front of it.\nc() combines values into a vector. Here are five stopwatch readings of a pendulum’s period, in seconds:\nperiod_s &lt;- c(2.01, 1.98, 2.05, 1.99, 2.03)\nperiod_s\n#&gt; [1] 2.01 1.98 2.05 1.99 2.03\nlength(period_s)\n#&gt; [1] 5\nTyping values by hand is fine for measurements. For regularly spaced values, such as a time axis, use seq(). Give it a start, an end, and either a step (by) or a number of points (length.out):\nseq(from = 0, to = 2.5, by = 0.5)\n#&gt; [1] 0.0 0.5 1.0 1.5 2.0 2.5\nseq(from = 0, to = 1, length.out = 5)\n#&gt; [1] 0.00 0.25 0.50 0.75 1.00\nFor steps of exactly one there is a shorthand, the colon, and rep() repeats things:\n1:10\n#&gt;  [1]  1  2  3  4  5  6  7  8  9 10\nrep(9.81, times = 3)\n#&gt; [1] 9.81 9.81 9.81",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#arithmetic-on-whole-vectors",
+    "href": "03-vectors.html#arithmetic-on-whole-vectors",
+    "title": "3  Vectors",
+    "section": "3.2 Arithmetic on whole vectors",
+    "text": "3.2 Arithmetic on whole vectors\nThis is the idea that makes R read like physics notation. Arithmetic on a vector applies to every element at once. Throw a ball straight up at 12 m/s, and its height is \\(y(t) = v_0 t - \\tfrac{1}{2} g t^2\\). To get the height at a whole set of times, write the formula once:\n\ng &lt;- 9.81      # m/s^2\nv0 &lt;- 12       # m/s\n\nt &lt;- seq(from = 0, to = 3, by = 0.5)\ny &lt;- v0 * t - g * t^2 / 2\ny\n#&gt; [1]  0.00000  4.77375  7.09500  6.96375  4.38000 -0.65625 -8.14500\n\nThere is no loop. t has seven elements, so y has seven elements, one height for each time. The functions from Chapter 2 work the same way: sqrt(t) and sin(t) return a result for every element.\nNotice that v0 * t multiplied a single number by a vector of seven. R stretched the single number to match, a rule called recycling. With a single number this is what you want. With two vectors of different lengths R recycles the shorter one too and gives you at most a warning, so if you combine two vectors, make sure they are the same length.\nThe velocity at each time comes the same way:\n\nv &lt;- v0 - g * t\nv\n#&gt; [1]  12.000   7.095   2.190  -2.715  -7.620 -12.525 -17.430\n\nWhen two vectors are the same length, arithmetic pairs them up element by element. Here v and y combine to give the energy per unit mass, kinetic plus potential, at each instant:\n\n0.5 * v^2 + g * y\n#&gt; [1] 72 72 72 72 72 72 72\n\nIt is 72 J/kg every time, as it should be.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#summarizing-a-vector",
+    "href": "03-vectors.html#summarizing-a-vector",
+    "title": "3  Vectors",
+    "section": "3.3 Summarizing a vector",
+    "text": "3.3 Summarizing a vector\nA handful of functions boil a vector down to one or two numbers. On the period readings:\n\nsum(period_s)\n#&gt; [1] 10.06\nmean(period_s)\n#&gt; [1] 2.012\nsd(period_s)\n#&gt; [1] 0.02863564\nrange(period_s)\n#&gt; [1] 1.98 2.05\n\nmean() and sd() are the average and the sample standard deviation, the two numbers every lab report asks for. min() and max() return the two ends of range() separately. which.max() answers a slightly different question: not what the largest value is, but where it is.\n\nmax(y)\n#&gt; [1] 7.095\nwhich.max(y)\n#&gt; [1] 3\nt[which.max(y)]\n#&gt; [1] 1\n\nThe largest height in y is its third element, at t = 1 s. (The true peak is at \\(v_0/g \\approx 1.22\\) s; a time step of 0.5 s is coarse.) The square brackets are explained in the next section.\nTwo more functions return vectors rather than single numbers. cumsum() is the running total, and diff() is the difference between each element and the one before it, so it is one element shorter than its input. Dividing differences in position by differences in time gives a numerical derivative:\n\ndiff(y) / diff(t)\n#&gt; [1]   9.5475   4.6425  -0.2625  -5.1675 -10.0725 -14.9775\n\nThose are the average velocities over each half-second interval. Compare them with v above: each lies halfway between the exact velocities at the two ends of its interval. Stepping through time this way is the starting point for the simulations in Chapter 10.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#picking-out-elements",
+    "href": "03-vectors.html#picking-out-elements",
+    "title": "3  Vectors",
+    "section": "3.4 Picking out elements",
+    "text": "3.4 Picking out elements\nSquare brackets select elements by position:\n\ny[2]\n#&gt; [1] 4.77375\ny[c(1, 3)]\n#&gt; [1] 0.000 7.095\ny[1:3]\n#&gt; [1] 0.00000 4.77375 7.09500\ny[-1]\n#&gt; [1]  4.77375  7.09500  6.96375  4.38000 -0.65625 -8.14500\n\nA negative index means “everything except”, so y[-1] drops the first element.\n\n\n\n\n\n\nWarningR counts from 1\n\n\n\nThe first element of a vector is y[1], not y[0]. If you have used Python or C, this will catch you at least once. For the last element, use y[length(y)].\n\n\nThe most useful kind of index is a condition. A comparison on a vector gives a vector of TRUE and FALSE, one per element, and putting that in the brackets keeps the elements where it is TRUE:\n\ny &gt; 0\n#&gt; [1] FALSE  TRUE  TRUE  TRUE  TRUE FALSE FALSE\ny[y &gt; 0]\n#&gt; [1] 4.77375 7.09500 6.96375 4.38000\nt[y &gt; 0]\n#&gt; [1] 0.5 1.0 1.5 2.0\n\nThe ball is above the ground at four of the seven times. The last line uses a condition on one vector to pick from another, which works because t and y line up element for element. Since TRUE counts as 1 and FALSE as 0 in arithmetic, sum(y &gt; 0) counts how many elements pass the test, and mean(y &gt; 0) gives the fraction.\nElements can also have names, and then you can index by name. This is a tidy way to keep a few related constants together:\n\ng_ms2 &lt;- c(earth = 9.81, moon = 1.62, mars = 3.71)\ng_ms2[\"moon\"]\n#&gt; moon \n#&gt; 1.62",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#missing-values",
+    "href": "03-vectors.html#missing-values",
+    "title": "3  Vectors",
+    "section": "3.5 Missing values",
+    "text": "3.5 Missing values\nReal data has holes. Someone fumbles the stopwatch and one trial is lost. R marks a missing value with NA:\n\ntrial_s &lt;- c(2.01, 1.98, NA, 1.99, 2.03)\nmean(trial_s)\n#&gt; [1] NA\nmean(trial_s, na.rm = TRUE)\n#&gt; [1] 2.0025\n\nThe mean of a set that includes an unknown number is unknown, so R says NA. Passing na.rm = TRUE tells the function to remove the missing values first. sum(), sd(), min(), max(), and range() all take the same argument.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#text-and-logical-vectors",
+    "href": "03-vectors.html#text-and-logical-vectors",
+    "title": "3  Vectors",
+    "section": "3.6 Text and logical vectors",
+    "text": "3.6 Text and logical vectors\nThe other two types from Chapter 2 make vectors too. A character vector holds text and a logical vector holds TRUE and FALSE:\n\nplanet &lt;- c(\"Earth\", \"Moon\", \"Mars\")\nhas_atmosphere &lt;- c(TRUE, FALSE, TRUE)\nplanet[has_atmosphere]\n#&gt; [1] \"Earth\" \"Mars\"\nclass(planet)\n#&gt; [1] \"character\"\n\nA vector has exactly one type. If you mix them, R quietly converts everything to the most general one, so c(1.5, \"fast\") becomes two pieces of text, and you cannot do arithmetic on text. When a column of numbers refuses to add up, a stray character value is the usual cause.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#vectors-in-the-physics-sense",
+    "href": "03-vectors.html#vectors-in-the-physics-sense",
+    "title": "3  Vectors",
+    "section": "3.7 Vectors in the physics sense",
+    "text": "3.7 Vectors in the physics sense\nA force or a velocity with three components is also just a numeric vector of length three. R has no special type for it and does not need one. The magnitude is the square root of the sum of the squared components, and the dot product is the sum of the elementwise products:\n\nforce_n &lt;- c(3, 4, 12)             # N\ndisplacement_m &lt;- c(2, 0, 0.5)     # m\n\nsqrt(sum(force_n^2))               # magnitude, N\n#&gt; [1] 13\nsum(force_n * displacement_m)      # work done, J\n#&gt; [1] 12\n\nBe careful with one thing: force_n * displacement_m on its own is the elementwise product, a vector of three numbers, not the dot product. You have to sum() it.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "03-vectors.html#a-quick-look",
+    "href": "03-vectors.html#a-quick-look",
+    "title": "3  Vectors",
+    "section": "3.8 A quick look",
+    "text": "3.8 A quick look\nThe fastest way to check a long vector is to draw it. Base R’s plot() takes the horizontal values, then the vertical values, and type = \"l\" joins the points with a line instead of drawing dots:\n\nt &lt;- seq(from = 0, to = 2.4, length.out = 300)\ny &lt;- v0 * t - g * t^2 / 2\nplot(t, y, type = \"l\")\n\n\n\n\n\n\n\n\nChanging the time axis and rerunning one formula redid the whole calculation at 300 points. The plot is a one-line sanity check. Figures fit for a lab report come from ggplot2 in Chapter 8. Before that, Chapter 4 shows how to wrap a formula like this one in a function of your own.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Vectors</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html",
+    "href": "04-functions.html",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "",
+    "text": "4.1 Writing a function\nSo far you have used functions other people wrote: sqrt(), mean(), seq(). This chapter covers writing your own, and the two other pieces of programming every language has: doing different things depending on a condition, and doing something repeatedly. R needs the last two less often than you might expect.\nThe period of a simple pendulum of length \\(L\\) is \\(T = 2\\pi\\sqrt{L/g}\\). You could type that formula every time you need it. It is better to type it once and give it a name:\npendulum_period &lt;- function(length_m) {\n  2 * pi * sqrt(length_m / 9.81)\n}\n\npendulum_period(1)\n#&gt; [1] 2.006067\nA one-meter pendulum takes almost exactly two seconds per full swing.\nThe pieces: function(length_m) says “this is a function with one argument called length_m”. The code between the braces is the body. When you call pendulum_period(1), R runs the body with length_m set to 1, and the value of the last line is what comes back. The &lt;- stores the function under a name, the same way it stores a number.\nFunctions can take several arguments:\nkinetic_energy &lt;- function(mass_kg, speed_m_s) {\n  0.5 * mass_kg * speed_m_s^2\n}\n\nkinetic_energy(0.145, 40)\n#&gt; [1] 116\nThat is a 145 g baseball at 40 m/s: 116 J.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html#default-arguments",
+    "href": "04-functions.html#default-arguments",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "4.2 Default arguments",
+    "text": "4.2 Default arguments\nHard-coding 9.81 inside pendulum_period() means the function only works on Earth. Make g an argument instead, and give it a default value:\n\npendulum_period &lt;- function(length_m, g = 9.81) {\n  2 * pi * sqrt(length_m / g)\n}\n\npendulum_period(1)\n#&gt; [1] 2.006067\npendulum_period(1, g = 1.62)\n#&gt; [1] 4.936537\n\nLeave g out and you get Earth. Supply it and you get somewhere else, here the Moon, where the same pendulum takes about 4.9 s. Built-in functions work the same way, which is why you can call them with one or two arguments even when the help page lists ten.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html#vectorized-for-free",
+    "href": "04-functions.html#vectorized-for-free",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "4.3 Vectorized for free",
+    "text": "4.3 Vectorized for free\nNothing in pendulum_period() mentions vectors. But the arithmetic inside it is the vectorized arithmetic of Chapter 3, so the function accepts a vector without any extra work:\n\nlengths_m &lt;- seq(0.2, 1.0, by = 0.2)\npendulum_period(lengths_m)\n#&gt; [1] 0.8971403 1.2687480 1.5538926 1.7942806 2.0060667\n\nFive lengths in, five periods out. The same goes for a slightly longer function, the projectile range \\(R = v^2 \\sin(2\\theta)/g\\) from Chapter 2:\n\nprojectile_range &lt;- function(speed_m_s, angle_deg, g = 9.81) {\n  angle_rad &lt;- angle_deg * pi / 180\n  speed_m_s^2 * sin(2 * angle_rad) / g\n}\n\nprojectile_range(20, angle_deg = c(15, 30, 45, 60, 75))\n#&gt; [1] 20.38736 35.31194 40.77472 35.31194 20.38736\n\nThe range peaks at 45 degrees, and 30 and 60 degrees give the same answer, as they should. The conversion to radians from Chapter 2 is the kind of detail worth burying in a function: get it right once and stop thinking about it.\nangle_rad exists only while the function is running. Variables created inside a function are invisible outside it, so they cannot collide with something of the same name in your script. A function can see variables defined outside it, but relying on that is a common source of bugs. Pass in everything the function needs as arguments.\nOne more tool for functions you will reuse: stopifnot() halts with an error if a condition is false. Putting stopifnot(length_m &gt; 0) on the first line of pendulum_period() turns a negative length into an immediate error, instead of a NaN (“not a number”) that surfaces three steps later.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html#decisions",
+    "href": "04-functions.html#decisions",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "4.4 Decisions",
+    "text": "4.4 Decisions\nif runs code only when a condition is true, and else covers the other case. Earth’s escape speed at the surface is about 11.2 km/s:\n\nescape_speed_m_s &lt;- 11186\nspeed_m_s &lt;- 9000\n\nif (speed_m_s &gt;= escape_speed_m_s) {\n  \"escapes\"\n} else {\n  \"falls back\"\n}\n#&gt; [1] \"falls back\"\n\nThe condition in parentheses must be a single TRUE or FALSE. Give if a vector of speeds and it refuses:\n\nspeeds_m_s &lt;- c(3000, 9000, 12000, 17000)\n\nif (speeds_m_s &gt;= escape_speed_m_s) \"escapes\" else \"falls back\"\n#&gt; Error in `if (speeds_m_s &gt;= escape_speed_m_s) ...`:\n#&gt; ! the condition has length &gt; 1\n\nFor a vector, the tool is ifelse(). It takes a logical vector, a value to use where it is TRUE, and a value to use where it is FALSE, and it makes the choice element by element:\n\nifelse(speeds_m_s &gt;= escape_speed_m_s, \"escapes\", \"falls back\")\n#&gt; [1] \"falls back\" \"falls back\" \"escapes\"    \"escapes\"\n\nThe division of labor: if controls which code runs, and usually lives inside functions. ifelse() computes a vector of values, so it also works on a column of data.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html#loops",
+    "href": "04-functions.html#loops",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "4.5 Loops",
+    "text": "4.5 Loops\nA for loop runs its body once for each element of a vector. This one computes the pendulum periods the slow way:\n\nperiods_s &lt;- numeric(length(lengths_m))\n\nfor (i in seq_along(lengths_m)) {\n  periods_s[i] &lt;- pendulum_period(lengths_m[i])\n}\n\nperiods_s\n#&gt; [1] 0.8971403 1.2687480 1.5538926 1.7942806 2.0060667\n\nnumeric(5) makes a vector of five zeros, so the results have somewhere to go. Create the full-length vector before the loop and fill it in, because growing a vector one element at a time is slow. seq_along(lengths_m) is the vector 1, 2, 3, 4, 5, one index per element, and i takes each of those values in turn. You will also see 1:n written for the same purpose.\nYou have already seen the better way to get this result: pendulum_period(lengths_m), one line, no loop, no index to get wrong. If you come from Python or C, the loop will be the first thing you reach for. In R it should be the second.\nA while loop repeats for as long as a condition holds, which suits problems where you do not know the number of steps in advance. Drop a ball from 1 m, and suppose each bounce returns it to 80% of its previous height. Count the bounces until it rises less than a centimetre:\n\nheight_m &lt;- 1\nbounces &lt;- 0\n\nwhile (height_m &gt;= 0.01) {\n  height_m &lt;- 0.8 * height_m\n  bounces &lt;- bounces + 1\n}\n\nbounces\n#&gt; [1] 21\n\nIt takes 21 bounces. A while loop whose condition never becomes false runs forever. The Esc key gets you out.\n\n\n\n\n\n\nTipWhen to loop\n\n\n\nTry vectorized code first. Use a loop when step \\(n\\) depends on the result of step \\(n - 1\\), so the steps cannot all be done at once. That rule covers nearly every case you will meet in a physics course.\nR also has functions that apply a function to each element of a vector and collect the results: sapply() in base R and map() in the tidyverse’s purrr package. You do not need them yet.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "04-functions.html#a-loop-that-earns-its-place",
+    "href": "04-functions.html#a-loop-that-earns-its-place",
+    "title": "4  Functions, Decisions, and Loops",
+    "section": "4.6 A loop that earns its place",
+    "text": "4.6 A loop that earns its place\nHere is a case where each step really does depend on the one before. A ball falls from rest through air, with a drag force proportional to its speed, \\(F_{\\mathrm{drag}} = -bv\\). Taking down as positive, Newton’s second law gives its acceleration:\n\\[\n\\frac{dv}{dt} = g - \\frac{b}{m}v\n\\]\nThe acceleration depends on the current speed, which depends on all the acceleration up to that moment. The simplest way through is to take small steps in time. Over a short interval \\(\\Delta t\\) the acceleration barely changes, so the new speed is the old speed plus acceleration times \\(\\Delta t\\). This is called an Euler step.\n\nmass_kg &lt;- 0.5\nb_kg_s &lt;- 0.5\ng &lt;- 9.81\ndt_s &lt;- 0.01\nn &lt;- 1001\n\nv_m_s &lt;- numeric(n)\nfor (i in 2:n) {\n  accel_m_s2 &lt;- g - (b_kg_s / mass_kg) * v_m_s[i - 1]\n  v_m_s[i] &lt;- v_m_s[i - 1] + accel_m_s2 * dt_s\n}\n\nv_m_s[c(1, 101, 301, 1001)]\n#&gt; [1] 0.000000 6.219223 9.328909 9.809576\n\nThe vector starts as all zeros, so v_m_s[1], the speed at \\(t = 0\\), is already correct: the ball starts at rest. The loop begins at 2 and fills in each speed from the one before it. The four values printed are the speeds at 0, 1, 3, and 10 s.\nThe ball speeds up quickly at first, then less and less, as drag grows to balance gravity. Setting the acceleration to zero in the equation above gives the terminal speed, \\(v_t = mg/b\\):\n\nmass_kg * g / b_kg_s\n#&gt; [1] 9.81\nv_m_s[n]\n#&gt; [1] 9.809576\n\nAfter ten seconds the simulated ball is within 0.0005 m/s of the terminal speed the formula predicts.\nA four-line loop has solved a differential equation numerically. Chapter 10 builds this idea up properly: position as well as velocity, a better step than Euler’s, and plots of the result. Before that, lab data needs somewhere to live. Chapter 5 introduces the data frame, R’s table.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Functions, Decisions, and Loops</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html",
+    "href": "05-data-frames.html",
+    "title": "5  Data Frames",
+    "section": "",
+    "text": "5.1 Building a data frame\nA lab notebook is a table. Each row is one measurement, each column is one quantity you wrote down: the length of the string, which trial it was, what the stopwatch said. R’s structure for this is the data frame, and nearly all the data you handle in R will live in one.\nA data frame is a set of vectors of equal length, lined up side by side as columns. Everything you learned about vectors in Chapter 3 still applies to each column.\nSuppose you time a pendulum. Timing a single swing by hand is hopeless, so you time ten full swings and divide later. Here are four measurements at four string lengths:\npendulum_small &lt;- data.frame(\n  length_m  = c(0.2, 0.4, 0.6, 0.8),\n  time_10_s = c(8.98, 12.71, 15.52, 17.93)\n)\n\npendulum_small\n#&gt;   length_m time_10_s\n#&gt; 1      0.2      8.98\n#&gt; 2      0.4     12.71\n#&gt; 3      0.6     15.52\n#&gt; 4      0.8     17.93\nEach argument to data.frame() is a column: a name, then a vector. The vectors must be the same length, because a table with a ragged edge is not a table. The numbers 1 to 4 down the left side are row labels that R adds, not data.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#reading-a-csv-file",
+    "href": "05-data-frames.html#reading-a-csv-file",
+    "title": "5  Data Frames",
+    "section": "5.2 Reading a CSV file",
+    "text": "5.2 Reading a CSV file\nReal data arrives in a file, most often a CSV (“comma-separated values”): plain text with one row per line and commas between the columns. Every spreadsheet program can save one.\nThe pendulum.csv file you downloaded in Chapter 1 is a fuller version of the pendulum experiment: nine lengths from 0.2 m to 1.0 m, three trials at each. read.csv() turns the file into a data frame:\n\npendulum &lt;- read.csv(\"data/pendulum.csv\")\n\nThe path \"data/pendulum.csv\" is a relative path: it starts from the working directory, the folder R is currently looking in. getwd() tells you which one that is. Inside the RStudio project from Chapter 1 it is the project folder.\n\n\n\n\n\n\nTipGetting the book’s data\n\n\n\nIf you skipped the download in Chapter 1, read.csv() also accepts a web address:\n\npendulum &lt;- read.csv(\"https://rforphysics.daverosenman.com/data/pendulum.csv\")\n\n\n\nIf R says cannot open file ... No such file or directory, the file is not where the path says it is. Check the spelling, then check getwd().",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#looking-at-what-you-have",
+    "href": "05-data-frames.html#looking-at-what-you-have",
+    "title": "5  Data Frames",
+    "section": "5.3 Looking at what you have",
+    "text": "5.3 Looking at what you have\nAlways look at data right after reading it. head() shows the first six rows:\n\nhead(pendulum)\n#&gt;   length_m trial time_10_s\n#&gt; 1      0.2     1      8.98\n#&gt; 2      0.2     2      8.95\n#&gt; 3      0.2     3      8.99\n#&gt; 4      0.3     1     11.07\n#&gt; 5      0.3     2     10.95\n#&gt; 6      0.3     3     10.94\n\nstr(), for “structure”, is the most useful single summary. It gives the size, then each column with its type and first few values:\n\nstr(pendulum)\n#&gt; 'data.frame':    27 obs. of  3 variables:\n#&gt;  $ length_m : num  0.2 0.2 0.2 0.3 0.3 0.3 0.4 0.4 0.4 0.5 ...\n#&gt;  $ trial    : int  1 2 3 1 2 3 1 2 3 1 ...\n#&gt;  $ time_10_s: num  8.98 8.95 8.99 11.07 10.95 ...\n\nThat is 27 rows (9 lengths times 3 trials) and 3 columns. num is numeric, and int is integer, a numeric column that holds only whole numbers. The pieces are also available separately:\n\nnrow(pendulum)\n#&gt; [1] 27\nncol(pendulum)\n#&gt; [1] 3\nnames(pendulum)\n#&gt; [1] \"length_m\"  \"trial\"     \"time_10_s\"\n\nsummary() gives the minimum, quartiles, mean, and maximum of every column, which is a fast way to catch a typo like a time of 179.3 seconds:\n\nsummary(pendulum)\n#&gt;     length_m       trial     time_10_s    \n#&gt;  Min.   :0.2   Min.   :1   Min.   : 8.95  \n#&gt;  1st Qu.:0.4   1st Qu.:1   1st Qu.:12.66  \n#&gt;  Median :0.6   Median :2   Median :15.55  \n#&gt;  Mean   :0.6   Mean   :2   Mean   :15.12  \n#&gt;  3rd Qu.:0.8   3rd Qu.:3   3rd Qu.:17.95  \n#&gt;  Max.   :1.0   Max.   :3   Max.   :20.08",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#columns",
+    "href": "05-data-frames.html#columns",
+    "title": "5  Data Frames",
+    "section": "5.4 Columns",
+    "text": "5.4 Columns\nThe $ operator pulls one column out of a data frame as an ordinary vector:\n\npendulum$time_10_s\n#&gt;  [1]  8.98  8.95  8.99 11.07 10.95 10.94 12.68 12.65 12.76 14.20 14.14 14.17\n#&gt; [13] 15.50 15.56 15.55 16.76 16.79 16.79 17.94 17.96 17.93 18.95 18.99 19.02\n#&gt; [25] 20.01 20.08 20.05\n\nSince it is a vector, vector functions work on it:\n\nmean(pendulum$time_10_s)\n#&gt; [1] 15.12444\n\nAssigning to a column name that does not exist yet creates the column. The period of the pendulum is the time for ten swings divided by ten:\n\npendulum$period_s &lt;- pendulum$time_10_s / 10\n\nhead(pendulum, 3)\n#&gt;   length_m trial time_10_s period_s\n#&gt; 1      0.2     1      8.98    0.898\n#&gt; 2      0.2     2      8.95    0.895\n#&gt; 3      0.2     3      8.99    0.899\n\nThe division happens for all 27 rows at once, with no loop.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#rows-and-columns-by-index",
+    "href": "05-data-frames.html#rows-and-columns-by-index",
+    "title": "5  Data Frames",
+    "section": "5.5 Rows and columns by index",
+    "text": "5.5 Rows and columns by index\nA vector takes one index in its square brackets. A data frame takes two, separated by a comma: rows first, then columns.\n\npendulum[2, 3]\n#&gt; [1] 8.95\npendulum[1:3, c(\"length_m\", \"period_s\")]\n#&gt;   length_m period_s\n#&gt; 1      0.2    0.898\n#&gt; 2      0.2    0.895\n#&gt; 3      0.2    0.899\n\nLeave one side of the comma empty to mean “all of them”. So pendulum[5, ] is the whole fifth row and pendulum[, 1] is the whole first column.\nThe logical indexing from Chapter 3 is how you filter rows. Put a condition in the row slot, and you get the rows where it is true. Here &gt; compares the whole length_m column with 0.8 and gives one TRUE or FALSE per row:\n\nlong_strings &lt;- pendulum[pendulum$length_m &gt; 0.8, ]\n\nlong_strings\n#&gt;    length_m trial time_10_s period_s\n#&gt; 22      0.9     1     18.95    1.895\n#&gt; 23      0.9     2     18.99    1.899\n#&gt; 24      0.9     3     19.02    1.902\n#&gt; 25      1.0     1     20.01    2.001\n#&gt; 26      1.0     2     20.08    2.008\n#&gt; 27      1.0     3     20.05    2.005\n\nThe rows keep their original labels, 22 to 27.\n\n\n\n\n\n\nWarningDo not forget the comma\n\n\n\npendulum[pendulum$length_m &gt; 0.8], without the comma, asks for columns instead of rows and fails with an undefined columns selected error. When you filter rows, the comma comes after the condition.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#lists",
+    "href": "05-data-frames.html#lists",
+    "title": "5  Data Frames",
+    "section": "5.6 Lists",
+    "text": "5.6 Lists\nA vector holds values of one type. A list can hold anything: numbers, text, vectors of different lengths, even other lists. You make one with list(), usually giving each element a name:\n\nrun &lt;- list(\n  experiment = \"simple pendulum\",\n  bob_mass_kg = 0.05,\n  lengths_m = c(0.2, 0.4, 0.6, 0.8)\n)\n\n$ gets an element by name, and double square brackets get it by name or by position:\n\nrun$bob_mass_kg\n#&gt; [1] 0.05\nrun[[\"lengths_m\"]]\n#&gt; [1] 0.2 0.4 0.6 0.8\nrun[[1]]\n#&gt; [1] \"simple pendulum\"\n\nThere are two reasons to know this much about lists. First, a data frame is a list of its columns, which is why $ works on both. Second, many R functions return several results bundled into a list. The fits in Chapter 9 come back as lists.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#a-summary-and-a-plot",
+    "href": "05-data-frames.html#a-summary-and-a-plot",
+    "title": "5  Data Frames",
+    "section": "5.7 A summary and a plot",
+    "text": "5.7 A summary and a plot\nThree trials at each length should be averaged. In base R, aggregate() does it:\n\nperiod_means &lt;- aggregate(period_s ~ length_m, data = pendulum, FUN = mean)\n\nperiod_means\n#&gt;   length_m  period_s\n#&gt; 1      0.2 0.8973333\n#&gt; 2      0.3 1.0986667\n#&gt; 3      0.4 1.2696667\n#&gt; 4      0.5 1.4170000\n#&gt; 5      0.6 1.5536667\n#&gt; 6      0.7 1.6780000\n#&gt; 7      0.8 1.7943333\n#&gt; 8      0.9 1.8986667\n#&gt; 9      1.0 2.0046667\n\nRead period_s ~ length_m as “period, grouped by length”. The result is a new data frame with one row per length. This works, but the call is hard to remember, and adding a second summary, such as the spread of the three trials, makes it worse. Chapter 7 has a more readable way.\nplot(), from Chapter 3, takes two columns as readily as two vectors. Its xlab and ylab arguments label the axes:\n\nplot(pendulum$length_m, pendulum$period_s,\n     xlab = \"Length (m)\", ylab = \"Period (s)\")\n\n\n\n\n\n\n\n\nThe points rise but bend over, as they should if the period goes as the square root of the length: \\(T = 2\\pi\\sqrt{L/g}\\). The three trials at each length sit almost on top of each other, which says the timing was consistent.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "05-data-frames.html#saving-a-data-frame",
+    "href": "05-data-frames.html#saving-a-data-frame",
+    "title": "5  Data Frames",
+    "section": "5.8 Saving a data frame",
+    "text": "5.8 Saving a data frame\nwrite.csv() is the reverse of read.csv(). Give it a data frame and a path:\n\nwrite.csv(period_means, \"data/pendulum_means.csv\", row.names = FALSE)\n\nAlways include row.names = FALSE. Without it, R writes the row labels 1, 2, 3 as an extra unnamed column, and you get a junk column the next time you read the file.\nOne term you will run into: a factor is R’s type for a categorical variable, a column whose values come from a fixed set of labels, such as “steel”, “brass”, “aluminum”. Factors come up once, in Chapter 8.\nThat is base R’s toolkit for tables, and it is enough to do real work. The dollar signs and repeated pendulum$ do pile up, though. The next part of the book introduces the tidyverse, a set of packages that do the same jobs with code that reads closer to a sentence, starting with Chapter 6.",
+    "crumbs": [
+      "Base R",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Data Frames</span>"
+    ]
+  },
+  {
+    "objectID": "06-tidyverse.html",
+    "href": "06-tidyverse.html",
+    "title": "6  Meet the Tidyverse",
+    "section": "",
+    "text": "6.1 Loading the tidyverse\nEverything so far has been base R: the functions that come with the language. The rest of this book leans on the tidyverse, a set of packages written to work together. They share one design: data lives in a table, functions take a table as their first argument and return a table, and names say what the function does.\nThis chapter is vocabulary: the tibble, reading a file, the pipe, and what “tidy” means. The next three chapters put it to work.\nYou installed the tidyverse in Chapter 1. Load it at the top of every session or script:\nlibrary(tidyverse)\n#&gt; ── Attaching core tidyverse packages ──────────────────── tidyverse 2.0.0 ──\n#&gt; ✔ dplyr     1.2.1     ✔ readr     2.2.0\n#&gt; ✔ forcats   1.0.1     ✔ stringr   1.6.0\n#&gt; ✔ ggplot2   4.0.3     ✔ tibble    3.3.1\n#&gt; ✔ lubridate 1.9.5     ✔ tidyr     1.3.2\n#&gt; ✔ purrr     1.2.2     \n#&gt; ── Conflicts ────────────────────────────────────── tidyverse_conflicts() ──\n#&gt; ✖ dplyr::filter() masks stats::filter()\n#&gt; ✖ dplyr::lag()    masks stats::lag()\n#&gt; ℹ Use the conflicted package (&lt;http://conflicted.r-lib.org/&gt;) to force all conflicts to become errors\nThat message is not an error. It has two parts.\nThe first part lists the nine core packages that library(tidyverse) attached, with their versions. The ones this book uses are readr (reading files), tibble (a better data frame), tidyr (reshaping tables), dplyr (transforming tables, Chapter 7), and ggplot2 (plotting, Chapter 8). You can ignore the rest until you need them.\nThe second part, under “Conflicts”, says that two functions in dplyr have the same names as functions already loaded from base R. dplyr::filter() masks stats::filter() means that from now on, typing filter() gets you the dplyr one. That is the one you want.\nThe double colon is worth knowing on its own. package::function() names exactly one function from exactly one package, whether or not the package is loaded.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Meet the Tidyverse</span>"
+    ]
+  },
+  {
+    "objectID": "06-tidyverse.html#tibbles",
+    "href": "06-tidyverse.html#tibbles",
+    "title": "6  Meet the Tidyverse",
+    "section": "6.2 Tibbles",
+    "text": "6.2 Tibbles\nA tibble is the tidyverse’s version of the data frame from Chapter 5. You build one with tibble(), the same way you would use data.frame():\n\ndrop_test &lt;- tibble(\n  ball     = c(\"steel\", \"wood\", \"cork\"),\n  mass_kg  = c(0.0283, 0.0026, 0.0009),\n  bounces  = c(3L, 5L, 2L),\n  time_s   = c(0.452, 0.455, 0.471)\n)\ndrop_test\n#&gt; # A tibble: 3 × 4\n#&gt;   ball  mass_kg bounces time_s\n#&gt;   &lt;chr&gt;   &lt;dbl&gt;   &lt;int&gt;  &lt;dbl&gt;\n#&gt; 1 steel  0.0283       3  0.452\n#&gt; 2 wood   0.0026       5  0.455\n#&gt; 3 cork   0.0009       2  0.471\n\nThe printout has more in it than a data frame’s. The first line gives the size: 3 rows by 4 columns. Under each column name is its type: &lt;chr&gt; for character (text), &lt;dbl&gt; for double (an ordinary decimal number, what class() calls numeric), and &lt;int&gt; for integer. The L in 3L is how you type an integer; a plain 3 is a double. A column you expected to be &lt;dbl&gt; showing up as &lt;chr&gt; is the most common sign that something in a data file is wrong.\nThe other difference appears with larger tables. A data frame prints as many rows as it can, which for a thousand-row table buries your Console. A tibble prints the first ten and tells you how many it left out.\nOtherwise a tibble is a data frame. $ pulls out a column, nrow() counts rows, and nearly any function that wants a data frame will take a tibble.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Meet the Tidyverse</span>"
+    ]
+  },
+  {
+    "objectID": "06-tidyverse.html#reading-a-file-with-read_csv",
+    "href": "06-tidyverse.html#reading-a-file-with-read_csv",
+    "title": "6  Meet the Tidyverse",
+    "section": "6.3 Reading a file with read_csv()",
+    "text": "6.3 Reading a file with read_csv()\nThe readr package provides read_csv(), with an underscore, as the tidyverse counterpart of base R’s read.csv(), with a dot. Here it is on the pendulum data from Chapter 5:\n\npendulum &lt;- read_csv(\"data/pendulum.csv\")\n#&gt; Rows: 27 Columns: 3\n#&gt; ── Column specification ────────────────────────────────────────────────────\n#&gt; Delimiter: \",\"\n#&gt; dbl (3): length_m, trial, time_10_s\n#&gt; \n#&gt; ℹ Use `spec()` to retrieve the full column specification for this data.\n#&gt; ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.\n\nread_csv() reports what it found: 27 rows, 3 columns, comma-delimited, and all three columns read as dbl. It reads every number as a double, including the whole-number trial column that read.csv() called int. Read the report once to check that numbers came in as numbers. When you are tired of seeing it, add show_col_types = FALSE. Like read.csv(), read_csv() also accepts a web address.\n\npendulum &lt;- read_csv(\"data/pendulum.csv\", show_col_types = FALSE)\npendulum\n#&gt; # A tibble: 27 × 3\n#&gt;    length_m trial time_10_s\n#&gt;       &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;\n#&gt;  1      0.2     1      8.98\n#&gt;  2      0.2     2      8.95\n#&gt;  3      0.2     3      8.99\n#&gt;  4      0.3     1     11.1 \n#&gt;  5      0.3     2     11.0 \n#&gt;  6      0.3     3     10.9 \n#&gt;  7      0.4     1     12.7 \n#&gt;  8      0.4     2     12.6 \n#&gt;  9      0.4     3     12.8 \n#&gt; 10      0.5     1     14.2 \n#&gt; # ℹ 17 more rows\n\nThe result is a tibble, so it prints ten rows and notes that 17 more exist.\nFor a second view of the same table, glimpse() turns it on its side: one line per column, with the type and as many values as fit.\n\nglimpse(pendulum)\n#&gt; Rows: 27\n#&gt; Columns: 3\n#&gt; $ length_m  &lt;dbl&gt; 0.2, 0.2, 0.2, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.5, 0.5, 0…\n#&gt; $ trial     &lt;dbl&gt; 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1,…\n#&gt; $ time_10_s &lt;dbl&gt; 8.98, 8.95, 8.99, 11.07, 10.95, 10.94, 12.68, 12.65, 12.…\n\nWith thirty columns, glimpse() is the only way to see them all at once.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Meet the Tidyverse</span>"
+    ]
+  },
+  {
+    "objectID": "06-tidyverse.html#the-pipe",
+    "href": "06-tidyverse.html#the-pipe",
+    "title": "6  Meet the Tidyverse",
+    "section": "6.4 The pipe",
+    "text": "6.4 The pipe\nSuppose you measured the speed of a cart five times and want the root-mean-square speed, rounded to two decimals. Square, take the mean, take the square root, round:\n\nspeed_m_s &lt;- c(1.82, 1.95, 1.77, 2.04, 1.88)\n\nround(sqrt(mean(speed_m_s^2)), 2)\n#&gt; [1] 1.89\n\nThat works, but you have to read it from the inside out. The pipe, written |&gt;, lets you write the steps in the order they happen:\n\nspeed_m_s^2 |&gt;\n  mean() |&gt;\n  sqrt() |&gt;\n  round(2)\n#&gt; [1] 1.89\n\nThe rule is short. x |&gt; f(y) means f(x, y): the pipe takes whatever is on its left and hands it to the function on its right as the first argument. Any other arguments stay where you wrote them, which is why round(2) still rounds to two places. Read |&gt; aloud as “then”: square the speeds, then take the mean, then the square root, then round.\nThe pipe earns its keep with tables. Every tidyverse function takes the table first, so a table can flow down a column of steps, one per line:\n\npendulum |&gt;\n  head(3)\n#&gt; # A tibble: 3 × 3\n#&gt;   length_m trial time_10_s\n#&gt;      &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;\n#&gt; 1      0.2     1      8.98\n#&gt; 2      0.2     2      8.95\n#&gt; 3      0.2     3      8.99\n\nIn RStudio, Ctrl+Shift+M (Cmd+Shift+M on a Mac) types a pipe for you. Check which one it types: under Tools → Global Options → Code, tick “Use native pipe operator, |&gt;”.\n\n\n\n\n\n\nNoteThe other pipe\n\n\n\nThe native pipe arrived with R 4.1 in 2021. Older code, and plenty of newer code, uses %&gt;%, a pipe that comes from a package called magrittr rather than from R itself. For everything in this book the two behave the same. If you meet %&gt;% in an old script or a forum answer, read it as |&gt;.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Meet the Tidyverse</span>"
+    ]
+  },
+  {
+    "objectID": "06-tidyverse.html#tidy-data",
+    "href": "06-tidyverse.html#tidy-data",
+    "title": "6  Meet the Tidyverse",
+    "section": "6.5 Tidy data",
+    "text": "6.5 Tidy data\nThe same measurements can be laid out in a table many ways. The tidyverse expects one of them, called tidy data, defined by three rules:\n\nEvery column is a variable.\nEvery row is an observation.\nEvery cell is a single value.\n\nHere is how a lab notebook usually records part of the pendulum experiment, with one column per trial:\n\nnotebook &lt;- tibble(\n  length_m = c(0.2, 0.3, 0.4),\n  trial_1  = c(8.98, 11.07, 12.68),\n  trial_2  = c(8.95, 10.95, 12.65),\n  trial_3  = c(8.99, 10.94, 12.76)\n)\nnotebook\n#&gt; # A tibble: 3 × 4\n#&gt;   length_m trial_1 trial_2 trial_3\n#&gt;      &lt;dbl&gt;   &lt;dbl&gt;   &lt;dbl&gt;   &lt;dbl&gt;\n#&gt; 1      0.2    8.98    8.95    8.99\n#&gt; 2      0.3   11.1    11.0    10.9 \n#&gt; 3      0.4   12.7    12.6    12.8\n\nThis is easy to write by hand and it is not tidy. Each row holds three observations, not one. The variable “trial number” is hiding in the column names, and the variable “time” is spread over three columns. Ask for a plot of time against length, and there is no single column to point at.\npivot_longer() from tidyr fixes it. You say which columns to gather, what to call the new column that holds their names, and what to call the new column that holds their values:\n\nnotebook |&gt;\n  pivot_longer(\n    cols      = c(trial_1, trial_2, trial_3),\n    names_to  = \"trial\",\n    values_to = \"time_10_s\"\n  )\n#&gt; # A tibble: 9 × 3\n#&gt;   length_m trial   time_10_s\n#&gt;      &lt;dbl&gt; &lt;chr&gt;       &lt;dbl&gt;\n#&gt; 1      0.2 trial_1      8.98\n#&gt; 2      0.2 trial_2      8.95\n#&gt; 3      0.2 trial_3      8.99\n#&gt; 4      0.3 trial_1     11.1 \n#&gt; 5      0.3 trial_2     11.0 \n#&gt; 6      0.3 trial_3     10.9 \n#&gt; 7      0.4 trial_1     12.7 \n#&gt; 8      0.4 trial_2     12.6 \n#&gt; 9      0.4 trial_3     12.8\n\nThree rows of three trials became nine rows, one per measurement. The trial labels came from column names, so they are text (&lt;chr&gt;). Now there is one time column, and every tool in the next chapters can use it. pivot_wider() is the inverse.\n\n\n\n\n\n\nTipRecord it tidy in the first place\n\n\n\nWhen you set up a spreadsheet for a lab, give it one row per measurement and one column per quantity, with the unit in the column name. pendulum.csv is already laid out this way, which is why it needed no reshaping.\n\n\nYou now have the nouns: a tibble holding tidy data, read from a file, passed along by a pipe. Chapter 7 supplies the verbs.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Meet the Tidyverse</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html",
+    "href": "07-dplyr.html",
+    "title": "7  Transforming Data with dplyr",
+    "section": "",
+    "text": "7.1 Keeping rows with filter()\nRaw lab data is never the table you want. You timed ten swings, but you need the period. You took three trials, but you need their mean and some idea of how much they disagree. dplyr is the tidyverse package for getting from the first table to the second. It is built around a handful of functions, called verbs, that each do one job.\nLoad the tidyverse and read the pendulum data into a tibble, as in Chapter 6:\nEvery dplyr verb works the same way. The first argument is a data frame, the remaining arguments say what to do using bare column names (no pendulum$, no quotes), and the result is a new data frame. The original is never changed. If you want to keep a result, assign it to a name.\nfilter() keeps the rows where a condition is true. The conditions are the comparisons from Chapter 3, written with column names:\npendulum |&gt;\n  filter(length_m == 0.5)\n#&gt; # A tibble: 3 × 3\n#&gt;   length_m trial time_10_s\n#&gt;      &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;\n#&gt; 1      0.5     1      14.2\n#&gt; 2      0.5     2      14.1\n#&gt; 3      0.5     3      14.2\nCombine conditions with & (and) or | (or). Separating conditions with a comma also means “and”.\npendulum |&gt;\n  filter(length_m &gt; 0.8 & trial == 1)\n#&gt; # A tibble: 2 × 3\n#&gt;   length_m trial time_10_s\n#&gt;      &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;\n#&gt; 1      0.9     1      19.0\n#&gt; 2      1       1      20.0\nTo match any of several values, %in% is tidier than a chain of |:\npendulum |&gt;\n  filter(length_m %in% c(0.2, 1.0), trial != 2)\n#&gt; # A tibble: 4 × 3\n#&gt;   length_m trial time_10_s\n#&gt;      &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;\n#&gt; 1      0.2     1      8.98\n#&gt; 2      0.2     3      8.99\n#&gt; 3      1       1     20.0 \n#&gt; 4      1       3     20.0",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#keeping-columns-with-select",
+    "href": "07-dplyr.html#keeping-columns-with-select",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.2 Keeping columns with select()",
+    "text": "7.2 Keeping columns with select()\nselect() keeps the columns you name, in the order you name them. A minus sign drops a column instead.\n\npendulum |&gt;\n  select(length_m, time_10_s)\n#&gt; # A tibble: 27 × 2\n#&gt;    length_m time_10_s\n#&gt;       &lt;dbl&gt;     &lt;dbl&gt;\n#&gt;  1      0.2      8.98\n#&gt;  2      0.2      8.95\n#&gt;  3      0.2      8.99\n#&gt;  4      0.3     11.1 \n#&gt;  5      0.3     11.0 \n#&gt;  6      0.3     10.9 \n#&gt;  7      0.4     12.7 \n#&gt;  8      0.4     12.6 \n#&gt;  9      0.4     12.8 \n#&gt; 10      0.5     14.2 \n#&gt; # ℹ 17 more rows\n\npendulum |&gt; select(-trial) gives the same table. A data logger will happily give you forty columns, and you will want five of them.\nrename() keeps every column and changes a name. The new name goes on the left:\n\npendulum |&gt;\n  rename(swing_time_s = time_10_s)\n#&gt; # A tibble: 27 × 3\n#&gt;    length_m trial swing_time_s\n#&gt;       &lt;dbl&gt; &lt;dbl&gt;        &lt;dbl&gt;\n#&gt;  1      0.2     1         8.98\n#&gt;  2      0.2     2         8.95\n#&gt;  3      0.2     3         8.99\n#&gt;  4      0.3     1        11.1 \n#&gt;  5      0.3     2        11.0 \n#&gt;  6      0.3     3        10.9 \n#&gt;  7      0.4     1        12.7 \n#&gt;  8      0.4     2        12.6 \n#&gt;  9      0.4     3        12.8 \n#&gt; 10      0.5     1        14.2 \n#&gt; # ℹ 17 more rows",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#adding-columns-with-mutate",
+    "href": "07-dplyr.html#adding-columns-with-mutate",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.3 Adding columns with mutate()",
+    "text": "7.3 Adding columns with mutate()\nmutate() adds new columns computed from existing ones. The period is the time for ten swings divided by ten:\n\npendulum &lt;- pendulum |&gt;\n  mutate(period_s = time_10_s / 10)\n\nThis is the first time the result has been assigned back to pendulum, so this is the first change that sticks.\nFor small swings the period of a simple pendulum is \\(T = 2\\pi\\sqrt{L/g}\\). Solve for \\(g\\) and every row of the table becomes a measurement of the acceleration due to gravity:\n\\[\ng = \\frac{4\\pi^2 L}{T^2}\n\\]\n\npendulum &lt;- pendulum |&gt;\n  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2)\n\npendulum\n#&gt; # A tibble: 27 × 5\n#&gt;    length_m trial time_10_s period_s g_m_s2\n#&gt;       &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;  &lt;dbl&gt;\n#&gt;  1      0.2     1      8.98    0.898   9.79\n#&gt;  2      0.2     2      8.95    0.895   9.86\n#&gt;  3      0.2     3      8.99    0.899   9.77\n#&gt;  4      0.3     1     11.1     1.11    9.66\n#&gt;  5      0.3     2     11.0     1.10    9.88\n#&gt;  6      0.3     3     10.9     1.09    9.90\n#&gt;  7      0.4     1     12.7     1.27    9.82\n#&gt;  8      0.4     2     12.6     1.27    9.87\n#&gt;  9      0.4     3     12.8     1.28    9.70\n#&gt; 10      0.5     1     14.2     1.42    9.79\n#&gt; # ℹ 17 more rows\n\nA column created inside a mutate() call can be used later in the same call, so the two steps could have been one.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#sorting-with-arrange",
+    "href": "07-dplyr.html#sorting-with-arrange",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.4 Sorting with arrange()",
+    "text": "7.4 Sorting with arrange()\narrange() sorts the rows, smallest first. Wrap a column in desc() to sort largest first:\n\npendulum |&gt;\n  arrange(desc(g_m_s2))\n#&gt; # A tibble: 27 × 5\n#&gt;    length_m trial time_10_s period_s g_m_s2\n#&gt;       &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;  &lt;dbl&gt;\n#&gt;  1      0.3     3     10.9     1.09    9.90\n#&gt;  2      0.9     1     19.0     1.90    9.89\n#&gt;  3      0.3     2     11.0     1.10    9.88\n#&gt;  4      0.5     2     14.1     1.41    9.87\n#&gt;  5      0.4     2     12.6     1.27    9.87\n#&gt;  6      1       1     20.0     2.00    9.86\n#&gt;  7      0.6     1     15.5     1.55    9.86\n#&gt;  8      0.2     2      8.95    0.895   9.86\n#&gt;  9      0.9     2     19.0     1.90    9.85\n#&gt; 10      0.7     1     16.8     1.68    9.84\n#&gt; # ℹ 17 more rows\n\nThe largest single estimate of \\(g\\) is 9.90 m/s² and the smallest, which arrange(g_m_s2) puts at the top, is 9.66 m/s². Nothing is wildly off, which is worth knowing before you average anything.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#collapsing-rows-with-summarise",
+    "href": "07-dplyr.html#collapsing-rows-with-summarise",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.5 Collapsing rows with summarise()",
+    "text": "7.5 Collapsing rows with summarise()\nsummarise() reduces a table to a single row of summary values. You name each summary and say how to compute it. The helper n() counts the rows.\n\npendulum |&gt;\n  summarise(\n    mean_g = mean(g_m_s2),\n    sd_g   = sd(g_m_s2),\n    n      = n()\n  )\n#&gt; # A tibble: 1 × 3\n#&gt;   mean_g   sd_g     n\n#&gt;    &lt;dbl&gt;  &lt;dbl&gt; &lt;int&gt;\n#&gt; 1   9.82 0.0530    27\n\nMore often you want one row per something: per length, per trial, per sample. The .by argument names the column that defines the groups, and summarise() then produces one row for each distinct value in it.\n\npendulum |&gt;\n  summarise(mean_time_10_s = mean(time_10_s), .by = length_m)\n#&gt; # A tibble: 9 × 2\n#&gt;   length_m mean_time_10_s\n#&gt;      &lt;dbl&gt;          &lt;dbl&gt;\n#&gt; 1      0.2           8.97\n#&gt; 2      0.3          11.0 \n#&gt; 3      0.4          12.7 \n#&gt; 4      0.5          14.2 \n#&gt; 5      0.6          15.5 \n#&gt; 6      0.7          16.8 \n#&gt; 7      0.8          17.9 \n#&gt; 8      0.9          19.0 \n#&gt; 9      1            20.0\n\nThat is the job aggregate() did in Chapter 5, written so you can read it.\n\n\n\n\n\n\nNotegroup_by() in older code\n\n\n\n.by arrived in dplyr 1.1.0, in 2023. Code written before that, and plenty written since, does the same job with a separate step: pendulum |&gt; group_by(length_m) |&gt; summarise(...). The results are the same. This book uses .by throughout.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#the-payoff-a-summary-table-with-uncertainties",
+    "href": "07-dplyr.html#the-payoff-a-summary-table-with-uncertainties",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.6 The payoff: a summary table with uncertainties",
+    "text": "7.6 The payoff: a summary table with uncertainties\nThree trials at each length give you three things: a best estimate of the period (the mean), a measure of the scatter between trials (the standard deviation \\(s\\)), and the uncertainty in the mean itself, the standard error \\(s/\\sqrt{n}\\). The standard error is the number that belongs after the \\(\\pm\\) in a lab report and on the error bars of a plot.\nOne summarise() computes all of them. Start from the file so the whole calculation is in one place:\n\npendulum_summary &lt;- read_csv(\"data/pendulum.csv\", show_col_types = FALSE) |&gt;\n  mutate(period_s = time_10_s / 10) |&gt;\n  summarise(\n    period_sd = sd(period_s),\n    n         = n(),\n    period_s  = mean(period_s),\n    period_se = period_sd / sqrt(n),\n    .by = length_m\n  ) |&gt;\n  select(length_m, period_s, period_sd, period_se, n)\n\npendulum_summary\n#&gt; # A tibble: 9 × 5\n#&gt;   length_m period_s period_sd period_se     n\n#&gt;      &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt; &lt;int&gt;\n#&gt; 1      0.2    0.897   0.00208  0.00120      3\n#&gt; 2      0.3    1.10    0.00723  0.00418      3\n#&gt; 3      0.4    1.27    0.00569  0.00328      3\n#&gt; 4      0.5    1.42    0.00300  0.00173      3\n#&gt; 5      0.6    1.55    0.00321  0.00186      3\n#&gt; 6      0.7    1.68    0.00173  0.001000     3\n#&gt; 7      0.8    1.79    0.00153  0.000882     3\n#&gt; 8      0.9    1.90    0.00351  0.00203      3\n#&gt; 9      1      2.00    0.00351  0.00203      3\n\nRead it top to bottom: read the file, compute the period, then for each length compute the standard deviation, the count, the mean, and the standard error, and finally put the columns in a sensible order. The next two chapters and the report in Chapter 12 all start by building pendulum_summary, with as many of these columns as they need.\n\n\n\n\n\n\nWarningOrder matters inside summarise()\n\n\n\nLike mutate(), summarise() can use a summary it has just made, which is how period_se uses period_sd and n. It also means that once you write period_s = mean(period_s), the name period_s refers to the mean, a single number, and sd(period_s) after that line would be NA. That is why the standard deviation is computed first here.\n\n\nThe standard errors are a few milliseconds, from about 0.001 s to 0.004 s. Timing ten swings instead of one is what makes them that small.\nNow the result of the experiment. Each row of pendulum_summary gives an estimate of \\(g\\), and the mean of the nine, with its standard error, is the answer:\n\ng_result &lt;- pendulum_summary |&gt;\n  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2) |&gt;\n  summarise(\n    g_mean = mean(g_m_s2),\n    g_se   = sd(g_m_s2) / sqrt(n())\n  )\n\ng_result\n#&gt; # A tibble: 1 × 2\n#&gt;   g_mean    g_se\n#&gt;    &lt;dbl&gt;   &lt;dbl&gt;\n#&gt; 1   9.82 0.00582\n\nThe mean is 9.82 m/s² with a standard error of 0.006 m/s². Quoted to two decimal places that is \\(g = 9.82 \\pm 0.01\\) m/s², consistent with the standard value of 9.81 m/s². Chapter 9 gets \\(g\\) the way most lab manuals ask for it, from the slope of a fitted line.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#counting-with-count",
+    "href": "07-dplyr.html#counting-with-count",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.7 Counting with count()",
+    "text": "7.7 Counting with count()\ncount() is a shortcut for the most common summary of all, the number of rows in each group. It is a good check that the data has the shape you think it has:\n\npendulum |&gt;\n  count(trial)\n#&gt; # A tibble: 3 × 2\n#&gt;   trial     n\n#&gt;   &lt;dbl&gt; &lt;int&gt;\n#&gt; 1     1     9\n#&gt; 2     2     9\n#&gt; 3     3     9\n\nNine measurements in each trial, so nothing is missing.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#joining-two-tables",
+    "href": "07-dplyr.html#joining-two-tables",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.8 Joining two tables",
+    "text": "7.8 Joining two tables\nSometimes the information you need is in a second table. Suppose the short strings were swung at bench A and the long ones at bench B, and that was written down separately:\n\nbenches &lt;- tibble(\n  length_m = c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),\n  bench    = c(\"A\", \"A\", \"A\", \"A\", \"B\", \"B\", \"B\", \"B\", \"B\")\n)\n\npendulum_summary |&gt;\n  left_join(benches, by = \"length_m\") |&gt;\n  select(length_m, period_s, bench)\n#&gt; # A tibble: 9 × 3\n#&gt;   length_m period_s bench\n#&gt;      &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt;\n#&gt; 1      0.2    0.897 A    \n#&gt; 2      0.3    1.10  A    \n#&gt; 3      0.4    1.27  A    \n#&gt; 4      0.5    1.42  A    \n#&gt; 5      0.6    1.55  B    \n#&gt; 6      0.7    1.68  B    \n#&gt; 7      0.8    1.79  B    \n#&gt; 8      0.9    1.90  B    \n#&gt; 9      1      2.00  B\n\nleft_join() keeps every row of the left-hand table and attaches the matching columns from the right-hand one, matching rows on the key column named in by. A row with no match gets NA.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "07-dplyr.html#saving-the-result",
+    "href": "07-dplyr.html#saving-the-result",
+    "title": "7  Transforming Data with dplyr",
+    "section": "7.9 Saving the result",
+    "text": "7.9 Saving the result\nwrite_csv() is readr’s counterpart to read_csv(). It never writes row names, so there is nothing to switch off:\n\nwrite_csv(pendulum_summary, \"data/pendulum_summary.csv\")\n\nYou now have a table of periods with uncertainties, built by a short script you can rerun whenever the data changes. Chapter 8 turns it into a plot, error bars included.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Transforming Data with dplyr</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html",
+    "href": "08-ggplot2.html",
+    "title": "8  Plotting with ggplot2",
+    "section": "",
+    "text": "8.1 The grammar\nggplot2 is the tidyverse’s plotting package. This chapter builds one figure from the pendulum data in stages, then shows a handful of variations you will need in a first-year lab.\nThe mutate() adds the period of a single swing, as in Chapter 7.\nEvery ggplot2 figure is made of the same three parts. The data is a data frame. The aesthetic mappings, written inside aes(), say which column goes to which visual property: this column on the x axis, that one on the y axis, another as color. The geoms say what to draw: points, lines, error bars. You start with ggplot() and add the parts together with +.\nggplot(pendulum, aes(x = length_m, y = period_s)) +\n  geom_point()\nThere are 27 rows, but the three trials at each length nearly coincide, so you see what looks like nine points.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#the-grammar",
+    "href": "08-ggplot2.html#the-grammar",
+    "title": "8  Plotting with ggplot2",
+    "section": "",
+    "text": "WarningPlus, not pipe\n\n\n\nLayers of a plot are joined with +. Data is passed along with |&gt;. Mixing them up is the most common ggplot2 mistake. If you pipe into a geom, the error message asks whether you meant +. The rule: |&gt; until you reach ggplot(), + after it.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#means-and-error-bars",
+    "href": "08-ggplot2.html#means-and-error-bars",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.2 Means and error bars",
+    "text": "8.2 Means and error bars\nThree nearly identical points per length are better shown as one mean with an error bar. That needs pendulum_summary from Chapter 7, here with only the mean period and its standard error:\n\npendulum_summary &lt;- pendulum |&gt;\n  summarise(\n    period_se = sd(period_s) / sqrt(n()),\n    period_s  = mean(period_s),\n    .by = length_m\n  )\n\npendulum_summary\n#&gt; # A tibble: 9 × 3\n#&gt;   length_m period_se period_s\n#&gt;      &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1      0.2  0.00120     0.897\n#&gt; 2      0.3  0.00418     1.10 \n#&gt; 3      0.4  0.00328     1.27 \n#&gt; 4      0.5  0.00173     1.42 \n#&gt; 5      0.6  0.00186     1.55 \n#&gt; 6      0.7  0.001000    1.68 \n#&gt; 7      0.8  0.000882    1.79 \n#&gt; 8      0.9  0.00203     1.90 \n#&gt; 9      1    0.00203     2.00\n\ngeom_errorbar() needs two extra aesthetics, ymin and ymax, for the bottom and top of each bar:\n\nggplot(pendulum_summary, aes(x = length_m, y = period_s)) +\n  geom_errorbar(\n    aes(ymin = period_s - period_se, ymax = period_s + period_se),\n    width = 0.03\n  ) +\n  geom_point()\n\n\n\n\n\n\n\n\nThe error bars are there. They are just small: the standard errors are between 1 and 4 milliseconds on periods of one to two seconds, so each bar is shorter than the point drawn on top of it. All you can see is the horizontal caps. Timing ten swings and dividing by ten is a precise measurement, and the figure reports that. Do not inflate error bars to make them visible.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#adding-the-theory",
+    "href": "08-ggplot2.html#adding-the-theory",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.3 Adding the theory",
+    "text": "8.3 Adding the theory\nThe small-angle prediction is \\(T = 2\\pi\\sqrt{L/g}\\). Write it as the function from Chapter 4 and hand it to geom_function(), which evaluates it across the x range of the plot and draws a smooth curve. A plot can be stored in a variable like anything else, so the code below saves the finished figure as period_plot and then prints it.\n\npendulum_period &lt;- function(length_m, g = 9.81) {\n  2 * pi * sqrt(length_m / g)\n}\n\nperiod_plot &lt;- ggplot(pendulum_summary, aes(x = length_m, y = period_s)) +\n  geom_function(fun = pendulum_period, color = \"gray50\") +\n  geom_errorbar(\n    aes(ymin = period_s - period_se, ymax = period_s + period_se),\n    width = 0.03\n  ) +\n  geom_point() +\n  labs(\n    x = \"Length (m)\",\n    y = \"Period (s)\",\n    title = \"Period of a simple pendulum\",\n    caption = \"Points: mean of 3 trials. Curve: small-angle theory, g = 9.81 m/s².\"\n  ) +\n  theme_bw()\n\nperiod_plot\n\n\n\n\n\n\n\n\nLayers are drawn in the order you add them, so the curve goes first and the points sit on top of it. labs() sets the axis labels, title, and caption. length_m is a fine column name and a poor axis label. theme_bw() changes the overall look to a white panel with a border. Without a theme you get ggplot2’s default gray panel. The other figures in this book use the lighter theme_minimal(). Pick one and use it for the whole report.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#linearizing",
+    "href": "08-ggplot2.html#linearizing",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.4 Linearizing",
+    "text": "8.4 Linearizing\nA straight line is stronger evidence than a curve that looks right, because your eye is good at spotting departures from one. Squaring the theory gives \\(T^2 = (4\\pi^2/g)\\,L\\), so \\(T^2\\) plotted against \\(L\\) should be a straight line through the origin. You can do arithmetic inside aes():\n\nggplot(pendulum_summary, aes(x = length_m, y = period_s^2)) +\n  geom_smooth(method = \"lm\", se = FALSE, color = \"gray50\", linewidth = 0.5) +\n  geom_point() +\n  labs(x = \"Length (m)\", y = \"Period squared (s²)\")\n\n\n\n\n\n\n\n\ngeom_smooth(method = \"lm\") draws the best-fit straight line through the points, and se = FALSE turns off the shaded band it adds by default. It also prints a message naming the formula it used, y ~ x, which you can ignore. The slope of that line is \\(4\\pi^2/g\\), which means this plot contains a measurement of \\(g\\). Getting the number out, with its uncertainty, is the subject of Chapter 9.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#color-mapping-versus-setting",
+    "href": "08-ggplot2.html#color-mapping-versus-setting",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.5 Color: mapping versus setting",
+    "text": "8.5 Color: mapping versus setting\nSo far color has been set: color = \"gray50\" sits outside aes() and applies one fixed color to the whole layer. Color can also be mapped to a column, by putting it inside aes(). Then ggplot2 chooses the colors and draws a legend.\n\nggplot(pendulum, aes(x = length_m, y = period_s, color = factor(trial))) +\n  geom_point() +\n  labs(x = \"Length (m)\", y = \"Period (s)\", color = \"Trial\")\n\n\n\n\n\n\n\n\ntrial is stored as the numbers 1, 2, 3, and ggplot2 would treat a number as a continuous quantity and give you a gradient. Wrapping it in factor() converts it to a factor, R’s type for a categorical variable, so the values become labels for three separate groups. The rule to remember: inside aes() goes a column name, outside goes a fixed value. Writing aes(color = \"blue\") is the classic slip. It produces red points and a legend that says “blue”, because ggplot2 took \"blue\" as data.\nThe same distinction holds for size, shape, alpha (transparency), and linewidth.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#log-axes",
+    "href": "08-ggplot2.html#log-axes",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.6 Log axes",
+    "text": "8.6 Log axes\nThe book’s second data set, cooling.csv, is the temperature of a cup of hot water, read every two minutes as it returns to room temperature, about 21.5 °C. Newton’s law of cooling says the temperature excess over the room decays exponentially, and an exponential is a straight line when the y axis is logarithmic.\n\ncooling &lt;- read_csv(\"data/cooling.csv\", show_col_types = FALSE) |&gt;\n  mutate(excess_c = temp_c - 21.5)\n\nggplot(cooling, aes(x = time_s, y = excess_c)) +\n  geom_point() +\n  scale_y_log10() +\n  labs(x = \"Time (s)\", y = \"Temperature above room (°C)\")\n\n\n\n\n\n\n\n\nscale_y_log10() changes the axis, not the data: the labels still read in degrees. The points fall close to a straight line, with a little scatter at the end, where the excess is only a few degrees and a 0.1 °C step in the thermometer reading shows. There is a scale_x_log10() too, for power laws, which are straight when both axes are logarithmic.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#facets",
+    "href": "08-ggplot2.html#facets",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.7 Facets",
+    "text": "8.7 Facets\nfacet_wrap() splits one plot into a panel per group, all sharing the same axes. Here is the pendulum data with one panel per trial:\n\nggplot(pendulum, aes(x = length_m, y = period_s)) +\n  geom_point(size = 1) +\n  facet_wrap(vars(trial)) +\n  labs(x = \"Length (m)\", y = \"Period (s)\")\n\n\n\n\n\n\n\n\nThe three panels are indistinguishable, which is the result: the trials are consistent. Facets are most useful when the groups differ, for example the same experiment run with three different masses.\ngeom_line(), which joins the rows with a line, is the other geom you will need. It turns up in Chapter 9 and Chapter 10.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "08-ggplot2.html#saving-a-figure",
+    "href": "08-ggplot2.html#saving-a-figure",
+    "title": "8  Plotting with ggplot2",
+    "section": "8.8 Saving a figure",
+    "text": "8.8 Saving a figure\nggsave() writes a plot to a file. The file type comes from the extension.\n\nggsave(\"figures/pendulum-period.png\", plot = period_plot,\n       width = 6, height = 4, dpi = 300)\n\nWidth and height are in inches, and 300 dpi is the usual standard for print. The figures folder has to exist first. Save with code, not with the Export button in the Plots pane, so the figure comes out the same size every time you rerun the script.\nThe linearized plot produced a straight line and a promise that its slope is \\(4\\pi^2/g\\). Chapter 9 keeps that promise: it fits the line, extracts the slope and its uncertainty, and turns them into a value for \\(g\\).",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Plotting with ggplot2</span>"
+    ]
+  },
+  {
+    "objectID": "09-fitting.html",
+    "href": "09-fitting.html",
+    "title": "9  Fitting Models to Lab Data",
+    "section": "",
+    "text": "9.1 A straight line with lm()\nMost lab reports come down to one move: you have a formula with an unknown constant in it, you have measurements, and you want the value of the constant that makes the two agree, along with its uncertainty. That is a fit. R does straight-line fits with lm() and curved ones with nls(), and both come with base R. The broom package turns their results into tibbles.\nChapter 8 ended with a straight line: \\(T^2 = (4\\pi^2/g)\\,L\\), so \\(T^2\\) against \\(L\\) has slope \\(4\\pi^2/g\\). Measure the slope and you have measured \\(g\\).\nBuild pendulum_summary as in Chapter 7, this time with one mean period per length and a column for \\(T^2\\):\npendulum &lt;- read_csv(\"data/pendulum.csv\", show_col_types = FALSE)\n\npendulum_summary &lt;- pendulum |&gt;\n  mutate(period_s = time_10_s / 10) |&gt;\n  summarise(period_s = mean(period_s), .by = length_m) |&gt;\n  mutate(period_sq_s2 = period_s^2)\n\npendulum_summary\n#&gt; # A tibble: 9 × 3\n#&gt;   length_m period_s period_sq_s2\n#&gt;      &lt;dbl&gt;    &lt;dbl&gt;        &lt;dbl&gt;\n#&gt; 1      0.2    0.897        0.805\n#&gt; 2      0.3    1.10         1.21 \n#&gt; 3      0.4    1.27         1.61 \n#&gt; 4      0.5    1.42         2.01 \n#&gt; 5      0.6    1.55         2.41 \n#&gt; 6      0.7    1.68         2.82 \n#&gt; 7      0.8    1.79         3.22 \n#&gt; 8      0.9    1.90         3.60 \n#&gt; 9      1      2.00         4.02\nNow the fit. lm() stands for linear model, and its first argument is a formula: y ~ x, read as “y modelled by x”. The names are columns of the data frame you pass as data.\nfit &lt;- lm(period_sq_s2 ~ length_m, data = pendulum_summary)\nsummary(fit)\n#&gt; \n#&gt; Call:\n#&gt; lm(formula = period_sq_s2 ~ length_m, data = pendulum_summary)\n#&gt; \n#&gt; Residuals:\n#&gt;       Min        1Q    Median        3Q       Max \n#&gt; -0.010260 -0.001765  0.002209  0.002732  0.005612 \n#&gt; \n#&gt; Coefficients:\n#&gt;             Estimate Std. Error t value Pr(&gt;|t|)    \n#&gt; (Intercept) 0.004623   0.004200   1.101    0.307    \n#&gt; length_m    4.011746   0.006429 623.979   &lt;2e-16 ***\n#&gt; ---\n#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n#&gt; \n#&gt; Residual standard error: 0.00498 on 7 degrees of freedom\n#&gt; Multiple R-squared:      1,  Adjusted R-squared:      1 \n#&gt; F-statistic: 3.894e+05 on 1 and 7 DF,  p-value: &lt; 2.2e-16\nsummary() prints more than you need. The part to read is the coefficient table. It has one row per fitted parameter: (Intercept) is where the line crosses the vertical axis, and the row named length_m is the slope, the coefficient that multiplies length_m. Estimate is the best-fit value and Std. Error is its standard uncertainty. So the slope is 4.012 ± 0.006 s²/m. The intercept is 0.005 ± 0.004 s², about one standard error away from zero, which is what the theory asks for. The last two columns test whether each coefficient differs from zero, a question you rarely need to ask about a slope.\nYou can also do the arithmetic inside the formula: lm(period_s^2 ~ length_m, ...) gives the same fit without the extra column.\nTwo helper functions pull out the pieces. coef() returns the estimates as a named vector, and confint() returns 95% confidence intervals:\ncoef(fit)\n#&gt; (Intercept)    length_m \n#&gt; 0.004623098 4.011746278\nconfint(fit)\n#&gt;                    2.5 %     97.5 %\n#&gt; (Intercept) -0.005307373 0.01455357\n#&gt; length_m     3.996543411 4.02694914\nBy default lm() fits an intercept. To force the line through the origin, write period_sq_s2 ~ 0 + length_m. Do that only when you are sure the physics and the apparatus both give zero at zero. A free intercept is a useful check: if every length was measured to the top of the bob instead of its center, the intercept is where that mistake would show up.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Fitting Models to Lab Data</span>"
+    ]
+  },
+  {
+    "objectID": "09-fitting.html#from-slope-to-g",
+    "href": "09-fitting.html#from-slope-to-g",
+    "title": "9  Fitting Models to Lab Data",
+    "section": "9.2 From slope to g",
+    "text": "9.2 From slope to g\nThe broom function tidy() returns the coefficient table as a tibble, which is easier to compute with than printed text.\n\nfit_table &lt;- tidy(fit)\nfit_table\n#&gt; # A tibble: 2 × 5\n#&gt;   term        estimate std.error statistic  p.value\n#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1 (Intercept)  0.00462   0.00420      1.10 3.07e- 1\n#&gt; 2 length_m     4.01      0.00643    624.   7.17e-18\n\nThe slope is in row 2. Since \\(g = 4\\pi^2/\\text{slope}\\), and \\(g\\) depends on the slope alone, the relative uncertainty of \\(g\\) equals the relative uncertainty of the slope.\n\nslope    &lt;- fit_table$estimate[2]\nslope_se &lt;- fit_table$std.error[2]\n\ng    &lt;- 4 * pi^2 / slope\ng_se &lt;- g * slope_se / slope\n\nc(g = g, g_se = g_se)\n#&gt;          g       g_se \n#&gt; 9.84070648 0.01577089\n\nRound the uncertainty to one significant figure, then round the value to the same decimal place: \\(g = 9.84 \\pm 0.02\\) m/s². The accepted value, 9.81 m/s², sits just under two standard uncertainties below that, and inside the 95% interval you get by putting the confint() limits through the same formula (9.80 to 9.88 m/s²). The sentence for the lab report is “consistent with the accepted value at the two-sigma level”, and never “the fit proves \\(g\\) is 9.84”.\nChapter 7 got 9.82 ± 0.01 m/s² from the same data by averaging nine separate estimates, which quietly assumes the line passes through the origin. A fit forced through the origin gives the same 9.82 ± 0.01. The free intercept costs some precision and buys the check on the apparatus, and the two answers agree within the larger uncertainty.\n\n\n\n\n\n\nTipPropagating uncertainty in general\n\n\n\nWhen a result depends on several independent measurements, add the contributions in quadrature. For a single measurement \\(g = 4\\pi^2 L/T^2\\), the relative uncertainties combine as \\(\\sqrt{(\\sigma_L/L)^2 + (2\\sigma_T/T)^2}\\), the 2 coming from the power of \\(T\\):\n\nrel_length &lt;- 0.002 / 0.500  # length 0.500 m, known to 2 mm\nrel_period &lt;- 0.01 / 1.42    # period 1.42 s, known to 0.01 s\nsqrt(rel_length^2 + (2 * rel_period)^2)\n#&gt; [1] 0.01464149\n\nAbout 1.5%, nearly all of it from the stopwatch. One measurement gives \\(g\\) to 1.5%; the nine-point fit above gives it to 0.16%.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Fitting Models to Lab Data</span>"
+    ]
+  },
+  {
+    "objectID": "09-fitting.html#checking-the-fit-with-broom",
+    "href": "09-fitting.html#checking-the-fit-with-broom",
+    "title": "9  Fitting Models to Lab Data",
+    "section": "9.3 Checking the fit with broom",
+    "text": "9.3 Checking the fit with broom\nbroom has two more functions. glance() gives one row of whole-fit statistics:\n\nglance(fit) |&gt;\n  select(r.squared, sigma, nobs)\n#&gt; # A tibble: 1 × 3\n#&gt;   r.squared   sigma  nobs\n#&gt;       &lt;dbl&gt;   &lt;dbl&gt; &lt;int&gt;\n#&gt; 1     1.000 0.00498     9\n\nsigma is the typical vertical distance of a point from the line, here 0.005 s². r.squared rounds to 1, and you should not be impressed: gently curved data routinely scores above 0.99.\nThe better check is the residuals, the measured values minus the fitted ones. augment() returns the original data with .fitted and .resid columns added, ready for ggplot2. One new geom, geom_hline(), draws a horizontal reference line at zero:\n\naugment(fit) |&gt;\n  ggplot(aes(x = length_m, y = .resid)) +\n  geom_hline(yintercept = 0, linetype = \"dashed\") +\n  geom_point() +\n  labs(x = \"Length (m)\", y = \"Residual in T² (s²)\")\n\n\n\n\n\n\n\n\nLook for two things. First, pattern: residuals that curve like a smile or a frown, or that fan out as \\(L\\) grows, mean the model is missing something, whatever \\(R^2\\) says. Second, outliers. Here the points scatter on both sides of zero with no trend, which is what a good fit looks like. The point at 0.9 m sits lowest, about 0.010 s² under the line, twice the typical scatter. It is the first trial you would repeat.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Fitting Models to Lab Data</span>"
+    ]
+  },
+  {
+    "objectID": "09-fitting.html#a-curve-with-nls",
+    "href": "09-fitting.html#a-curve-with-nls",
+    "title": "9  Fitting Models to Lab Data",
+    "section": "9.4 A curve with nls()",
+    "text": "9.4 A curve with nls()\nNot every law can be turned into a straight line. Newton’s law of cooling, from Chapter 8, says a hot object approaches room temperature exponentially:\n\\[T(t) = T_\\text{room} + \\Delta T \\, e^{-t/\\tau} ,\\]\nwith three unknowns: the room temperature, the initial excess \\(\\Delta T\\), and the time constant \\(\\tau\\). The log plot in Chapter 8 straightened it only by assuming a room temperature of 21.5 °C. Fit the curve directly instead.\n\ncooling &lt;- read_csv(\"data/cooling.csv\", show_col_types = FALSE)\ncooling\n#&gt; # A tibble: 16 × 2\n#&gt;    time_s temp_c\n#&gt;     &lt;dbl&gt;  &lt;dbl&gt;\n#&gt;  1      0   84.8\n#&gt;  2    120   73.1\n#&gt;  3    240   64.2\n#&gt;  4    360   56  \n#&gt;  5    480   50.2\n#&gt;  6    600   44.4\n#&gt;  7    720   40.2\n#&gt;  8    840   37.4\n#&gt;  9    960   34.2\n#&gt; 10   1080   31.9\n#&gt; 11   1200   30  \n#&gt; 12   1320   27.9\n#&gt; 13   1440   27.1\n#&gt; 14   1560   26  \n#&gt; 15   1680   25  \n#&gt; 16   1800   25.1\n\nnls(), for nonlinear least squares, takes a formula with the whole model written out. The names in it that are not columns of the data, here t_room, delta, and tau, are the parameters to be fitted. Unlike lm(), it searches for the answer from a starting guess, so you must supply one for each parameter in start. A poor guess can stop it with an error such as singular gradient.\nRead the guesses off the data. The temperature is levelling out in the mid twenties and still falling slowly, so try 20 °C for the room. The first reading is 84.8 °C, so the initial excess is about 65 °C. And \\(\\tau\\) is the time for the excess to fall to \\(1/e\\) of its starting value, that is to \\(20 + 65/e \\approx 44\\) °C, which the table shows at about 600 s.\n\ncool_fit &lt;- nls(\n  temp_c ~ t_room + delta * exp(-time_s / tau),\n  data  = cooling,\n  start = list(t_room = 20, delta = 65, tau = 600)\n)\n\ntidy(cool_fit)\n#&gt; # A tibble: 3 × 5\n#&gt;   term   estimate std.error statistic  p.value\n#&gt;   &lt;chr&gt;     &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1 t_room     21.4     0.264      81.0 5.78e-19\n#&gt; 2 delta      63.4     0.285     223.  1.14e-24\n#&gt; 3 tau       599.      7.79       77.0 1.12e-18\n\ntidy() works on this fit exactly as it did on the straight line. The results: \\(\\tau = 599 \\pm 8\\) s, so the cup loses a factor of \\(e\\) of its excess temperature about every ten minutes, and \\(T_\\text{room} = 21.4 \\pm 0.3\\) °C, which agrees with the 21.5 °C assumed earlier. The fit found the room temperature without the water ever reaching it.\nTo draw the fitted curve, evaluate the model on a fine grid of times with predict(), then put the curve under the points with geom_line(). A geom given its own data argument draws from that table instead of the one in ggplot():\n\ncool_curve &lt;- tibble(time_s = seq(0, 1800, by = 10))\ncool_curve &lt;- cool_curve |&gt;\n  mutate(temp_c = predict(cool_fit, newdata = cool_curve))\n\nggplot(cooling, aes(x = time_s, y = temp_c)) +\n  geom_line(data = cool_curve, color = \"steelblue\") +\n  geom_point() +\n  labs(x = \"Time (s)\", y = \"Temperature (°C)\")\n\n\n\n\n\n\n\n\naugment(cool_fit) gives residuals here too.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Fitting Models to Lab Data</span>"
+    ]
+  },
+  {
+    "objectID": "09-fitting.html#weighted-fits",
+    "href": "09-fitting.html#weighted-fits",
+    "title": "9  Fitting Models to Lab Data",
+    "section": "9.5 Weighted fits",
+    "text": "9.5 Weighted fits\nEverything above treats all points as equally trustworthy. When each point has its own known uncertainty, stored in a column called, say, sigma, pass weights = 1 / sigma^2 to lm() or nls() and the precise points will count for more.\nThat is the fitting toolkit a first lab course needs: a formula, lm() or nls(), tidy() for the numbers, and a residual plot before you believe any of them. The next part of the book goes the other way. Instead of extracting a constant from measured motion, Chapter 10 starts from the constants and computes the motion.",
+    "crumbs": [
+      "The Tidyverse",
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Fitting Models to Lab Data</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html",
+    "href": "10-simulation.html",
+    "title": "10  Simulating Motion",
+    "section": "",
+    "text": "10.1 State, time step, update\nMost of mechanics is one sentence: find the force, divide by the mass, and you know how the velocity is changing. For a handful of forces you can turn that sentence into a formula for \\(x(t)\\) with pencil and paper. For everything else you let a computer take many small steps, as the falling ball in Chapter 4 did. This chapter checks that idea on a problem with a known answer, then uses it on one without.\nAt any instant, a mass moving along a line is described by two numbers: its position \\(x\\) and its velocity \\(v\\). Together they are its state. Newton’s second law says how the state changes:\n\\[\n\\frac{dx}{dt} = v, \\qquad \\frac{dv}{dt} = a = \\frac{F}{m}.\n\\]\nPick a small time step \\(\\Delta t\\) and pretend \\(v\\) and \\(a\\) are constant for that long. Then the state a moment later is\n\\[\nx_{\\text{new}} = x + v\\,\\Delta t, \\qquad v_{\\text{new}} = v + a\\,\\Delta t.\n\\]\nThis is Euler’s method, the Euler step of Chapter 4 applied to position as well as velocity. Everything else in this chapter is a variation on those two lines.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html#eulers-method-on-a-spring",
+    "href": "10-simulation.html#eulers-method-on-a-spring",
+    "title": "10  Simulating Motion",
+    "section": "10.2 Euler’s method on a spring",
+    "text": "10.2 Euler’s method on a spring\nThe test case is a mass on a spring, where \\(F = -kx\\) and so \\(a = -(k/m)\\,x\\). Released from rest at \\(x_0\\), the exact motion is \\(x(t) = x_0 \\cos(\\omega t)\\) with \\(\\omega = \\sqrt{k/m}\\), which gives us something to check against.\n\nmass_kg &lt;- 0.5\nk_n_m   &lt;- 2        # spring constant, N/m\nx0_m    &lt;- 0.1      # pulled 10 cm and released from rest\n\nomega_rad_s &lt;- sqrt(k_n_m / mass_kg)\n2 * pi / omega_rad_s\n#&gt; [1] 3.141593\n\nThe period is about 3.14 s. Now the loop. Create the full-length vectors first, set their first elements to the starting state, and fill in the rest one step at a time.\n\ndt_s    &lt;- 0.02\nt_max_s &lt;- 20\nn_steps &lt;- round(t_max_s / dt_s)\n\ntime_s &lt;- seq(0, t_max_s, by = dt_s)\nx_m    &lt;- numeric(n_steps + 1)\nv_m_s  &lt;- numeric(n_steps + 1)\nx_m[1] &lt;- x0_m\n\nfor (i in 1:n_steps) {\n  a_m_s2 &lt;- -k_n_m / mass_kg * x_m[i]\n  x_m[i + 1]   &lt;- x_m[i] + v_m_s[i] * dt_s\n  v_m_s[i + 1] &lt;- v_m_s[i] + a_m_s2 * dt_s\n}\n\nElement i holds the state now, element i + 1 the state one step later. v_m_s[1] is already zero, which is what released from rest means. Put the results in a tibble, with the exact solution alongside:\n\neuler &lt;- tibble(\n  time_s  = time_s,\n  x_m     = x_m,\n  v_m_s   = v_m_s,\n  exact_m = x0_m * cos(omega_rad_s * time_s)\n)\n\nggplot(euler, aes(time_s)) +\n  geom_line(aes(y = exact_m), linetype = \"dashed\") +\n  geom_line(aes(y = x_m), color = \"firebrick\") +\n  labs(x = \"Time (s)\", y = \"Position (m)\")\n\n\n\n\n\n\n\n\nThe dashed curve is the cosine. Euler’s method (red) gets the timing about right, but its swings keep getting bigger. A real spring does not do that.\n\nmax(abs(euler$x_m))\n#&gt; [1] 0.2125053\n\nThe mass started 0.1 m from equilibrium and has reached more than twice that. Each step overshoots slightly, always outward, and a thousand overshoots compound.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html#two-lines-swapped-euler-cromer",
+    "href": "10-simulation.html#two-lines-swapped-euler-cromer",
+    "title": "10  Simulating Motion",
+    "section": "10.3 Two lines swapped: Euler-Cromer",
+    "text": "10.3 Two lines swapped: Euler-Cromer\nThe fix costs nothing. Update the velocity first, then use the new velocity to update the position:\n\nx_m[1]   &lt;- x0_m\nv_m_s[1] &lt;- 0\n\nfor (i in 1:n_steps) {\n  a_m_s2 &lt;- -k_n_m / mass_kg * x_m[i]\n  v_m_s[i + 1] &lt;- v_m_s[i] + a_m_s2 * dt_s\n  x_m[i + 1]   &lt;- x_m[i] + v_m_s[i + 1] * dt_s     # new velocity\n}\n\ncromer &lt;- tibble(time_s = time_s, x_m = x_m, v_m_s = v_m_s)\nmax(abs(cromer$x_m))\n#&gt; [1] 0.1000199\n\nThis is the Euler-Cromer method, and the amplitude stays at 0.1 m. The clearest way to see the difference is through the total energy, \\(E = \\tfrac12 m v^2 + \\tfrac12 k x^2\\), which the real system conserves. Stack the two tibbles with bind_rows(), a dplyr function that puts one table under another. Its .id argument adds a column, here called method, recording which table each row came from. Then compute the energy for both at once.\n\nboth &lt;- bind_rows(euler = euler, cromer = cromer, .id = \"method\") |&gt;\n  mutate(energy_j = 0.5 * mass_kg * v_m_s^2 + 0.5 * k_n_m * x_m^2)\n\nggplot(both, aes(time_s, energy_j, color = method)) +\n  geom_line() +\n  labs(x = \"Time (s)\", y = \"Total energy (J)\", color = \"Method\")\n\n\n\n\n\n\n\n\n\nboth |&gt;\n  summarise(start_j = first(energy_j), end_j = last(energy_j),\n            min_j = min(energy_j), max_j = max(energy_j),\n            .by = method)\n#&gt; # A tibble: 2 × 5\n#&gt;   method start_j  end_j   min_j  max_j\n#&gt;   &lt;chr&gt;    &lt;dbl&gt;  &lt;dbl&gt;   &lt;dbl&gt;  &lt;dbl&gt;\n#&gt; 1 euler     0.01 0.0495 0.01    0.0495\n#&gt; 2 cromer    0.01 0.0102 0.00980 0.0102\n\nfirst() and last() pick out the first and last value in each group. Both methods start with 0.01 J. Euler ends with nearly five times that, energy created by arithmetic. Euler-Cromer’s energy is not exactly constant either: it wobbles by about two percent, twice per oscillation. But it wobbles around the right value and never drifts away. For anything that oscillates or orbits, that matters more than accuracy on any single step.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html#an-integrator-in-a-function",
+    "href": "10-simulation.html#an-integrator-in-a-function",
+    "title": "10  Simulating Motion",
+    "section": "10.4 An integrator in a function",
+    "text": "10.4 An integrator in a function\nCopying a loop and editing it is how mistakes get made. Wrap it in a function that returns a tibble.\n\nsimulate_oscillator &lt;- function(x0, v0, k, m, dt, t_max,\n                                method = \"euler-cromer\") {\n  n &lt;- round(t_max / dt)\n  x &lt;- numeric(n + 1)\n  v &lt;- numeric(n + 1)\n  x[1] &lt;- x0\n  v[1] &lt;- v0\n\n  for (i in 1:n) {\n    a &lt;- -k / m * x[i]\n    v[i + 1] &lt;- v[i] + a * dt\n    if (method == \"euler\") {\n      x[i + 1] &lt;- x[i] + v[i] * dt\n    } else {\n      x[i + 1] &lt;- x[i] + v[i + 1] * dt\n    }\n  }\n\n  tibble(\n    time_s   = dt * (0:n),\n    x_m      = x,\n    v_m_s    = v,\n    energy_j = 0.5 * m * v^2 + 0.5 * k * x^2\n  )\n}\n\nNow an experiment is one line. Try a smaller time step for Euler’s method. slice_tail(n = 1) keeps only the last row of a table, here the state at the end of the run.\n\nsimulate_oscillator(0.1, 0, k = 2, m = 0.5, dt = 0.02, t_max = 20,\n                    method = \"euler\") |&gt;\n  slice_tail(n = 1)\n#&gt; # A tibble: 1 × 4\n#&gt;   time_s    x_m  v_m_s energy_j\n#&gt;    &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1     20 -0.145 -0.338   0.0495\n\nsimulate_oscillator(0.1, 0, k = 2, m = 0.5, dt = 0.01, t_max = 20,\n                    method = \"euler\") |&gt;\n  slice_tail(n = 1)\n#&gt; # A tibble: 1 × 4\n#&gt;   time_s     x_m  v_m_s energy_j\n#&gt;    &lt;dbl&gt;   &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1     20 -0.0989 -0.223   0.0223\n\nHalving the step doubles the work and brings the final energy from 0.0495 J down to 0.0223 J, still more than twice the true 0.01 J. Smaller steps slow Euler’s drift but never stop it. Euler-Cromer at the original, coarser step does better for half the cost:\n\nsimulate_oscillator(0.1, 0, k = 2, m = 0.5, dt = 0.02, t_max = 20) |&gt;\n  slice_tail(n = 1)\n#&gt; # A tibble: 1 × 4\n#&gt;   time_s     x_m  v_m_s energy_j\n#&gt;    &lt;dbl&gt;   &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt;\n#&gt; 1     20 -0.0684 -0.149   0.0102\n\n\n\n\n\n\n\nTipChoosing a time step\n\n\n\nA reasonable starting point is a hundred or so steps per period of the fastest thing in the problem. Then halve dt and run again. If the answer you care about does not change in the digits you care about, the step is small enough.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html#a-pendulum-with-no-formula",
+    "href": "10-simulation.html#a-pendulum-with-no-formula",
+    "title": "10  Simulating Motion",
+    "section": "10.5 A pendulum with no formula",
+    "text": "10.5 A pendulum with no formula\nThe textbook pendulum period, \\(T = 2\\pi\\sqrt{L/g}\\), comes from replacing \\(\\sin\\theta\\) with \\(\\theta\\), which is only good for small swings. The honest equation is\n\\[\n\\frac{d^2\\theta}{dt^2} = -\\frac{g}{L}\\sin\\theta ,\n\\]\nand it has no solution in terms of functions you know. The loop does not care. The state is now the angle \\(\\theta\\) and the angular velocity \\(d\\theta/dt\\), and the only line that changes is the acceleration. Release a 1 m pendulum from rest at 90 degrees, with the string horizontal, and follow it for 5 s with a smaller step than before:\n\ng_m_s2   &lt;- 9.81\nlength_m &lt;- 1\ndt_s     &lt;- 0.001\nn_steps  &lt;- 5000        # 5 s\n\ntheta_rad     &lt;- numeric(n_steps + 1)\nang_vel_rad_s &lt;- numeric(n_steps + 1)\ntheta_rad[1]  &lt;- pi / 2\n\nfor (i in 1:n_steps) {\n  alpha_rad_s2 &lt;- -g_m_s2 / length_m * sin(theta_rad[i])\n  ang_vel_rad_s[i + 1] &lt;- ang_vel_rad_s[i] + alpha_rad_s2 * dt_s\n  theta_rad[i + 1]     &lt;- theta_rad[i] + ang_vel_rad_s[i + 1] * dt_s\n}\n\nswing &lt;- tibble(time_s = dt_s * (0:n_steps), theta_rad = theta_rad)\n\nggplot(swing, aes(time_s, theta_rad * 180 / pi)) +\n  geom_line() +\n  labs(x = \"Time (s)\", y = \"Angle (degrees)\")\n\n\n\n\n\n\n\n\nIt looks like a cosine with slightly flattened peaks: the pendulum lingers near the top of its swing, because the restoring pull grows as \\(\\sin\\theta\\), more slowly than the \\(\\theta\\) the small-angle formula assumes. To measure the period, use the symmetry of the motion. The pendulum reaches the bottom, \\(\\theta = 0\\), after exactly a quarter of a period, so find the first row where the angle has gone negative and multiply its time by four. slice_head(n = 1) is the partner of slice_tail(): it keeps the first row.\n\nfirst_crossing &lt;- swing |&gt;\n  filter(theta_rad &lt; 0) |&gt;\n  slice_head(n = 1)\n\nperiod_sim_s   &lt;- 4 * first_crossing$time_s\nperiod_small_s &lt;- 2 * pi * sqrt(length_m / g_m_s2)\n\nc(simulated = period_sim_s, small_angle = period_small_s)\n#&gt;   simulated small_angle \n#&gt;    2.368000    2.006067\nperiod_sim_s / period_small_s\n#&gt; [1] 1.180419\n\nThe simulated period is 2.368 s against the small-angle formula’s 2.006 s, 18% longer. The formula is wrong for that swing, and twenty lines of R told you by how much.\n\n\n\n\n\n\nNoteHow good is that number?\n\n\n\nThe time of the crossing is only known to the nearest step, 0.001 s, so the period is good to about 0.004 s. The exact ratio, from an integral you will meet in a later mechanics course, is 1.1803.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "10-simulation.html#bigger-states",
+    "href": "10-simulation.html#bigger-states",
+    "title": "10  Simulating Motion",
+    "section": "10.6 Bigger states",
+    "text": "10.6 Bigger states\nNothing here was specific to springs or pendulums. A projectile with air resistance has a state of four numbers (\\(x\\), \\(y\\), \\(v_x\\), \\(v_y\\)) and a different line for the acceleration. Three stars pulling on each other have eighteen. It is still the same loop: compute accelerations from the current state, update velocities, update positions, repeat.\nFor gravity between several bodies, the method of choice is a close relative of Euler-Cromer called velocity Verlet, which keeps the bounded energy and is more accurate for the same step. You do not have to write it: Chapter 11 introduces a package that does it for you and hands back a tibble.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Simulating Motion</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html",
+    "href": "11-orbitr.html",
+    "title": "11  Orbits with orbitr",
+    "section": "",
+    "text": "11.1 Loading orbitr\nIn Chapter 10 you wrote the loop yourself. That is the right way to learn it and the wrong way to simulate the solar system every time you want one. orbitr is a package I wrote that does the loop for gravity, for any number of bodies. You describe the system with a pipeline, and what comes back is a tibble, so every tool from Chapter 7 and Chapter 8 works on the result.\nYou installed orbitr in Chapter 1. Load it along with the tidyverse:\nlibrary(tidyverse)\nlibrary(orbitr)\nThe package works in SI units throughout: meters, kilograms, seconds. To save you from looking numbers up, it comes with a set of constants.\ngravitational_constant\n#&gt; [1] 6.6743e-11\nmass_earth\n#&gt; [1] 5.972e+24\ndistance_earth_moon\n#&gt; [1] 384400000\nspeed_moon\n#&gt; [1] 1022\nseconds_per_day\n#&gt; [1] 86400\nThere are masses, orbital distances, and orbital speeds for the Sun, the Moon, and the planets, plus seconds_per_hour and seconds_per_year. They are ordinary numbers, the kind you typed in by hand in Chapter 2:\ndistance_earth_moon / 1e3   # km\n#&gt; [1] 384400",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html#the-earth-and-the-moon",
+    "href": "11-orbitr.html#the-earth-and-the-moon",
+    "title": "11  Orbits with orbitr",
+    "section": "11.2 The Earth and the Moon",
+    "text": "11.2 The Earth and the Moon\nA simulation takes four steps: make an empty system, add the Earth, add the Moon, and run it.\n\nmoon_sim &lt;- create_system() |&gt;\n  add_body(\"Earth\", mass = mass_earth) |&gt;\n  add_body(\"Moon\", mass = mass_moon, x = distance_earth_moon, vy = speed_moon) |&gt;\n  simulate_system(time_step = seconds_per_hour, duration = seconds_per_day * 28)\n\nadd_body() needs a name and a mass. Position (x, y, z) and velocity (vx, vy, vz) default to zero, so the Earth starts at rest at the origin. The Moon starts 384,400 km away on the \\(x\\) axis, moving at 1022 m/s in the \\(+y\\) direction. simulate_system() steps the system forward one hour at a time for 28 days.\n\nmoon_sim\n#&gt; # A tibble: 1,346 × 9\n#&gt;    id       mass          x           y     z      vx         vy    vz  time\n#&gt;    &lt;chr&gt;   &lt;dbl&gt;      &lt;dbl&gt;       &lt;dbl&gt; &lt;dbl&gt;   &lt;dbl&gt;      &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;\n#&gt;  1 Earth 5.97e24         0         0        0   0        0           0     0\n#&gt;  2 Moon  7.34e22 384400000         0        0   0        1.02e+3     0     0\n#&gt;  3 Earth 5.97e24       215.        0        0   0.119    5.71e-4     0  3600\n#&gt;  4 Moon  7.34e22 384382520.  3679200        0  -9.71     1.02e+3     0  3600\n#&gt;  5 Earth 5.97e24       860.        4.11     0   0.239    2.29e-3     0  7200\n#&gt;  6 Moon  7.34e22 384330083.  7358065.       0 -19.4      1.02e+3     0  7200\n#&gt;  7 Earth 5.97e24      1934.       16.5      0   0.358    5.14e-3     0 10800\n#&gt;  8 Moon  7.34e22 384242692. 11036262.       0 -29.1      1.02e+3     0 10800\n#&gt;  9 Earth 5.97e24      3438.       41.1      0   0.477    9.14e-3     0 14400\n#&gt; 10 Moon  7.34e22 384120357. 14713454.       0 -38.8      1.02e+3     0 14400\n#&gt; # ℹ 1,336 more rows\n\nOne row per body per time step. There are 1346 rows: 2 bodies times 673 instants, the starting state plus \\(28 \\times 24 = 672\\) steps. The columns are the body’s id and mass, its position, its velocity, and the time in seconds since the start.\nplot_orbits() draws the path of every body:\n\nplot_orbits(moon_sim)\n\n\n\n\n\n\n\nFigure 11.1: The Moon’s path over 28 days. The Earth is the short mark near the origin.\n\n\n\n\n\nThe result is a ggplot, so you can add labs() or a theme to it with + as in Chapter 8.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html#doing-physics-with-the-output",
+    "href": "11-orbitr.html#doing-physics-with-the-output",
+    "title": "11  Orbits with orbitr",
+    "section": "11.3 Doing physics with the output",
+    "text": "11.3 Doing physics with the output\nThe simulation is a data frame, so questions about it are dplyr questions. Take the distance between the Earth and the Moon over the month.\nThere is one catch. The Earth does not stay at the origin. The Moon pulls on it just as hard as it pulls on the Moon, so the Earth moves, and the Moon’s distance from the origin is not its distance from the Earth. shift_reference_frame() fixes this by subtracting one body’s position and velocity from every body at every time step:\n\nmoon_from_earth &lt;- moon_sim |&gt;\n  shift_reference_frame(\"Earth\") |&gt;\n  filter(id == \"Moon\") |&gt;\n  mutate(\n    time_days   = time / seconds_per_day,\n    distance_km = sqrt(x^2 + y^2 + z^2) / 1e3\n  )\n\nmoon_from_earth |&gt;\n  summarise(closest_km = min(distance_km), farthest_km = max(distance_km))\n#&gt; # A tibble: 1 × 2\n#&gt;   closest_km farthest_km\n#&gt;        &lt;dbl&gt;       &lt;dbl&gt;\n#&gt; 1    380645.      384400\n\nIn the Earth-centered frame the Moon’s distance from the origin is the number we want. It varies by a little under 4000 km. A plot shows how:\n\nggplot(moon_from_earth, aes(time_days, distance_km)) +\n  geom_line() +\n  labs(x = \"Time (days)\", y = \"Earth-Moon distance (km)\")\n\n\n\n\n\n\n\nFigure 11.2: Earth-Moon distance over the 28-day run.\n\n\n\n\n\nThe Moon starts at its farthest point, falls inward for two weeks, and climbs back out. That is an ellipse. The orbit is not a circle because 1022 m/s is slightly less than the speed a circular orbit needs at that distance, which is \\(\\sqrt{G(M + m)/r}\\):\n\nsqrt(gravitational_constant * (mass_earth + mass_moon) / distance_earth_moon)\n#&gt; [1] 1024.529\n\nNobody told the simulation about ellipses. It only knows Newton’s law of gravitation, the one from Chapter 2, and \\(F = ma\\).\n\n\n\n\n\n\nNoteThe real Moon\n\n\n\nThe real Moon’s distance varies much more than this, from about 363,000 to 405,000 km. Starting it at its average distance with its average speed gives a rounder orbit than the real one.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html#keplers-third-law",
+    "href": "11-orbitr.html#keplers-third-law",
+    "title": "11  Orbits with orbitr",
+    "section": "11.4 Kepler’s third law",
+    "text": "11.4 Kepler’s third law\nKepler’s third law says that the square of a planet’s period \\(T\\) is proportional to the cube of its semi-major axis \\(a\\), with the same constant for every planet. Newton later showed that the constant is \\(4\\pi^2 / GM\\), where \\(M\\) is the mass of the Sun.\nFor real solar-system bodies you do not type positions and velocities. add_sun() puts the Sun at the origin, and add_planet() places a planet on its real orbit:\n\ninner_sim &lt;- create_system() |&gt;\n  add_sun() |&gt;\n  add_planet(\"Mercury\", parent = \"Sun\") |&gt;\n  add_planet(\"Venus\", parent = \"Sun\") |&gt;\n  add_planet(\"Earth\", parent = \"Sun\") |&gt;\n  add_planet(\"Mars\", parent = \"Sun\") |&gt;\n  simulate_system(time_step = seconds_per_day, duration = seconds_per_year * 4)\n\nThat is four years in one-day steps, long enough for Mars to go around twice.\n\nplot_orbits(inner_sim, three_d = FALSE)\n\n\n\n\n\n\n\nFigure 11.3: The four inner planets over four years.\n\n\n\n\n\nThe real orbits are tilted slightly out of the \\(xy\\) plane, and by default plot_orbits() responds to any \\(z\\) motion with an interactive 3D plot. three_d = FALSE asks for the flat view from above.\nNow measure \\(a\\) and \\(T\\) from the output. The semi-major axis is half the long axis of the ellipse, which is the average of the planet’s smallest and largest distance from the Sun. For the period, time the planet between successive crossings of the \\(x\\) axis in the upward direction, the way you would time a pendulum through the bottom of its swing. A crossing is a row where y is positive and the row before it was not. lag(y) gives the previous row’s value of y.\n\nkepler &lt;- inner_sim |&gt;\n  shift_reference_frame(\"Sun\", keep_center = FALSE) |&gt;\n  mutate(\n    distance_m = sqrt(x^2 + y^2 + z^2),\n    a_m        = (min(distance_m) + max(distance_m)) / 2,\n    crossing   = y &gt; 0 & lag(y) &lt;= 0,\n    .by = id\n  ) |&gt;\n  filter(crossing) |&gt;\n  summarise(\n    a_m      = first(a_m),\n    period_s = mean(diff(time)),\n    .by = id\n  )\n\nkeep_center = FALSE drops the Sun’s own rows, which would otherwise sit at the origin doing nothing. .by works in mutate() as it does in summarise(), so min(), max(), and lag() all work one planet at a time. After the filter() only the crossing rows are left, so diff(time) is the gaps between crossings (Chapter 3) and their mean is the period. Converted to friendlier units:\n\nkepler |&gt;\n  mutate(\n    a_au         = a_m / distance_earth_sun,\n    period_years = period_s / seconds_per_year,\n    kepler_ratio = period_s^2 / a_m^3\n  ) |&gt;\n  arrange(a_m)\n#&gt; # A tibble: 4 × 6\n#&gt;   id                a_m period_s  a_au period_years kepler_ratio\n#&gt;   &lt;chr&gt;           &lt;dbl&gt;    &lt;dbl&gt; &lt;dbl&gt;        &lt;dbl&gt;        &lt;dbl&gt;\n#&gt; 1 Mercury  58052356536.  7626240 0.388        0.242     2.97e-19\n#&gt; 2 Venus   108220625824. 19422720 0.723        0.615     2.98e-19\n#&gt; 3 Earth   149609852719. 31564800 1.00         1.00      2.98e-19\n#&gt; 4 Mars    227906758050. 59356800 1.52         1.88      2.98e-19\n\nMercury’s year is about 88 days and Mars’s is 1.88 of ours, as the textbooks say. The last column is \\(T^2/a^3\\). The periods differ by a factor of nearly eight and the ratio agrees to about one part in a thousand, limited mostly by timing with a one-day step. Newton’s prediction for it is\n\n4 * pi^2 / (gravitational_constant * mass_sun)\n#&gt; [1] 2.973851e-19\n\nwhich is the same number to three figures.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html#checking-the-simulation",
+    "href": "11-orbitr.html#checking-the-simulation",
+    "title": "11  Orbits with orbitr",
+    "section": "11.5 Checking the simulation",
+    "text": "11.5 Checking the simulation\nA numerical simulation is an approximation, and you should ask how good it is. The test is the one from Chapter 10: the total energy should not change. get_energy() adds up the kinetic and potential energy of the whole system at every time step:\n\nget_energy(inner_sim)\n#&gt; # A tibble: 1,462 × 4\n#&gt;      time kinetic potential   energy\n#&gt;     &lt;dbl&gt;   &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;\n#&gt;  1      0 6.57e33  -1.28e34 -6.20e33\n#&gt;  2  86400 6.56e33  -1.28e34 -6.20e33\n#&gt;  3 172800 6.56e33  -1.28e34 -6.20e33\n#&gt;  4 259200 6.56e33  -1.28e34 -6.20e33\n#&gt;  5 345600 6.55e33  -1.28e34 -6.20e33\n#&gt;  6 432000 6.54e33  -1.27e34 -6.20e33\n#&gt;  7 518400 6.53e33  -1.27e34 -6.20e33\n#&gt;  8 604800 6.52e33  -1.27e34 -6.20e33\n#&gt;  9 691200 6.51e33  -1.27e34 -6.20e33\n#&gt; 10 777600 6.50e33  -1.27e34 -6.20e33\n#&gt; # ℹ 1,452 more rows\n\nThe total is negative, as it must be for bodies that are bound to each other. conserved_quantities() does the same for momentum and angular momentum, and adds columns for how far each has strayed from its starting value. energy_error is the fractional change in energy:\n\nconserved_quantities(inner_sim) |&gt;\n  summarise(worst_energy_error = max(abs(energy_error)))\n#&gt; # A tibble: 1 × 1\n#&gt;   worst_energy_error\n#&gt;                &lt;dbl&gt;\n#&gt; 1          0.0000899\n\nLess than one part in ten thousand over four years. If that number were large, the first thing to try would be a smaller time step.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "11-orbitr.html#what-else-is-there",
+    "href": "11-orbitr.html#what-else-is-there",
+    "title": "11  Orbits with orbitr",
+    "section": "11.6 What else is there",
+    "text": "11.6 What else is there\nanimate_system() turns a simulation into an animation. load_solar_system() builds the Sun, all eight planets, the Moon, and Pluto in one call. simulate_system() takes a method argument: the default, \"verlet\", is the velocity Verlet method, and \"euler_cromer\" and \"euler\" are the two methods you wrote by hand in Chapter 10, there for comparison.\n\n\n\n\n\n\nTipWhere to read more\n\n\n\nThe documentation, with a page for every function, is at https://orbit-r.com. For the physics behind all of this, from two-body orbits to chaos, see my other book, Orbital Mechanics with R, free at https://book.orbit-r.com.\n\n\nSimulating is half of a physicist’s job. The other half is writing up what you found, and Chapter 12 shows how to put code, results, and words in one document.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Orbits with orbitr</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html",
+    "href": "12-lab-reports.html",
+    "title": "12  Lab Reports with Quarto",
+    "section": "",
+    "text": "12.1 A first document\nThe usual way to write a lab report is to do the analysis in one program, then copy numbers and paste figures into another. Every copy is a chance for the report to disagree with the analysis.\nQuarto removes the copying. One file, ending in .qmd, holds the prose, the equations, and the code. When you render it, Quarto runs the code from top to bottom and builds a finished document with the figures, tables, and numbers the code produced. Change the data, render again, and everything updates. This book is written that way.\nQuarto comes with RStudio, so there is nothing new to install.\nIn your lab’s project (Chapter 1), choose File, then New File, then Quarto Document. Give it a title, leave the format as HTML, and click Create. Save the file in the project folder as, say, pendulum-report.qmd.\nRStudio can show the file in two ways, switched with the Source and Visual buttons at the top left of the editor. Visual looks like a word processor. Source shows the plain text that is really in the file, and this chapter uses it.\nA .qmd file has three ingredients.\nThe YAML header sits at the very top between two lines of three dashes. It holds settings for the whole document: title, author, date, and format.\nMarkdown text is everything else that is not code. It is plain text with light markup:\nLeave a blank line between paragraphs, and before and after a list.\nCode chunks are blocks of R that start with a line ```{r} and end with a line of three backticks. Insert one with Ctrl+Alt+I (Cmd+Option+I on a Mac). The green arrow at the top right of a chunk runs it on the spot.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#a-first-document",
+    "href": "12-lab-reports.html#a-first-document",
+    "title": "12  Lab Reports with Quarto",
+    "section": "",
+    "text": "You type\nYou get\n\n\n\n\n## Method\na section heading (# is one level up, ### one down)\n\n\n**bold** and *italic*\nbold and italic\n\n\n- item at the start of a line\na bulleted list item\n\n\n1. item at the start of a line\na numbered list item\n\n\n[CODATA](https://physics.nist.gov/cuu/Constants/)\na link",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#a-complete-report",
+    "href": "12-lab-reports.html#a-complete-report",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.2 A complete report",
+    "text": "12.2 A complete report\nHere is a short but complete pendulum report. The R in it is all familiar: pendulum_summary from Chapter 7, the linearized plot from Chapter 8, and the straight-line fit from Chapter 9.\n---\ntitle: \"Measuring g with a Simple Pendulum\"\nauthor: \"Your Name\"\ndate: 2026-10-14\nformat: html\n---\n\n```{r}\n#| label: setup\n#| include: false\nlibrary(tidyverse)\nlibrary(broom)\n```\n\n## Theory\n\nFor small swings, a pendulum of length $L$ has period $T = 2\\pi\\sqrt{L/g}$.\nSquaring both sides gives a straight line in $L$:\n\n$$\nT^2 = \\frac{4\\pi^2}{g} L\n$$\n\nso the slope of $T^2$ against $L$ is $4\\pi^2/g$.\n\n## Data\n\nWe timed ten full swings, three times, at each of nine lengths.\n@tbl-periods gives the mean period at each length.\n\n```{r}\n#| label: tbl-periods\n#| tbl-cap: \"Mean period at each length, with its standard error.\"\n#| echo: false\npendulum_summary &lt;- read_csv(\"data/pendulum.csv\", show_col_types = FALSE) |&gt;\n  mutate(period_s = time_10_s / 10) |&gt;\n  summarise(\n    period_se = sd(period_s) / sqrt(n()),\n    period_s  = mean(period_s),\n    .by = length_m\n  ) |&gt;\n  select(length_m, period_s, period_se)\n\nknitr::kable(\n  pendulum_summary,\n  digits = c(1, 3, 3),\n  col.names = c(\"Length (m)\", \"Period (s)\", \"Standard error (s)\")\n)\n```\n\n## Results\n\n```{r}\n#| label: fit\n#| echo: false\nfit &lt;- lm(period_s^2 ~ length_m, data = pendulum_summary)\nslope    &lt;- tidy(fit)$estimate[2]\nslope_se &lt;- tidy(fit)$std.error[2]\ng    &lt;- 4 * pi^2 / slope\ng_se &lt;- g * slope_se / slope\n```\n\n@fig-fit shows $T^2$ against $L$ with the best-fit line. Its slope is\n`r round(slope, 3)` s²/m, which gives\n$g =$ `r round(g, 2)` $\\pm$ `r round(g_se, 2)` m/s².\n\n```{r}\n#| label: fig-fit\n#| fig-cap: \"Period squared against length. The line is a least-squares fit.\"\n#| echo: false\nggplot(pendulum_summary, aes(x = length_m, y = period_s^2)) +\n  geom_smooth(method = \"lm\", formula = y ~ x, se = FALSE, color = \"gray50\") +\n  geom_point() +\n  labs(x = \"Length (m)\", y = \"Period squared (s²)\")\n```\nThe sections below take it apart.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#chunk-options",
+    "href": "12-lab-reports.html#chunk-options",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.3 Chunk options",
+    "text": "12.3 Chunk options\nLines at the top of a chunk that start with #| are options. They control how the chunk appears in the report, not what the code does. The ones you will use most:\n\nlabel: fit names the chunk, which makes a failed render easier to track down.\necho: false runs the code and shows its output but hides the code itself. A lab report wants the figure, not the ggplot2 call that made it.\ninclude: false runs the code and shows nothing at all. It suits the chunk that loads packages.\nwarning: false and message: false hide warnings and the chatter some functions print.\nfig-cap: \"...\" and tbl-cap: \"...\" give a figure or a table its caption.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#numbers-in-sentences",
+    "href": "12-lab-reports.html#numbers-in-sentences",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.4 Numbers in sentences",
+    "text": "12.4 Numbers in sentences\nThe Results paragraph of the report never types the value of \\(g\\). It contains a backtick, the letter r, a space, an R expression, and a closing backtick:\nwhich gives $g =$ `r round(g, 2)` m/s².\nWhen the document is rendered, that inline code is replaced by the value of the expression, so the sentence reads “which gives \\(g =\\) 9.84 m/s²”, the value found in Chapter 9. Correct one stopwatch reading in the CSV file, and the table, the fit, the figure, and this sentence all change together on the next render.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#equations",
+    "href": "12-lab-reports.html#equations",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.5 Equations",
+    "text": "12.5 Equations\nQuarto typesets mathematics written in LaTeX notation, which physicists also use for papers. Put it between single dollar signs to set it inside a sentence, and between double dollar signs to display it on a line of its own. The source $T = 2\\pi\\sqrt{L/g}$ produces \\(T = 2\\pi\\sqrt{L/g}\\), and\n$$\nT^2 = \\frac{4\\pi^2}{g} L\n$$\nproduces\n\\[\nT^2 = \\frac{4\\pi^2}{g} L\n\\]\nA small vocabulary covers most of a first-year course: ^ and _ for superscripts and subscripts (with braces around anything longer than one character, as in v_{max}), \\frac{a}{b} for fractions, \\sqrt{x}, Greek letters by name (\\theta, \\omega, \\Delta), and \\pm.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#figures-tables-and-cross-references",
+    "href": "12-lab-reports.html#figures-tables-and-cross-references",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.6 Figures, tables, and cross-references",
+    "text": "12.6 Figures, tables, and cross-references\nGive a plotting chunk a label that starts with fig- and a fig-cap, and the figure gets a number and a caption. You can then refer to it from the text: writing @fig-fit produces “Figure 1”, and the numbering stays correct when you add another figure above it. Tables work the same way with labels that start with tbl-, the tbl-cap option, and @tbl-periods in the text.\nA tibble printed in a report looks like Console output. kable(), from the knitr package, turns a data frame into a properly formatted table. Its digits argument rounds each column and col.names supplies headings with units. The report calls it as knitr::kable(), with the double colon from Chapter 6, so knitr does not need loading. This is the table it makes:\n\nlibrary(tidyverse)\n\npendulum_summary &lt;- read_csv(\"data/pendulum.csv\", show_col_types = FALSE) |&gt;\n  mutate(period_s = time_10_s / 10) |&gt;\n  summarise(\n    period_se = sd(period_s) / sqrt(n()),\n    period_s  = mean(period_s),\n    .by = length_m\n  ) |&gt;\n  select(length_m, period_s, period_se)\n\nknitr::kable(\n  pendulum_summary,\n  digits = c(1, 3, 3),\n  col.names = c(\"Length (m)\", \"Period (s)\", \"Standard error (s)\")\n)\n\n\n\n\nLength (m)\nPeriod (s)\nStandard error (s)\n\n\n\n\n0.2\n0.897\n0.001\n\n\n0.3\n1.099\n0.004\n\n\n0.4\n1.270\n0.003\n\n\n0.5\n1.417\n0.002\n\n\n0.6\n1.554\n0.002\n\n\n0.7\n1.678\n0.001\n\n\n0.8\n1.794\n0.001\n\n\n0.9\n1.899\n0.002\n\n\n1.0\n2.005\n0.002\n\n\n\n\n\nknitr is the package that runs the chunks. It arrived when you installed the tidyverse.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#rendering",
+    "href": "12-lab-reports.html#rendering",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.7 Rendering",
+    "text": "12.7 Rendering\nClick the Render button above the editor, or press Ctrl+Shift+K (Cmd+Shift+K on a Mac). Quarto starts a fresh R session, runs every chunk in order, and writes pendulum-report.html next to the .qmd file. That file is the report: it opens in any browser and can be uploaded or emailed as it is.\n\n\n\n\n\n\nNotePDF output\n\n\n\nIf your course wants a PDF, change the header line to format: pdf. Quarto makes PDFs with LaTeX, which is a separate install. The smallest one is TinyTeX: click the Terminal tab next to the Console, type quarto install tinytex, and press Enter. You do this once.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "12-lab-reports.html#good-habits",
+    "href": "12-lab-reports.html#good-habits",
+    "title": "12  Lab Reports with Quarto",
+    "section": "12.8 Good habits",
+    "text": "12.8 Good habits\n\nOne project per lab, with relative paths, as in Chapter 1. The report then renders on your lab partner’s computer as well as yours.\nRaw data is read-only. Keep the files you recorded in data/ and never edit them by hand or overwrite them from code. Corrections and exclusions belong in the code, where your marker can see them.\nRender from scratch before handing in. Choose Session, then Restart R, and render. If that succeeds, the report stands on its own.\n\n\n\n\n\n\n\nWarningA render does not see your Environment\n\n\n\nThe most common render error is object 'pendulum' not found from code that runs perfectly in the Console. The object exists in your interactive session but no chunk in the document creates it. Packages are the same: the document needs its own library() calls.\n\n\nA rendered report is the end of the workflow this book has been building: read the data, transform it, plot it, fit it, write it up. Chapter 13 points to where each of those threads continues.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Lab Reports with Quarto</span>"
+    ]
+  },
+  {
+    "objectID": "13-where-next.html",
+    "href": "13-where-next.html",
+    "title": "13  Where to Go Next",
+    "section": "",
+    "text": "13.1 Books and guides\nThis book covered a narrow slice of R, chosen so that you could analyze a lab and run a simulation as soon as possible. Here is where to find the rest. Everything listed is free to read online unless noted.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Where to Go Next</span>"
+    ]
+  },
+  {
+    "objectID": "13-where-next.html#books-and-guides",
+    "href": "13-where-next.html#books-and-guides",
+    "title": "13  Where to Go Next",
+    "section": "",
+    "text": "R for Data Science, 2nd edition, by Wickham, Çetinkaya-Rundel, and Grolemund. The obvious next book. It covers everything in Chapter 6 through Chapter 8 at full length, plus importing messy data, strings, and dates.\nggplot2: Elegant Graphics for Data Analysis. Read it when you need a figure that Chapter 8 did not show you how to make. It covers scales, facets, themes, and annotations in detail.\nAdvanced R, by Hadley Wickham. How the language really works: vectors, functions, environments, and why R behaves the way it does. Not a second book, but a good third one.\nThe Quarto guide. The reference for everything in Chapter 12, and for what that chapter left out: citations, slides, and the details of PDF output.\nOrbital Mechanics with R and the orbitr documentation. More computational physics in R. The book goes deeper into the integrators from Chapter 10 and uses the package from Chapter 11 on binary stars, comets, and the solar system.\nA Whirlwind Tour of Python, by Jake VanderPlas. Most physicists end up using both languages, and this is the fastest route into the other one. This book borrowed its format.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Where to Go Next</span>"
+    ]
+  },
+  {
+    "objectID": "13-where-next.html#things-this-book-skipped",
+    "href": "13-where-next.html#things-this-book-skipped",
+    "title": "13  Where to Go Next",
+    "section": "13.2 Things this book skipped",
+    "text": "13.2 Things this book skipped\nR can do all of the following, and sooner or later a physics course will ask you for one of them. Each line gives the name to search for or to type after a ?.\n\nNumerical integration. integrate() evaluates a definite integral of a function of one variable.\nRoot finding. uniroot() finds where a function crosses zero inside an interval. polyroot() does polynomials.\nOptimization. optimize() minimizes a function of one variable, optim() a function of several.\nDifferential equations. The deSolve package and its ode() function, for when the hand-written loops of Chapter 10 are not accurate enough.\nMatrices and linear algebra. matrix() builds one, %*% multiplies, t() transposes, solve() solves a linear system or inverts, and eigen() returns eigenvalues and eigenvectors.\nComplex numbers. Built in. Write 2 + 3i, and use Re(), Im(), Mod(), Arg(), and Conj(). Note that sqrt(-1) gives NaN but sqrt(-1 + 0i) gives 0+1i.\nFourier transforms. fft() computes the discrete Fourier transform of a vector.\nRandom numbers and Monte Carlo. runif() and rnorm() draw from uniform and normal distributions, sample() draws from a vector, and set.seed() makes the draws repeatable.\nUnits and uncertainties. The units package attaches units to numbers and refuses to add meters to seconds. The errors package attaches uncertainties and propagates them through arithmetic. The quantities package combines the two.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Where to Go Next</span>"
+    ]
+  },
+  {
+    "objectID": "13-where-next.html#keeping-going",
+    "href": "13-where-next.html#keeping-going",
+    "title": "13  Where to Go Next",
+    "section": "13.3 Keeping going",
+    "text": "13.3 Keeping going\nThe way to learn R is to use it for something you have to do anyway, so do your next lab in it, even if a spreadsheet would be quicker the first time. You will get stuck. When you do, read the error message from its first line, then open the help page with ? and the function name and run the examples at the bottom. If that fails, cut your code down to the smallest piece that still shows the problem. Half the time you will find the mistake while cutting, and the other half you will have something short enough to show a lab partner or an instructor.",
+    "crumbs": [
+      "Doing Physics",
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Where to Go Next</span>"
+    ]
+  },
+  {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About the Author",
+    "section": "",
+    "text": "Where to find things\nDave Rosenman is a software engineer and data scientist. He holds a B.S. in Physics from The College of New Jersey and an earlier degree in Political Science from Temple University, and is working toward an M.S. in Computer Science at Georgia Tech, specializing in artificial intelligence. He is currently an Infrastructure and Operations Engineer at Optum.\nHe began his career in R at the New Jersey Department of Environmental Protection, where he was the lead programmer on the 2016 New Jersey Integrated Water Quality Assessment Report, the state’s assessment of its surface waters under the Clean Water Act. He built the application, in R, that downloaded and assessed the water quality data behind the report, and is listed as its co-author. Since then his work has mostly combined SQL Server with R and Python.\nHe is the author of orbitr, the R package introduced in 11  Orbits with orbitr, of Orbital Mechanics with R (https://book.orbit-r.com), and of other open-source packages, among them sqlserverconnect, an R package on CRAN for connecting R to SQL Server, and polars_mssql, a Python package on PyPI for working with SQL Server data in Polars. He lives in Newtown, Pennsylvania, with his wife, Kerry.\nIf you use the book in a course, or build something with the package, he would like to hear about it.",
+    "crumbs": [
+      "Appendices",
+      "About the Author"
+    ]
+  },
+  {
+    "objectID": "about.html#where-to-find-things",
+    "href": "about.html#where-to-find-things",
+    "title": "About the Author",
+    "section": "",
+    "text": "orbitr documentation: https://orbit-r.com: the package reference, the articles, and the interactive app. Start here for how any function works.\nGitHub: https://github.com/DRosenman: the package source (orbitr), this book’s source (r-for-physics), and his other open-source work. Bug reports and pull requests for either go there.\nPersonal site: https://daverosenman.com: projects, writing, and contact.",
+    "crumbs": [
+      "Appendices",
+      "About the Author"
+    ]
+  }
+]
