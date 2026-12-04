@@ -13,8 +13,12 @@ book:
   repo-url: https://github.com/DRosenman/r-for-physics
   repo-actions: [edit, issue]
   search: true
+  favicon: logo.svg
+  cover-image: logo.svg
+  cover-image-alt: "R for Physics hex logo: a blue R at the center of three electron orbits"
   sidebar:
     style: docked
+    logo: logo.svg
     collapse-level: 1
     tools:
       - icon: github
