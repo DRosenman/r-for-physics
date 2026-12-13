@@ -178,3 +178,7 @@ plot(t, y, type = "l")
 
 Changing the time axis and rerunning one formula redid the whole calculation at 300 points. The plot is a one-line sanity check. Figures fit for a lab report
  come from ggplot2 in @sec-ggplot2. Before that, @sec-functions shows how to wrap a formula like this one in a function of your own.
+
+::: {.callout-tip title="Going deeper"}
+@sec-vectors-deep covers types, indexing, logical vectors, missing values, and the handy vector functions in full. @sec-linear-algebra treats vectors and matrices as linear algebra.
+:::

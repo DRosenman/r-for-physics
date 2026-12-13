@@ -1,0 +1,780 @@
+# Monte Carlo Methods {#sec-monte-carlo}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-next pointed to `runif()`, `rnorm()`, and `set.seed()` as the way into Monte Carlo, and @sec-probability treated random numbers as a model of measurement: noise on a reading, counts from a Geiger tube. This chapter uses them as a computational tool. A **Monte Carlo** method answers a question by averaging over random samples: an integral becomes the mean of a function at random points, a thermal average becomes the mean over configurations drawn with Boltzmann weights, and a diffusion constant comes out of the wandering of simulated particles.
+
+The methods earn their place in two situations. In many dimensions, the grids of @sec-pdes and the quadrature of @sec-calculus need a number of points that grows exponentially with the dimension, while the error of a Monte Carlo estimate falls as $1/\sqrt N$ whatever the dimension. And some processes are random by nature: radioactive decay, Brownian motion, the thermal flipping of spins in a magnet. For those, simulating the randomness directly is the most faithful model there is. The loops and `map()` calls of @sec-iteration do the bookkeeping.
+
+## Prerequisites
+
+The tidyverse handles tables and plots; everything else is base R, including the parallel package mentioned at the end.
+
+```{r}
+library(tidyverse)
+```
+
+Every chunk that draws random numbers starts with `set.seed()`, so the numbers in this chapter are the ones you will get.
+
+## Monte Carlo integration
+
+Scatter points uniformly over the unit square. The fraction that lands inside the quarter circle $x^2 + y^2 < 1$ is its area, $\pi/4$:
+
+```{r}
+set.seed(1)
+n <- 1e5
+x <- runif(n)
+y <- runif(n)
+inside <- x^2 + y^2 < 1
+
+c(estimate = 4 * mean(inside),
+  std_error = 4 * sd(inside) / sqrt(n),
+  actual_error = 4 * mean(inside) - pi)
+```
+
+The estimate is a sample mean, so it comes with the standard error of @sec-probability, $\sigma/\sqrt{N}$, computed from the same sample. Here it is 0.005, and the estimate is off by 0.005: the error bar is honest. That is the great virtue of Monte Carlo. The great vice is the $1/\sqrt N$: each extra digit costs a hundred times more points. Check the scaling by repeating the estimate 20 times at each of five sample sizes:
+
+```{r}
+#| label: fig-monte-carlo-pi
+#| fig-cap: "Errors of 20 Monte Carlo estimates of π at each sample size (gray), their root-mean-square (black), and the predicted standard error (dashed)."
+#| fig-alt: "Log-log plot of the error of the estimate of pi against the number of points, from 100 to one million. Gray points scatter above and below a black line of root-mean-square errors that falls from about 0.13 to 0.0013, close to a dashed prediction line of slope minus one half."
+#| fig-height: 3.5
+estimate_pi <- function(n) 4 * mean(runif(n)^2 + runif(n)^2 < 1)
+
+set.seed(2)
+pi_runs <- expand_grid(n = 10^(2:6), run = 1:20) |>
+  mutate(estimate = map_dbl(n, estimate_pi))
+
+pi_errors <- pi_runs |>
+  summarise(rms_error = sqrt(mean((estimate - pi)^2)), .by = n) |>
+  mutate(predicted = 4 * sqrt(pi / 4 * (1 - pi / 4) / n))
+pi_errors
+coef(lm(log10(rms_error) ~ log10(n), data = pi_errors))
+
+ggplot(pi_runs, aes(n, abs(estimate - pi))) +
+  geom_point(color = "gray60", size = 0.8) +
+  geom_line(aes(y = predicted), data = pi_errors, linetype = "dashed") +
+  geom_line(aes(y = rms_error), data = pi_errors) +
+  geom_point(aes(y = rms_error), data = pi_errors) +
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(x = "Number of points", y = "Error in π")
+```
+
+The slope of the log-log line in @fig-monte-carlo-pi is $-0.50$, and the root-mean-square errors follow the predicted $\sigma/\sqrt N$, within the 10 to 20% scatter you expect from only 20 runs. A million points buy three correct digits of $\pi$.
+
+In one dimension that is a terrible deal. `integrate()`, from @sec-calculus, uses Gauss-Kronrod quadrature, and on a smooth integrand it is in a different league. Count the function evaluations it needs for $\int_0^\pi \sin x\,dx = 2$ with a function that keeps a tally (the `<<-` updates `calls` outside the function, as @sec-functions-deep explains):
+
+```{r}
+set.seed(3)
+u <- runif(1e5, min = 0, max = pi)
+c(monte_carlo = pi * mean(sin(u)), std_error = pi * sd(sin(u)) / sqrt(1e5))
+
+calls <- 0
+counted_sin <- function(x) {
+  calls <<- calls + length(x)
+  sin(x)
+}
+integrate(counted_sin, lower = 0, upper = pi)
+calls
+```
+
+A hundred thousand random points give 1.998 ± 0.003. Twenty-one well-chosen points give 2 to fourteen digits.
+
+The picture reverses as the dimension grows. Consider the volume of the unit ball in $d$ dimensions, $V_d = \pi^{d/2}/\Gamma(d/2 + 1)$, which turns up in statistical mechanics whenever you count states in a $d$-dimensional momentum space. The Monte Carlo estimate is the fraction of random points in the cube $[-1, 1]^d$ that fall inside the ball, times the cube's volume $2^d$:
+
+```{r}
+ball_volume <- function(d, n) {
+  points <- matrix(runif(n * d, min = -1, max = 1), ncol = d)
+  inside <- rowSums(points^2) <= 1
+  c(estimate = 2^d * mean(inside), std_error = 2^d * sd(inside) / sqrt(n))
+}
+
+set.seed(4)
+balls <- map(2:10, \(d) ball_volume(d, n = 2e5)) |>
+  bind_rows() |>
+  mutate(d = 2:10, exact = pi^(d / 2) / gamma(d / 2 + 1),
+         in_ball = exact / 2^d, .before = 1)
+balls
+```
+
+`\(d) ...` is shorthand for `function(d) ...` (R 4.1 and later), handy for short functions passed to `map()`. Every estimate agrees with the exact volume within about two standard errors, and the code is the same in 10 dimensions as in 2. A grid would need $10^{10}$ points for a mere 10 points per axis in 10 dimensions. The table also shows the price Monte Carlo pays: only 0.25% of the 10-dimensional cube lies inside the ball, so few points do any work, and the relative error grows from 0.1% at $d = 2$ to 4.5% at $d = 10$.
+
+### Importance sampling
+
+When most of the integrand's weight sits in a small region, uniform points waste their time elsewhere. **Importance sampling** draws the points from a density $g(x)$ shaped like the integrand, and averages $f(x)/g(x)$ instead of $f(x)$. Take the integral behind the Stefan-Boltzmann law,
+
+$$
+\int_0^\infty \frac{x^3}{e^x - 1}\,dx = \frac{\pi^4}{15}.
+$$
+
+Uniform points need a cutoff; 30 is far enough out that the tail is negligible. A better choice is the gamma density with shape 4, $g(x) = x^3 e^{-x}/6$, which `rgamma()` samples and which follows the integrand closely: the ratio $f/g = 6/(1 - e^{-x})$ is close to 6 for most $x$ and grows large only near $x = 0$, where $g$ rarely puts a point.
+
+```{r}
+set.seed(5)
+n <- 1e5
+x_uniform <- runif(n, min = 0, max = 30)
+f_uniform <- 30 * x_uniform^3 / expm1(x_uniform)  # expm1(x) = exp(x) - 1
+x_gamma <- rgamma(n, shape = 4)
+f_over_g <- 6 / (1 - exp(-x_gamma))
+
+tibble(method = c("uniform", "importance"),
+       estimate = c(mean(f_uniform), mean(f_over_g)),
+       std_error = c(sd(f_uniform), sd(f_over_g)) / sqrt(n))
+pi^4 / 15
+var(f_uniform) / var(f_over_g)
+
+z_uniform <- (mean(f_uniform) - pi^4 / 15) / (sd(f_uniform) / sqrt(n))
+c(z_uniform = z_uniform, chance = 2 * pnorm(-abs(z_uniform)))
+```
+
+The importance-sampled estimate is within 0.001 of $\pi^4/15$. The uniform one is 0.09 high, 2.2 of its standard errors, an unlucky draw but an honest one: a deviation that large happens about 3% of the time. The real difference is in the error bars: from the same number of points, importance sampling is 12 times more precise, a variance 145 times smaller, equivalent to 145 times as many uniform points. (`expm1()` computes $e^x - 1$ without the cancellation that @sec-numbers warned about at small $x$.)
+
+## Sampling from distributions
+
+R can draw from all the standard distributions. Physics regularly needs others, and two general methods cover most cases.
+
+The **inverse transform** method rests on one fact: if $U$ is uniform on $(0, 1)$ and $F$ is a cumulative distribution function, then $F^{-1}(U)$ has distribution $F$. For radioactive decay, the probability of surviving to time $t$ is $e^{-t/\tau}$, so $F(t) = 1 - e^{-t/\tau}$ and $t = -\tau\ln(1 - U)$; since $1 - U$ is just as uniform as $U$, $t = -\tau\ln U$ will do. Draw decay times for Ba-137m, with a mean life of 220.9 s:
+
+```{r}
+set.seed(10)
+tau_s <- 220.9
+decay_times_s <- -tau_s * log(runif(1e5))
+c(mean_s = mean(decay_times_s), median_s = median(decay_times_s),
+  half_life_s = tau_s * log(2))
+```
+
+The mean is close to $\tau$ and the median close to the half-life, 153 s, as it should be: half the nuclei decay before the half-life. (`rexp()` does exactly this for you.) The method shines for distributions R lacks. The energies of cosmic rays follow a power law, $p(E) \propto E^{-\alpha}$ with $\alpha \approx 2.7$ over a wide range. Above a threshold $E_\text{min}$, inverting the CDF gives $E = E_\text{min}(1 - U)^{-1/(\alpha - 1)}$:
+
+```{r}
+#| fig-alt: "Log-log plot of the density of sampled power-law energies from 1 to 1000 times the threshold. Points from logarithmically spaced bins fall on a straight line of slope minus 2.7, with more scatter in the sparsely populated high-energy bins."
+#| fig-height: 3.2
+set.seed(11)
+alpha <- 2.7
+energy <- (1 - runif(1e5))^(-1 / (alpha - 1))      # in units of E_min
+c(above_10 = mean(energy > 10), predicted = 10^(1 - alpha))
+1 + length(energy) / sum(log(energy))              # maximum likelihood alpha
+
+breaks <- 10^seq(0, 3, by = 0.1)
+counts <- hist(energy[energy < 1000], breaks = breaks, plot = FALSE)$counts
+tibble(bin_center = sqrt(head(breaks, -1) * breaks[-1]),   # geometric mean
+       density = counts / (length(energy) * diff(breaks))) |>
+  filter(density > 0) |>
+  ggplot(aes(bin_center, density)) +
+  geom_function(fun = \(e) (alpha - 1) * e^-alpha, color = "gray50") +
+  geom_point() +
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(x = "Energy / threshold energy", y = "Probability density")
+```
+
+The fraction above ten times the threshold is 2.1%, against 2.0% predicted, and the maximum-likelihood estimate of the index from the sample, $1 + N/\sum\ln(E/E_\text{min})$, recovers 2.69. Logarithmic bins, evenly spaced on the plot, make a power law a straight line.
+
+When the CDF cannot be inverted, **rejection sampling** works with the density alone. Propose a value from a simple distribution, and accept it with a probability proportional to the target density; the accepted values follow the target. An oscillating electric dipole radiates power per solid angle in proportion to $\sin^2\theta$, where $\theta$ is measured from the dipole axis. Including the $\sin\theta$ of the solid-angle element, the polar angle of an emitted photon has density $\frac34\sin^3\theta$ on $[0, \pi]$. Propose $\theta$ uniformly and accept with probability $\sin^3\theta$:
+
+```{r}
+#| fig-alt: "Histogram of accepted photon emission angles from 0 to pi radians, peaked at pi over 2 and falling to zero at both ends, closely following the curve three quarters sine cubed."
+#| fig-height: 3
+set.seed(12)
+n_try <- 1e5
+theta_rad <- runif(n_try, min = 0, max = pi)
+accepted <- runif(n_try) < sin(theta_rad)^3
+photons_rad <- theta_rad[accepted]
+
+c(acceptance = mean(accepted), predicted = (4 / 3) / pi,
+  mean_cos2 = mean(cos(photons_rad)^2))
+
+ggplot(tibble(photons_rad), aes(photons_rad)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "gray75") +
+  geom_function(fun = \(t) 0.75 * sin(t)^3) +
+  labs(x = "Emission angle θ (rad)", y = "Density")
+```
+
+The histogram follows $\frac34\sin^3\theta$, no photons go out along the axis, and $\langle\cos^2\theta\rangle = 0.20$ matches the exact $1/5$. The acceptance rate, 42%, is the area under the target divided by the area of the proposal box, $(4/3)/\pi$. A tighter box wastes fewer proposals, which matters when the density is sharply peaked.
+
+## Random walks and diffusion
+
+A particle that takes independent random steps of length $a$ every time $\tau$ is a random walk, the microscopic picture of diffusion. Simulate many walkers at once: the loop runs over time steps, and each step moves all 10,000 walkers in one vectorized line.
+
+```{r}
+set.seed(13)
+n_walkers <- 10000
+n_steps <- 1000
+position <- numeric(n_walkers)
+msd <- numeric(n_steps)
+for (step in 1:n_steps) {
+  position <- position + sample(c(-1, 1), n_walkers, replace = TRUE)
+  msd[step] <- mean(position^2)
+}
+
+coef(lm(msd ~ 0 + seq_len(n_steps)))
+c(mean = mean(position), variance = var(position))
+```
+
+The mean-square displacement grows linearly, $\langle x^2\rangle = n a^2$, with a fitted slope of 1.00 step lengths squared per step. Comparing with $\langle x^2 \rangle = 2Dt$ from the heat equation of @sec-pdes gives the diffusion constant of a random walk, $D = a^2/2\tau$. The final positions have mean near zero and variance near 1000, and the central limit theorem of @sec-probability says their distribution should approach a Gaussian:
+
+```{r}
+#| fig-alt: "Histogram of 10,000 walker positions after 1000 steps, symmetric about zero and spanning about minus 100 to 100, closely following a normal curve with standard deviation 31.6."
+#| fig-height: 3
+ggplot(tibble(position), aes(position)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 10, fill = "gray75") +
+  geom_function(fun = dnorm, args = list(sd = sqrt(n_steps))) +
+  labs(x = "Position after 1000 steps (step lengths)", y = "Density")
+```
+
+The bin width is even because after 1000 steps every walker is an even number of steps from the start. In two dimensions, with Gaussian steps in $x$ and $y$, the paths look like this:
+
+```{r}
+#| fig-alt: "Four tangled random-walk paths in different colors, each of 2000 steps, starting at the origin and wandering over regions roughly 50 to 100 step lengths across, with dense knots where they revisit their own neighborhoods."
+#| fig-height: 4
+set.seed(14)
+paths <- expand_grid(walker = 1:4, step = 0:2000) |>
+  mutate(dx = if_else(step == 0, 0, rnorm(n())),
+         dy = if_else(step == 0, 0, rnorm(n()))) |>
+  mutate(x = cumsum(dx), y = cumsum(dy), .by = walker)
+
+ggplot(paths, aes(x, y, color = factor(walker))) +
+  geom_path(linewidth = 0.3) +
+  coord_fixed() +
+  labs(x = "x (step lengths)", y = "y (step lengths)", color = "Walker")
+```
+
+`geom_path()` joins points in the order of the rows, not sorted by $x$ as `geom_line()` would, which is what a trajectory needs.
+
+### Brownian motion and Boltzmann's constant
+
+A microscopic sphere in water is kicked about by molecular collisions, and its random walk is **Brownian motion**. Einstein showed in 1905 that its diffusion constant is
+
+$$
+D = \frac{k_B T}{6\pi\eta a},
+$$
+
+for a sphere of radius $a$ in a fluid of viscosity $\eta$. Measure $D$, and you have measured Boltzmann's constant. Jean Perrin did essentially this around 1908, tracking particles under a microscope, and used it to determine Avogadro's number, $N_A = R/k_B$.
+
+Simulate the modern version: video microscopy of 50 polystyrene spheres 1.0 µm in diameter in water at 293 K, where $\eta = 1.002$ mPa·s, filmed at 30 frames per second for 10 s. In each frame interval $\Delta t$, each coordinate changes by a Gaussian step with variance $2D\,\Delta t$. Columns of the matrices are particles and rows are frames:
+
+```{r}
+k_b_j_k <- 1.380649e-23
+temp_k <- 293
+eta_pa_s <- 1.002e-3
+radius_m <- 0.5e-6
+d_true_m2_s <- k_b_j_k * temp_k / (6 * pi * eta_pa_s * radius_m)
+d_true_m2_s
+
+dt_s <- 1 / 30
+n_frames <- 300
+n_particles <- 50
+step_sd_um <- 1e6 * sqrt(2 * d_true_m2_s * dt_s)
+step_sd_um
+
+set.seed(1908)
+random_track <- function() {
+  steps <- matrix(rnorm(n_frames * n_particles, sd = step_sd_um), n_frames)
+  apply(steps, 2, cumsum)                          # positions, um
+}
+x_um <- random_track()
+y_um <- random_track()
+```
+
+The diffusion constant is 0.43 µm²/s, so in one frame a sphere moves about 0.17 µm in each direction, a pixel or two on a typical microscope camera. The analysis now pretends not to know $D$. The mean-square displacement after a lag of $k$ frames, averaged over all particles and starting frames, should be $4Dk\Delta t$ in two dimensions (the dashed line uses the true $D$, for reference):
+
+```{r}
+#| fig-alt: "Mean-square displacement in square micrometers against lag time from 0.03 to 0.33 seconds. Ten points rise in a straight line from about 0.06 to 0.57 square micrometers, lying on the dashed line 4 D t."
+#| fig-height: 3
+msd_at_lag <- function(lag) {
+  dx <- x_um[(1 + lag):n_frames, ] - x_um[1:(n_frames - lag), ]
+  dy <- y_um[(1 + lag):n_frames, ] - y_um[1:(n_frames - lag), ]
+  mean(dx^2 + dy^2)
+}
+tracking <- tibble(lag = 1:10) |>
+  mutate(lag_s = lag * dt_s, msd_um2 = map_dbl(lag, msd_at_lag))
+
+ggplot(tracking, aes(lag_s, msd_um2)) +
+  geom_abline(slope = 4 * 1e12 * d_true_m2_s, intercept = 0,
+              linetype = "dashed") +
+  geom_point() +
+  labs(x = "Lag time (s)", y = "Mean-square displacement (µm²)")
+```
+
+The points lie on a straight line through the origin, the signature of diffusion. For the number and its uncertainty, estimate $D$ separately for each particle from its single-frame steps, then take the mean and standard error over the 50 particles:
+
+```{r}
+d_each_um2_s <- colMeans(diff(x_um)^2 + diff(y_um)^2) / (4 * dt_s)
+d_um2_s <- mean(d_each_um2_s)
+d_se_um2_s <- sd(d_each_um2_s) / sqrt(n_particles)
+
+k_b_est <- 6 * pi * eta_pa_s * radius_m * (1e-12 * d_um2_s) / temp_k
+k_b_se <- k_b_est * d_se_um2_s / d_um2_s
+n_a_est <- 8.314 / k_b_est                         # R / k_B, per mole
+
+c(d_um2_s = d_um2_s, d_se_um2_s = d_se_um2_s)
+c(k_b_e23 = 1e23 * k_b_est, k_b_se_e23 = 1e23 * k_b_se,
+  n_a_e23 = n_a_est / 1e23, n_a_se_e23 = n_a_est * (k_b_se / k_b_est) / 1e23,
+  z = (k_b_est - k_b_j_k) / k_b_se)
+```
+
+The result is $D = 0.424 \pm 0.004$ µm²/s and $k_B = (1.37 \pm 0.01) \times 10^{-23}$ J/K, 1.2 standard errors below the true $1.3806 \times 10^{-23}$ J/K, and so $N_A = (6.09 \pm 0.06) \times 10^{23}$ per mole. In a real experiment the uncertainty in the sphere's radius and the water's temperature-dependent viscosity would dominate this statistical error, and the camera's limited precision in locating each particle adds a constant to every mean-square displacement. That constant is why experimenters fit the slope of the MSD against lag rather than using one lag alone.
+
+## Radioactive decay as a stochastic process
+
+@sec-probability treated the counts from a radioactive source as Poisson numbers. Underneath, each nucleus decays independently, with a fixed probability per unit time $\lambda$. In a time step $\Delta t$ the chance that a given nucleus decays is $p = 1 - e^{-\lambda\Delta t}$ (approximately $\lambda\Delta t$ for small steps), so the number of decays among $N$ nuclei is binomial, which `rbinom()` draws. Its first argument is how many numbers to draw, and the second, the number of trials, can be a vector: one draw per simulated sample, all at once.
+
+Start with a tiny sample, 20 nuclei of Ba-137m (half-life 153.1 s), and follow five runs for 10 minutes in steps of 1 s:
+
+```{r}
+#| fig-alt: "Five staircase curves of the number of surviving nuclei against time, all starting at 20 and falling to between 0 and 5 by 600 seconds, scattered around a smooth exponential curve; at 153 seconds they range from 5 to 10."
+#| fig-height: 3
+lambda_s <- log(2) / 153.1
+p_decay <- 1 - exp(-lambda_s * 1)                 # per 1 s step
+
+decay_runs <- function(n0, n_runs, n_steps, p) {
+  survivors <- matrix(NA_integer_, n_steps + 1, n_runs)
+  survivors[1, ] <- n0
+  for (step in 1:n_steps) {
+    now <- survivors[step, ]
+    survivors[step + 1, ] <- now - rbinom(n_runs, size = now, prob = p)
+  }
+  survivors
+}
+
+set.seed(20)
+small <- decay_runs(n0 = 20, n_runs = 5, n_steps = 600, p = p_decay)
+small[154, ]                                      # survivors at 153 s
+sqrt(20 * 0.5 * 0.5)                              # binomial spread there
+
+tibble(time_s = rep(0:600, times = 5), run = rep(1:5, each = 601),
+       survivors = as.vector(small)) |>
+  ggplot(aes(time_s, survivors)) +
+  geom_function(fun = \(t) 20 * exp(-lambda_s * t), color = "gray50",
+                linewidth = 1) +
+  geom_step(aes(group = run), alpha = 0.7) +
+  labs(x = "Time (s)", y = "Surviving nuclei")
+```
+
+After one half-life the five runs have between 5 and 10 survivors. The expected number is 10, but with a binomial spread of 2.2 nuclei; with small numbers the exponential law describes only the average. Run a thousand samples of 100 nuclei and compare the mean and spread with the binomial prediction: each nucleus survives to time $t$ with probability $q = e^{-\lambda t}$, so the survivors have mean $N_0 q$ and standard deviation $\sqrt{N_0 q(1 - q)}$.
+
+```{r}
+set.seed(21)
+many <- decay_runs(n0 = 100, n_runs = 1000, n_steps = 600, p = p_decay)
+
+tibble(time_s = c(0, 153, 306, 459, 600)) |>
+  mutate(
+    mean_sim = rowMeans(many)[time_s + 1],
+    sd_sim = apply(many, 1, sd)[time_s + 1],
+    q = exp(-lambda_s * time_s),
+    mean_exact = 100 * q,
+    sd_exact = sqrt(100 * q * (1 - q))
+  ) |>
+  select(-q)
+```
+
+The simulated means follow $100\,e^{-\lambda t}$ and the spreads follow the binomial formula, both to within the sampling noise of a thousand runs. The spread is largest, 5 nuclei, near one half-life, where $q(1-q)$ peaks.
+
+### A decay chain
+
+Radon gas seeps into basements, and an advanced-lab favorite is to collect its short-lived daughters and watch them decay. Radon-222 decays to polonium-218 (half-life 3.1 min), which decays to lead-214 (half-life about 27 min). Start with pure polonium, 500 atoms, and treat each step as two binomial draws: some Po atoms become Pb, and some Pb atoms decay further (to bismuth-214, called C here). The analytic answer is the **Bateman solution**:
+
+$$
+N_B(t) = N_{A,0}\,\frac{\lambda_A}{\lambda_B - \lambda_A}\left(e^{-\lambda_A t} - e^{-\lambda_B t}\right),
+$$
+
+which peaks at $t_\text{max} = \ln(\lambda_A/\lambda_B)/(\lambda_A - \lambda_B)$.
+
+```{r}
+#| label: fig-monte-carlo-chain
+#| fig-cap: "The decay chain Po-218 → Pb-214 → Bi-214: twenty individual simulated runs (thin lines), the mean of 200 runs (thick), and the Bateman solution (dashed)."
+#| fig-alt: "Number of atoms against time over one hour. Polonium falls from 500 to nearly zero within about 20 minutes. Lead rises from zero to a broad peak of about 380 atoms near 11 minutes, then declines slowly to about 120 at 60 minutes. Thin lines of individual runs scatter around the thick mean curves, which lie on the dashed Bateman curves."
+#| fig-height: 3.5
+lambda_a <- log(2) / (3.1 * 60)                  # Po-218, 1/s
+lambda_b <- log(2) / (27 * 60)                   # Pb-214, 1/s
+dt_s <- 5
+n_steps <- 720                                   # one hour
+n_runs <- 200
+
+set.seed(22)
+n_a <- matrix(0, n_steps + 1, n_runs)
+n_b <- matrix(0, n_steps + 1, n_runs)
+n_a[1, ] <- 500
+for (step in 1:n_steps) {
+  a_to_b <- rbinom(n_runs, size = n_a[step, ], prob = 1 - exp(-lambda_a * dt_s))
+  b_to_c <- rbinom(n_runs, size = n_b[step, ], prob = 1 - exp(-lambda_b * dt_s))
+  n_a[step + 1, ] <- n_a[step, ] - a_to_b
+  n_b[step + 1, ] <- n_b[step, ] + a_to_b - b_to_c
+}
+
+chain <- tibble(time_min = (0:n_steps) * dt_s / 60,
+                po_mean = rowMeans(n_a), pb_mean = rowMeans(n_b)) |>
+  mutate(
+    po_exact = 500 * exp(-lambda_a * 60 * time_min),
+    pb_exact = 500 * lambda_a / (lambda_b - lambda_a) *
+      (exp(-lambda_a * 60 * time_min) - exp(-lambda_b * 60 * time_min))
+  )
+
+c(t_max_min = log(lambda_a / lambda_b) / (lambda_a - lambda_b) / 60,
+  peak_time_sim_min = chain$time_min[which.max(chain$pb_mean)],
+  peak_sim = max(chain$pb_mean), peak_exact = max(chain$pb_exact))
+
+runs_long <- tibble(time_min = rep(chain$time_min, times = 20),
+                    run = rep(1:20, each = n_steps + 1),
+                    po = as.vector(n_a[, 1:20]), pb = as.vector(n_b[, 1:20]))
+
+ggplot(chain, aes(time_min)) +
+  geom_line(aes(y = po, group = run), data = runs_long,
+            color = "steelblue", alpha = 0.2, linewidth = 0.3) +
+  geom_line(aes(y = pb, group = run), data = runs_long,
+            color = "firebrick", alpha = 0.2, linewidth = 0.3) +
+  geom_line(aes(y = po_mean), color = "steelblue", linewidth = 1) +
+  geom_line(aes(y = pb_mean), color = "firebrick", linewidth = 1) +
+  geom_line(aes(y = po_exact), linetype = "dashed") +
+  geom_line(aes(y = pb_exact), linetype = "dashed") +
+  annotate("text", x = c(13, 40), y = c(70, 270), label = c("Po-218", "Pb-214"),
+           color = c("steelblue", "firebrick")) +
+  labs(x = "Time (min)", y = "Atoms")
+```
+
+The lead population (@fig-monte-carlo-chain) peaks near 11 minutes, when the polonium is nearly gone, with an average of 379 atoms against 378 from the Bateman formula. After that the lead decays with its own half-life, the polonium having been used up. Each run is a different realization; only their average follows the differential equations.
+
+## The Metropolis algorithm
+
+Statistical mechanics asks for averages over the Boltzmann distribution, $p(x) = e^{-V(x)/kT}/Z$. In one dimension you could integrate directly. For a system of many particles $x$ is a point in a space of enormous dimension, $Z$ is an integral nobody can compute, and even the importance sampling above is hopeless, because you cannot sample $p(x)$ directly. The **Metropolis algorithm** (1953) needs only ratios of probabilities, in which $Z$ cancels. From the current state $x$:
+
+1. Propose a nearby state, $x' = x + \delta$, with $\delta$ uniform in $[-s, s]$.
+2. Compute $\Delta V = V(x') - V(x)$. Accept the move with probability $\min(1, e^{-\Delta V/kT})$: always if it goes downhill, sometimes if it goes uphill.
+3. If the move is rejected, the next state is the current one again, counted a second time.
+
+The resulting sequence of states, a **Markov chain**, visits each region in proportion to its Boltzmann weight once it has forgotten its starting point. Try it on a particle in a double-well potential, $V(x) = V_0(x^2 - 1)^2$, with wells at $x = \pm1$ separated by a barrier of height $V_0$. Measure energies in units of $V_0$ and set $kT = 0.25\,V_0$, cold enough that crossing the barrier is rare but not impossible:
+
+```{r}
+double_well <- function(x) (x^2 - 1)^2           # in units of V0
+
+metropolis <- function(n, x0, step, temp, potential) {
+  x <- numeric(n)
+  x[1] <- x0
+  proposal <- runif(n, min = -step, max = step)
+  u <- runif(n)
+  accepted <- 0
+  for (i in 2:n) {
+    x_new <- x[i - 1] + proposal[i]
+    if (u[i] < exp(-(potential(x_new) - potential(x[i - 1])) / temp)) {
+      x[i] <- x_new
+      accepted <- accepted + 1
+    } else {
+      x[i] <- x[i - 1]
+    }
+  }
+  attr(x, "acceptance") <- accepted / (n - 1)
+  x
+}
+
+set.seed(30)
+chain <- metropolis(1e5, x0 = 3, step = 1, temp = 0.25, potential = double_well)
+attr(chain, "acceptance")
+```
+
+The random numbers are drawn all at once, outside the loop. The loop itself is unavoidable, since each step depends on the last, and it runs 100,000 steps in a fraction of a second. The chain started at $x = 3$, far up the outer wall:
+
+```{r}
+#| fig-alt: "Trace of the chain position for the first 3000 steps. It starts at 3, drops into the right-hand well within a few steps, then jitters around plus 1 or minus 1 for hundreds of steps at a time, with sudden jumps between the two wells."
+#| fig-height: 2.8
+tibble(step = 1:3000, x = chain[1:3000]) |>
+  ggplot(aes(step, x)) +
+  geom_line(linewidth = 0.3) +
+  labs(x = "Step", y = "Position x")
+```
+
+The first few steps, before the chain reaches the wells, reflect the starting point rather than the distribution. Discard them as **burn-in**; a thousand steps is generous here. After that the chain rattles around in one well for hundreds of steps, then hops to the other. Compare the histogram of the rest of the chain with the exact Boltzmann density, normalized by computing $Z$ with `integrate()`:
+
+```{r}
+#| label: fig-monte-carlo-metropolis
+#| fig-cap: "Histogram of 99,000 Metropolis samples in a double well at kT = 0.25 V0, with the exact Boltzmann density."
+#| fig-alt: "Histogram of positions with two symmetric peaks at x equal to minus 1 and plus 1 and a deep dip near zero at the barrier, closely following the black curve of the exact Boltzmann density."
+#| fig-height: 3
+samples <- chain[-(1:1000)]
+z <- integrate(\(x) exp(-double_well(x) / 0.25), -Inf, Inf)$value
+boltzmann <- function(x) exp(-double_well(x) / 0.25) / z
+
+ggplot(tibble(x = samples), aes(x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 80, fill = "gray75") +
+  geom_function(fun = boltzmann) +
+  labs(x = "Position x", y = "Density")
+
+c(x2_mc = mean(samples^2),
+  x2_exact = integrate(\(x) x^2 * boltzmann(x), -Inf, Inf)$value,
+  v_mc = mean(double_well(samples)),
+  v_exact = integrate(\(x) double_well(x) * boltzmann(x), -Inf, Inf)$value)
+```
+
+The histogram follows the Boltzmann density (@fig-monte-carlo-metropolis), and the averages $\langle x^2\rangle$ and $\langle V\rangle$ match the exact integrals to about 1%, without the algorithm ever knowing $Z$.
+
+The step size $s$ is the one tuning knob. Too small, and nearly every move is accepted but the chain crawls; too large, and nearly every move is rejected. Compare the acceptance rate and the number of barrier crossings for five step sizes, each over 100,000 steps:
+
+```{r}
+steps <- c(0.1, 0.3, 1, 3, 10)
+step_chains <- map(steps, \(s) {
+  set.seed(31)
+  metropolis(1e5, x0 = 1, step = s, temp = 0.25, potential = double_well)
+})
+step_sizes <- tibble(
+  step = steps,
+  acceptance = map_dbl(step_chains, \(ch) attr(ch, "acceptance")),
+  crossings = map_int(step_chains, \(ch) sum(diff(sign(ch)) != 0))
+)
+step_sizes
+```
+
+A step of 0.1 is accepted 90% of the time and crosses the barrier only 82 times. A step of 3 is accepted only 21% of the time, but it can jump from one well straight into the other, and it crosses more than 10,000 times. The best chain is not the one with the highest acceptance rate. A common rule of thumb aims for an acceptance rate between about 20% and 50%; the real test is how fast the chain explores, which the next section measures.
+
+## The 2D Ising model
+
+The Ising model is the simplest system with a phase transition, and the classic showcase for Metropolis. Spins $s_i = \pm1$ sit on an $L \times L$ square lattice, and each pair of nearest neighbors contributes an energy $-J s_i s_j$, so aligned neighbors are favored:
+
+$$
+E = -J \sum_{\langle ij \rangle} s_i s_j .
+$$
+
+At low temperature the spins line up into a ferromagnet; at high temperature they are disordered. In 1944 Onsager solved the model exactly and found the transition at $k_B T_c/J = 2/\ln(1 + \sqrt 2) \approx 2.269$. Measure temperature in units of $J/k_B$ and energy in units of $J$.
+
+Flipping spin $i$ changes the energy by $\Delta E = 2 s_i \sum_\text{neighbors} s_j$. The Metropolis rule flips it with probability $\min(1, e^{-\Delta E/T})$. Visiting spins one at a time would be a double loop, slow in R. Instead, use the red-black trick of @sec-pdes: color the lattice like a checkerboard. No two black sites are neighbors, so all the black spins can be updated at once, then all the white ones. For a lattice of even size with **periodic boundaries** (the right neighbor of the last column is the first column), the four neighbor sums for every site come from shifting rows and columns around in a circle:
+
+```{r}
+neighbor_sum <- function(s) {
+  n <- nrow(s)
+  before <- c(n, 1:(n - 1))                      # periodic: row 1 follows row n
+  after <- c(2:n, 1)
+  s[before, ] + s[after, ] + s[, before] + s[, after]
+}
+
+ising_sweep <- function(s, temp, black) {
+  for (sites in list(black, !black)) {
+    delta_e <- 2 * s * neighbor_sum(s)
+    flip <- sites & runif(length(s)) < exp(-delta_e / temp)
+    s[flip] <- -s[flip]
+  }
+  s
+}
+
+run_ising <- function(size, temp, n_sweeps, n_burn = 0,
+                      s = matrix(1L, size, size)) {
+  black <- outer(1:size, 1:size, "+") %% 2 == 0
+  m <- numeric(n_sweeps)
+  e <- numeric(n_sweeps)
+  for (k in seq_len(n_burn)) s <- ising_sweep(s, temp, black)
+  for (k in seq_len(n_sweeps)) {
+    s <- ising_sweep(s, temp, black)
+    m[k] <- mean(s)                              # magnetization per spin
+    e[k] <- -sum(s * neighbor_sum(s)) / (2 * size^2)  # energy per spin
+  }
+  list(s = s, m = m, e = e)
+}
+```
+
+One **sweep** offers every spin one chance to flip. The energy sums $s_i$ times its four neighbors over all sites, which counts every bond twice, hence the division by 2. Start a 64 × 64 lattice fully magnetized at three temperatures and look at it after 500 sweeps:
+
+```{r}
+#| label: fig-monte-carlo-ising-snapshots
+#| fig-cap: "Spin configurations of a 64 × 64 Ising lattice after 500 sweeps from an all-up start, below, near, and above the critical temperature."
+#| fig-alt: "Three square black-and-white spin maps. At T = 1.8 nearly all spins are up, with a few small specks of down spins. At T = 2.27 the lattice is still mostly up, but clusters of down spins of many sizes appear, from single sites to a ragged blob about a dozen sites across. At T = 3.0 the spins form a fine salt-and-pepper pattern of small clusters with no overall order."
+#| fig-width: 7
+#| fig-height: 2.8
+set.seed(40)
+snapshots <- map(c(1.8, 2.27, 3.0), \(temp) {
+  s <- run_ising(64, temp, n_sweeps = 500)$s
+  tibble(i = rep(1:64, times = 64), j = rep(1:64, each = 64),
+         spin = as.vector(s), temp = paste("T =", temp))
+}) |>
+  bind_rows()
+
+snapshots |> summarise(magnetization = mean(spin), .by = temp)
+
+ggplot(snapshots, aes(i, j, fill = factor(spin))) +
+  geom_raster() +
+  scale_fill_manual(values = c("gray15", "gray90"), labels = c("down", "up")) +
+  coord_fixed() +
+  facet_wrap(vars(temp)) +
+  theme_void() +
+  labs(fill = "Spin")
+```
+
+Below $T_c$ the magnet in @fig-monte-carlo-ising-snapshots stays magnetized, at 0.93 per spin, with small islands of flipped spins. Above it, the order is gone and only small clusters remain. Near $T_c$ the lattice is still mostly up, but the flipped clusters come in every size, from single spins to ragged blobs a dozen sites across: fluctuations on all length scales are the hallmark of a critical point. (`theme_void()` removes the axes, which carry no information for a picture of spins.)
+
+Now sweep the temperature from 1.5 to 3.5 for lattices of 16 × 16 and 32 × 32, discarding 200 sweeps at each temperature and averaging over the next 600. Because the sign of the magnetization can flip in a small lattice, the quantity to average is $|m|$. The **heat capacity** comes for free from the fluctuations of the energy, $C/N = N\,\mathrm{var}(e)/T^2$ per spin, where $e$ is the energy per spin and $N = L^2$:
+
+```{r}
+set.seed(41)
+ising <- expand_grid(size = c(16, 32), temp = seq(1.5, 3.5, by = 0.1)) |>
+  mutate(
+    run = map2(size, temp, \(size, temp) {
+      run_ising(size, temp, n_sweeps = 600, n_burn = 200)
+    }),
+    abs_m = map_dbl(run, \(r) mean(abs(r$m))),
+    energy = map_dbl(run, \(r) mean(r$e)),
+    heat_capacity = map2_dbl(run, size, \(r, size) size^2 * var(r$e)) / temp^2
+  ) |>
+  select(-run)
+
+ising |> slice_max(heat_capacity, n = 1, by = size)
+```
+
+The exact results for an infinite lattice are Onsager's energy per spin, which involves the complete elliptic integral $K(k) = \int_0^{\pi/2}(1 - k^2\sin^2\phi)^{-1/2}\,d\phi$, and the spontaneous magnetization derived by C. N. Yang in 1952, $|m| = [1 - \sinh^{-4}(2/T)]^{1/8}$ below $T_c$ and zero above. `integrate()` evaluates the elliptic integral:
+
+```{r}
+t_c <- 2 / log(1 + sqrt(2))
+onsager_m <- function(temp) {
+  ifelse(temp < t_c, pmax(1 - sinh(2 / temp)^-4, 0)^(1 / 8), 0)
+}
+onsager_e <- function(temp) {
+  k_coupling <- 1 / temp
+  k <- 2 * sinh(2 * k_coupling) / cosh(2 * k_coupling)^2
+  k_ellip <- integrate(\(phi) 1 / sqrt(1 - k^2 * sin(phi)^2), 0, pi / 2)$value
+  -(1 / tanh(2 * k_coupling)) *
+    (1 + 2 / pi * (2 * tanh(2 * k_coupling)^2 - 1) * k_ellip)
+}
+c(t_c = t_c, e_near_t_c = onsager_e(t_c + 1e-6), minus_root_2 = -sqrt(2))
+```
+
+The elliptic integral diverges at $T_c$ itself, so evaluate just above it: the energy there approaches $-\sqrt 2 = -1.414$ per spin, the known exact value. Plot the simulations against the exact curves:
+
+```{r}
+#| label: fig-monte-carlo-ising
+#| fig-cap: "Magnetization, energy, and heat capacity per spin of the 2D Ising model for L = 16 and L = 32, with the exact infinite-lattice results (gray) and the critical temperature (dotted)."
+#| fig-alt: "Three panels against temperature from 1.5 to 3.5. Magnetization: both lattice sizes follow the exact curve from 0.99 down toward the critical temperature, then fall smoothly instead of dropping to zero, the 32 lattice more steeply, leaving small tails above the transition that are larger for 16. Energy: both sizes lie on the exact curve, rising from minus 1.95 to minus 0.66 with the steepest slope near 2.27. Heat capacity: a peak near 2.3, taller for the larger lattice."
+#| fig-height: 6.5
+exact <- tibble(temp = seq(1.5, 3.5, by = 0.005)) |>
+  filter(abs(temp - t_c) > 0.002) |>
+  mutate(abs_m = onsager_m(temp), energy = map_dbl(temp, onsager_e)) |>
+  pivot_longer(c(abs_m, energy), names_to = "quantity")
+
+panel_names <- c(abs_m = "|m| per spin",
+                 energy = "Energy per spin (J)",
+                 heat_capacity = "Heat capacity per spin (k_B)")
+
+ising |>
+  pivot_longer(c(abs_m, energy, heat_capacity), names_to = "quantity") |>
+  ggplot(aes(temp, value)) +
+  geom_line(data = exact, color = "gray60", linewidth = 1) +
+  geom_vline(xintercept = t_c, linetype = "dotted") +
+  geom_point(aes(color = factor(size)), size = 1.2) +
+  facet_wrap(vars(quantity), ncol = 1, scales = "free_y",
+             labeller = as_labeller(panel_names)) +
+  labs(x = "Temperature (J / k_B)", y = NULL, color = "L")
+```
+
+```{r}
+ising |>
+  filter(temp %in% c(2, 2.3, 3)) |>
+  mutate(m_exact = onsager_m(temp), e_exact = map_dbl(temp, onsager_e))
+```
+
+Away from the transition, a few hundred sweeps on a small lattice reproduce the exact results (@fig-monte-carlo-ising): at $T = 2$ both sizes give $|m| = 0.91$ and $e$ between $-1.74$ and $-1.75$, against the exact 0.911 and $-1.75$. Near $T_c$ the finite lattices differ from the infinite one in the ways finite-size theory predicts. The magnetization does not drop to zero at $T_c$ but falls off over a range of temperatures, and above $T_c$ a finite lattice keeps a residual $|m|$ from fluctuations, roughly halving when $L$ doubles: 0.17 for $L = 16$ and 0.09 for $L = 32$ at $T = 3$. The heat capacity, which for the infinite lattice diverges logarithmically at $T_c$, peaks at $T = 2.4$ for $L = 16$ and at $T = 2.3$ for $L = 32$, and the peak is higher for the larger lattice, 2.0 against 1.6. Locating $T_c$ precisely from simulations means doing this for several sizes and extrapolating to infinite $L$.
+
+::: {.callout-note title="Going further"}
+Near $T_c$, single-spin Metropolis suffers **critical slowing down**: the clusters are large, and flipping one spin at a time takes many sweeps to rearrange them. Cluster algorithms such as Wolff's flip a whole cluster of aligned spins in one move and nearly eliminate the problem. They are not vectorizable in the way the checkerboard sweep is, so they are best written in C++ with Rcpp (@sec-performance). The finite-size scaling theory that extracts critical exponents from simulations of several sizes, and tools such as the Binder cumulant, are covered in Newman and Barkema's *Monte Carlo Methods in Statistical Physics*.
+:::
+
+## Error bars for Monte Carlo results
+
+Independent samples get the standard error $s/\sqrt N$, as in the estimates of $\pi$. Markov chain samples are not independent: each state is a small modification of the one before, so a chain of 99,000 steps contains far fewer than 99,000 independent pieces of information, and $s/\sqrt N$ is too small. The autocorrelation function makes this visible. `acf()` computes it, here for the double-well chain with step size 1:
+
+```{r}
+autocorrelation <- acf(samples, lag.max = 2000, plot = FALSE)$acf[, 1, 1]
+autocorrelation[c(2, 11, 101, 1001)]                # lags 1, 10, 100, 1000
+which(autocorrelation < exp(-1))[1] - 1             # lag where it falls to 1/e
+```
+
+Successive samples are 98% correlated, and the correlation falls to $1/e$ only after 78 steps, the time the chain takes to forget where it was. The cleanest way to get an honest error bar is **blocking**. Cut the chain into blocks of $b$ consecutive steps, average each block, and compute the standard error of the block means. Once the blocks are much longer than the correlation time, the block means are nearly independent and the standard error stops changing:
+
+```{r}
+#| label: fig-monte-carlo-blocking
+#| fig-cap: "Blocking analysis of the double-well chain: the standard error of the mean position, estimated from block means, against block size."
+#| fig-alt: "Standard error against block size on a logarithmic axis from 1 to 16384 steps. It rises from 0.003 at block size 1, climbs steadily, and levels off at about 0.037 for blocks of 1000 steps or more, where the points scatter because there are few blocks."
+#| fig-height: 3
+block_se <- function(x, block_size) {
+  n_blocks <- length(x) %/% block_size
+  blocks <- matrix(x[1:(n_blocks * block_size)], nrow = block_size)
+  sd(colMeans(blocks)) / sqrt(n_blocks)
+}
+
+blocking <- tibble(block_size = 2^(0:14)) |>
+  mutate(std_error = map_dbl(block_size, \(b) block_se(samples, b)),
+         n_blocks = length(samples) %/% block_size)
+
+ggplot(blocking, aes(block_size, std_error)) +
+  geom_line() +
+  geom_point() +
+  scale_x_log10() +
+  labs(x = "Block size (steps)", y = "Standard error of mean x")
+
+blocking |> filter(block_size %in% c(1, 64, 1024, 2048))
+mean(samples)
+
+se_naive <- blocking$std_error[blocking$block_size == 1]
+se_blocked <- blocking$std_error[blocking$block_size == 1024]
+length(samples) * (se_naive / se_blocked)^2      # effective sample size
+```
+
+The naive standard error, block size 1, is 0.0030. It grows with the block size (@fig-monte-carlo-blocking) and levels off at about 0.037 for blocks of a thousand steps or more, twelve times larger. The mean position is $-0.033 \pm 0.037$: consistent with the exact value of zero, which the naive error bar would have rejected at eleven standard errors. The ratio also gives the **effective sample size**, $N(\sigma_\text{naive}/\sigma_\text{blocked})^2$: the 99,000 correlated samples carry as much information as about 680 independent ones. At very large block sizes there are only a handful of blocks, and the estimate itself becomes noisy; read the plateau where it first flattens.
+
+Blocking also ranks the step sizes of the previous section by what matters, the error bar on the answer for a fixed number of steps:
+
+```{r}
+step_sizes |>
+  mutate(std_error = map_dbl(step_chains, \(ch) block_se(ch, 1024)))
+```
+
+The step of 3, with its low acceptance rate, gives the smallest error bar: four times smaller than the step of 1 used above, and more than ten times smaller than the timid step of 0.1.
+
+::: {.callout-warning title="Check that the chain has mixed"}
+A chain that never crossed the barrier would produce a beautiful histogram of one well and a tiny, wrong error bar, and blocking would not catch it, because nothing in that chain says the other well exists. Run several chains from different starting points and check that they agree, watch the trace plot, and be suspicious of any parameter whose blocked error never reaches a plateau.
+:::
+
+## Reproducibility
+
+A Monte Carlo result that cannot be reproduced cannot be debugged. `set.seed()` fixes the state of the generator, so the same code gives the same numbers:
+
+```{r}
+set.seed(2026)
+runif(3)
+set.seed(2026)
+runif(3)
+RNGkind()
+```
+
+`RNGkind()` reports the generators in use: the Mersenne-Twister for uniform numbers, inversion for normal ones, and rejection sampling for `sample()`. The last changed in R 3.6.0, so `sample()` results from older versions of R differ even with the same seed; `RNGkind(sample.kind = "Rounding")` reproduces them. Record your R version along with your seed (@sec-workflow).
+
+Parallel computing raises a subtler problem. Each worker process needs its own stream of random numbers, and streams started from carelessly chosen seeds can overlap. R's L'Ecuyer-CMRG generator is designed to split into many long, independent streams, and the parallel package gives each worker its own:
+
+```{r}
+#| eval: false
+library(parallel)
+cl <- makeCluster(4)                              # four worker processes
+clusterSetRNGStream(cl, iseed = 2026)             # one L'Ecuyer stream each
+chains <- parLapply(cl, 1:4, \(i) mean(runif(1e6)))
+stopCluster(cl)
+```
+
+Run it twice and the results are identical. @sec-performance has more on running independent chains in parallel, the easiest speedup in all of Monte Carlo.
+
+## From sampling to speed
+
+The ideas of this chapter share one weakness: they are hungry for samples, and the error falls only as $1/\sqrt N$. The checkerboard Ising sweep and the many-walkers-at-once loops showed how far vectorization goes in R, but most Markov chains, like `metropolis()`, are inherently step-by-step loops. @sec-performance shows how to find where the time goes, and how to move a loop like that into C++ with Rcpp, where it runs a hundred times faster.
+
+## Exercises
+
+1. Use Monte Carlo integration to find the moment of inertia of a solid torus with radii $R = 2$ and $r = 1$ (in units of $M$ and $r$) about its symmetry axis. Sample points in a bounding box, keep those inside the torus, and average $x^2 + y^2$. Compare with $M(R^2 + \tfrac34 r^2)$ and quote a standard error.
+
+2. The Maxwell-Boltzmann speed distribution for nitrogen at 300 K is $f(v) \propto v^2 e^{-mv^2/2kT}$. Sample it by rejection, proposing speeds uniformly between 0 and 2000 m/s, and compare the sample's mean speed with $\sqrt{8kT/\pi m}$. Then sample it a second way: draw three Gaussian velocity components with `rnorm()` and take the magnitude. Which method is more efficient?
+
+3. Buffon's needle: drop needles of length $\ell$ on a floor of parallel lines a distance $d \ge \ell$ apart; the probability that a needle crosses a line is $2\ell/(\pi d)$. Estimate $\pi$ this way with $10^6$ needles and compare its standard error with the quarter-circle method. Which uses its random numbers more efficiently?
+
+4. Random walkers start at $x = 10$ (in step lengths) next to an absorbing wall at $x = 0$ that removes any walker reaching it. Simulate 10,000 walkers and plot the fraction surviving against the number of steps. For large $n$ the survival fraction should fall as $n^{-1/2}$; check it on a log-log plot. How does this connect to the method of images in @sec-pdes?
+
+5. For the radioactive decay simulation, estimate the half-life from each of the 1000 runs with $N_0 = 100$ by fitting $\ln N$ against time (drop the zeros), and look at the distribution of the estimates. Is the scatter consistent with what you would expect from the counting statistics? Compare with a maximum-likelihood estimate from the individual decay times (@sec-likelihood).
+
+6. A pendulum in thermal equilibrium has potential energy $V(\theta) = mgL(1 - \cos\theta)$. Use `metropolis()` to sample $\theta$ at several temperatures and compare $\langle\theta^2\rangle$ with the equipartition result $kT/(mgL)$. At what temperature does the small-angle result fail by 10%?
+
+7. Add the magnetic susceptibility, $\chi = N(\langle m^2\rangle - \langle |m| \rangle^2)/T$, to the Ising temperature sweep for $L = 8, 16, 32$. Show that its peak grows with $L$ and that the temperature of the peak moves toward $T_c$ as $L$ increases.
+
+8. Use blocking to put an error bar on the Ising energy per spin at $T = 2.3$ for $L = 32$, and estimate the correlation time in sweeps. Repeat at $T = 1.8$ and $T = 3.0$, and explain why the correlation time is longest near $T_c$.

@@ -1,0 +1,6 @@
+# Communicate and Collaborate {.unnumbered}
+
+Physics is done by groups, and judged by people who were not in the room. The weekend tour ended with a lab report that rebuilds itself from the raw data. This part scales that idea up to the documents and projects that come later.
+
+- @sec-quarto-deep: numbered equations, citations, figure and table layout, PDF output through LaTeX, slides, and reports generated once per run.
+- @sec-workflow: organizing a project, version control with git and GitHub, making an analysis reproducible on someone else's computer, testing your code, and turning your functions into a package.

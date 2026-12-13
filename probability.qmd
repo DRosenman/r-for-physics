@@ -1,0 +1,639 @@
+# Probability and Random Numbers {#sec-probability}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-dplyr ended with $g = 9.82 \pm 0.01$ m/s² and called the number after the $\pm$ a standard error. @sec-fitting got $9.84 \pm 0.02$ m/s² from a slope, found the accepted 9.81 m/s² just under two standard uncertainties away, and called the two consistent. Both chapters used probability without saying so. A standard error is a statement about how far a result like yours typically lands from the truth, and "consistent" is a judgment about how often a discrepancy of that size happens by chance.
+
+This chapter supplies the probability: R's random numbers, its functions for the distributions physicists meet (normal, Poisson, binomial, exponential, and a few more), and the results behind the rules of thumb in a lab manual. It leans on simulation as much as on formulas. A claim such as "the mean of three trials, plus or minus 1.96 standard errors, contains the true value 95% of the time" can be tested by running ten thousand imaginary experiments, which takes R a fraction of a second. That particular claim turns out to be false. Whenever you are unsure what a statistical rule promises, generate data where you know the answer and look.
+
+## Prerequisites
+
+The distribution functions live in base R's stats package, which is always loaded, and the tidyverse handles tables and plots. The data are the pendulum timings from @sec-dplyr and a new file, `background.csv`: sixty consecutive 10 s counts from a Geiger counter with no source nearby.
+
+```{r}
+library(tidyverse)
+
+pendulum   <- read_csv("data/pendulum.csv", show_col_types = FALSE)
+background <- read_csv("data/background.csv", show_col_types = FALSE)
+```
+
+## Random numbers
+
+`runif()` draws numbers uniformly between 0 and 1. Call it twice and you get different numbers:
+
+```{r}
+#| include: false
+set.seed(2026)   # keeps the book's output stable; not part of the lesson
+```
+
+```{r}
+runif(3)
+runif(3)
+```
+
+They are not truly random. They come from a **pseudo-random number generator**, an algorithm that turns an internal state into a long sequence of numbers that passes every statistical test for randomness you are likely to apply. R's default generator, the Mersenne Twister, repeats itself only after $2^{19937} - 1$ draws. Because the sequence is fixed by the state, it can be replayed. `set.seed()` sets the state from an integer, and the same seed always gives the same numbers:
+
+```{r}
+set.seed(42)
+runif(3)
+
+set.seed(42)
+runif(3)
+```
+
+That is what makes a simulation reproducible: your lab partner, your instructor, and you next month all get identical results. Every chunk in this book that draws random numbers calls `set.seed()` first. Any integer will do. Do not shop around for a seed that gives a pleasing answer, which is fudging data with extra steps.
+
+Each distribution has its own generator. `rnorm()` draws from a normal distribution with the `mean` and `sd` you give it. Here are five simulated stopwatch readings for ten swings of a 0.5 m pendulum, whose true value is about 14.19 s, with a scatter of 0.06 s, rounded to the hundredths a stopwatch displays:
+
+```{r}
+set.seed(1)
+rnorm(5, mean = 14.19, sd = 0.06) |>
+  round(digits = 2)
+```
+
+`sample()` draws from a vector you supply. Without replacement, the default, it returns the elements in a random order. That has a use in the lab: measure the nine pendulum lengths in a shuffled order rather than shortest to longest, so that anything drifting during the session (the room temperature, the stretch of the string, your reaction time as you tire) cannot masquerade as a dependence on length.
+
+```{r}
+set.seed(7)
+sample(seq(0.2, 1.0, by = 0.1))
+```
+
+With `replace = TRUE` an element can come up more than once, and `prob` sets the chance of each. A photon polarized at 30° to the axis of a polarizer gets through with probability $\cos^2 30° = 0.75$, which is Malus's law applied one photon at a time. Send a thousand:
+
+```{r}
+set.seed(3)
+photons <- sample(c("transmitted", "absorbed"), size = 1000,
+                  replace = TRUE, prob = c(0.75, 0.25))
+mean(photons == "transmitted")
+```
+
+Close to 0.75 but not equal to it. How close you should expect it to be is worked out in @sec-probability-binomial.
+
+## Four functions for every distribution
+
+R names its distribution functions with a one-letter prefix and a stem. For the normal distribution the stem is `norm`, and the four functions are:
+
+- `dnorm(x)`, the probability **density** at `x`;
+- `pnorm(q)`, the cumulative **probability** of a value at or below `q`;
+- `qnorm(p)`, the **quantile**, the value below which a fraction `p` of the distribution lies, so `qnorm()` undoes `pnorm()`;
+- `rnorm(n)`, `n` **random** draws.
+
+For the stopwatch readings above, with mean 14.19 s and standard deviation 0.06 s:
+
+```{r}
+dnorm(14.19, mean = 14.19, sd = 0.06)
+pnorm(14.25, mean = 14.19, sd = 0.06)
+qnorm(0.975, mean = 14.19, sd = 0.06)
+```
+
+The density at the peak is 6.6 per second. A density is not a probability. It has units of one over the variable, and you multiply it by a small interval to get a probability, so a reading lands within a given 0.01 s window at the peak about 6.6% of the time. `pnorm()` says that 84% of readings fall below 14.25 s, one standard deviation above the mean, and `qnorm()` says that 97.5% fall below 14.31 s.
+
+Every other distribution follows the same pattern with a different stem and its own parameters. These are the ones a physicist uses most:
+
+| Distribution | Stem | Parameters | Where it turns up |
+|:--|:--|:--|:--|
+| Normal (Gaussian) | `norm` | `mean`, `sd` | measurement noise; any sum of many small effects |
+| Poisson | `pois` | `lambda`, the mean | counts of independent events in a fixed time: decays, photons |
+| Binomial | `binom` | `size`, `prob` | $k$ successes in $n$ tries: detector efficiency, photons through a polarizer |
+| Exponential | `exp` | `rate` | waiting times between random events; lifetimes |
+| Uniform | `unif` | `min`, `max` | rounding to an instrument's resolution; random phases |
+| Gamma | `gamma` | `shape`, `rate` | waiting time until the $k$th event |
+| Chi-squared | `chisq` | `df` | sums of squared normal deviations; goodness of fit |
+| Student's t | `t` | `df` | the mean of a small sample, in units of its standard error |
+| Cauchy (Lorentzian) | `cauchy` | `location`, `scale` | spectral lines and resonances (Breit-Wigner), with `scale` $= \Gamma/2$ |
+| Log-normal | `lnorm` | `meanlog`, `sdlog` | positive quantities built from many multiplicative factors, such as aerosol particle sizes |
+
+So `dpois(3, lambda = 5)` is the probability of exactly 3 counts when 5 are expected, `pexp(10, rate = 0.5)` is the probability of waiting less than 10 s for an event that happens on average every 2 s, and `rt(5, df = 2)` draws five values from Student's t with 2 degrees of freedom. The help page for each, such as `?dpois`, gives the formula, and `?Distributions` lists them all.
+
+The Cauchy distribution deserves a picture. It is the shape of a spectral line broadened by the finite lifetime of the excited state, and of a resonance near its peak, and its `scale` is the half width at half maximum: $\Gamma/2$ for a line of full width $\Gamma$. A line broadened by the Doppler shifts of a hot gas is Gaussian instead. `geom_function()` from @sec-ggplot2 draws any density, with `args` passing its parameters. @fig-probability-lines shows the two shapes with the same full width at half maximum, 10 MHz. For a Gaussian that width is $2\sqrt{2 \ln 2}\,\sigma \approx 2.355\,\sigma$.
+
+```{r}
+#| label: fig-probability-lines
+#| fig-cap: "A Gaussian and a Lorentzian line shape with the same 10 MHz full width at half maximum."
+#| fig-alt: "Two bell-shaped probability densities centered on zero detuning. The Gaussian peaks higher, at about 0.094 per MHz, and falls to zero by 15 MHz; the Lorentzian peaks at about 0.064 per MHz and still has visible wings at 30 MHz."
+#| fig-width: 6
+#| fig-height: 3.5
+fwhm_mhz <- 10
+gauss_sd_mhz <- fwhm_mhz / (2 * sqrt(2 * log(2)))
+
+ggplot() +
+  geom_function(aes(color = "Gaussian"), fun = dnorm, n = 301,
+                args = list(sd = gauss_sd_mhz)) +
+  geom_function(aes(color = "Lorentzian"), fun = dcauchy, n = 301,
+                args = list(scale = fwhm_mhz / 2)) +
+  xlim(-30, 30) +
+  labs(x = "Detuning from line center (MHz)",
+       y = "Probability density (1/MHz)", color = NULL)
+```
+
+@sec-ggplot2 warned that `aes(color = "blue")` is a classic slip. Here the same move is deliberate: a fixed string such as `"Gaussian"` inside `aes()` gives a layer with no data column to map its own entry in the legend. The shapes agree at half height and disagree badly in the wings. The probability of landing more than two full widths from the center is
+
+```{r}
+2 * pnorm(-2 * fwhm_mhz, sd = gauss_sd_mhz)
+2 * pcauchy(-2 * fwhm_mhz, scale = fwhm_mhz / 2)
+```
+
+2.5 parts per million for the Gaussian and 16% for the Lorentzian. Fit a line with the wrong one of these shapes and the wings will tell you.
+
+## The normal distribution
+
+The normal distribution is the one you know from the 68-95-99.7 rule, and `pnorm()` reproduces it. Called without `mean` and `sd`, it uses the **standard normal**, with mean 0 and standard deviation 1:
+
+```{r}
+pnorm(1:3) - pnorm(-(1:3))
+```
+
+A normal quantity lands within one standard deviation of its mean 68.3% of the time, within two 95.4%, and within three 99.7%. To use these numbers for any normal quantity, convert it to a **z-score**, its distance from the mean in units of the standard deviation:
+
+$$
+z = \frac{x - \mu}{\sigma} .
+$$
+
+"How many sigma" is a z-score. Rebuild the slope result of @sec-fitting and ask how many sigma it sits from the accepted value. `summary(fit)$coefficients` is the coefficient table that `summary()` prints, as a matrix you can index by row and column name.
+
+```{r}
+pendulum_summary <- pendulum |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(period_s = mean(period_s), .by = length_m)
+
+fit <- lm(period_s^2 ~ length_m, data = pendulum_summary)
+slope    <- coef(fit)[["length_m"]]
+slope_se <- summary(fit)$coefficients["length_m", "Std. Error"]
+
+g_fit    <- 4 * pi^2 / slope
+g_fit_se <- g_fit * slope_se / slope
+
+z <- (g_fit - 9.81) / g_fit_se
+z
+2 * pnorm(-abs(z))
+```
+
+The fit is 1.95 standard uncertainties above 9.81 m/s². The second number is the **two-sided p-value**: if $g$ really were 9.81 m/s², a result at least this far away, in either direction, would turn up 5.2% of the time. The `abs()` and the factor of 2 make it two-sided, because a result too low would have been just as surprising as one too high. A 1-in-20 coincidence is not rare, which is why @sec-fitting called the result consistent.
+
+Particle physicists use the same scale with stricter thresholds. A bump in a mass spectrum counts as "evidence" for a new particle at $3\sigma$ and as a "discovery" at $5\sigma$, with one-sided probabilities, because only an excess of events can signal a particle:
+
+```{r}
+pnorm(-3)
+pnorm(-5)
+```
+
+That is 1.3 in a thousand and $2.9 \times 10^{-7}$, about 1 in 3.5 million. The Higgs boson was announced at the $5\sigma$ level in 2012. The bar is high for good reasons. A search scans many masses at once, so a $3\sigma$ fluctuation somewhere is likely (the "look-elsewhere effect"), and systematic uncertainties, the subject of @sec-uncertainty, are never known as well as one would like.
+
+`qnorm()` runs the conversion the other way, from a probability to a number of standard deviations:
+
+```{r}
+qnorm(0.975)
+qnorm(1e-6, lower.tail = FALSE)
+```
+
+The first is the 1.96 behind every 95% interval: 2.5% of a normal distribution lies above $+1.96\sigma$ and 2.5% below $-1.96\sigma$. The second says that a one-sided p-value of one in a million is a $4.75\sigma$ effect. `lower.tail = FALSE`, accepted by every `p` and `q` function, works with the upper tail directly.
+
+## Counting statistics
+
+Radioactive decay is the standard example of randomness in physics. Every nucleus decays independently, at a time nothing can predict. Count the decays in a fixed interval and the count follows a **Poisson distribution**,
+
+$$
+P(k) = \frac{\lambda^k e^{-\lambda}}{k!} ,
+$$
+
+where $\lambda$ is the expected count. Its variance is also $\lambda$, so its standard deviation is $\sqrt{\lambda}$. The same holds for anything that arrives independently at a steady average rate: photons at a detector, cosmic-ray muons, raindrops on a skylight.
+
+The background file is what a Geiger counter records with the source taken away, from cosmic rays and the natural radioactivity of the room:
+
+```{r}
+background |>
+  summarise(mean_counts = mean(counts), var_counts = var(counts), n = n())
+```
+
+For Poisson counts the mean and variance should be equal. Here they are 5.15 and 3.7. Whether that is close enough is a question simulation can answer: generate many background runs of 60 intervals from a true Poisson distribution with the same mean, and count how often the variance comes out this low. `replicate()` evaluates an expression the number of times you ask and collects the results (@sec-iteration has more).
+
+```{r}
+set.seed(2)
+simulated_var <- replicate(10000, var(rpois(60, lambda = 5.15)))
+mean(simulated_var <= var(background$counts))
+```
+
+About 6% of genuinely Poisson runs have a variance this low or lower. That is unusual, not alarming, and a single 1-in-17 coincidence is no reason to distrust a Geiger counter. @sec-probability-chisq gets nearly the same answer from a formula.
+
+Compare the shape too. Multiply the Poisson probabilities by the 60 intervals to get the number of intervals expected to show each count, and draw them over a bar chart of the data. `geom_bar()` counts how many rows have each value:
+
+```{r}
+#| fig-alt: "Bar chart of how many of the 60 background intervals had each count, from 1 to 10, peaking at 6 counts with 15 intervals. Red points joined by a line show the Poisson expectation, peaking at about 10 intervals for 5 counts; the bars roughly follow the points."
+#| fig-width: 6
+#| fig-height: 3.5
+poisson_expected <- tibble(counts = 0:12) |>
+  mutate(intervals = 60 * dpois(counts, lambda = mean(background$counts)))
+
+ggplot(background, aes(x = counts)) +
+  geom_bar(fill = "gray75") +
+  geom_line(data = poisson_expected, aes(y = intervals), color = "firebrick") +
+  geom_point(data = poisson_expected, aes(y = intervals), color = "firebrick") +
+  scale_x_continuous(breaks = 0:12) +
+  labs(x = "Counts in a 10 s interval", y = "Number of intervals")
+```
+
+With only 60 intervals, the bars wander around the expectation by a few intervals each, as they should: the height of each bar is itself a count, with the scatter of a count.
+
+### The square-root rule
+
+Because the variance of a Poisson count equals its mean, a single count $N$ carries its own uncertainty, $\sqrt{N}$. No repeats are needed. That makes counting experiments unusual: one number tells you both the result and how well you know it. The background run recorded 309 counts in 600 s:
+
+```{r}
+bg_counts <- sum(background$counts)
+bg_time_s <- 10 * nrow(background)
+
+bg_rate    <- bg_counts / bg_time_s
+bg_rate_se <- sqrt(bg_counts) / bg_time_s
+c(rate = bg_rate, se = bg_rate_se)
+```
+
+The background rate is $0.515 \pm 0.029$ counts/s. The uncertainty depends only on the total number of counts, so one 600 s count would have done as well as sixty 10 s ones.
+
+The relative uncertainty of a count is $\sqrt{N}/N = 1/\sqrt{N}$: 309 counts give 5.7%. A 1% measurement needs $1/0.01^2 = 10\,000$ counts, and at this rate that takes
+
+```{r}
+1 / 0.01^2 / bg_rate / 3600   # hours
+```
+
+about 5.4 hours. Precision improves only as the square root of the counting time, so halving an uncertainty costs four times the time.
+
+### Subtracting a background
+
+The file `decay.csv` holds a second Geiger-counter run, 10 s counts for 20 minutes beside a sample of barium-137m freshly separated from its parent. Its half-life is 2.55 minutes, so by the end of the run nearly eight half-lives have passed. Whether any source signal is left in the last two minutes is a background-subtraction problem. The rate of a difference of independent counts has an uncertainty that adds in quadrature, $\sigma^2 = \sigma_1^2 + \sigma_2^2$, a rule @sec-uncertainty derives.
+
+```{r}
+decay <- read_csv("data/decay.csv", show_col_types = FALSE)
+
+late <- decay |>
+  filter(start_s >= 1080)
+
+late_counts <- sum(late$counts)
+late_time_s <- 10 * nrow(late)
+late_rate    <- late_counts / late_time_s
+late_rate_se <- sqrt(late_counts) / late_time_s
+c(counts = late_counts, rate = late_rate)
+
+net_rate    <- late_rate - bg_rate
+net_rate_se <- sqrt(late_rate_se^2 + bg_rate_se^2)
+c(net = net_rate, se = net_rate_se, z = net_rate / net_rate_se)
+```
+
+In the last two minutes the counter records 133 counts, a rate of 1.11 counts/s, against a background of 0.515 counts/s. The net rate from the source is $0.59 \pm 0.10$ counts/s, about $6\sigma$ above zero: the source is still detectable. The uncertainty of the net rate is almost all from the 133 counts of the short run. The long background run contributes little, which is how you should plan one.
+
+### When Poisson looks normal
+
+For a large expected count, the Poisson distribution is close to a normal distribution with mean $\lambda$ and standard deviation $\sqrt{\lambda}$. `expand_grid()` from tidyr makes every combination of its arguments, here three values of $\lambda$ with a range of counts:
+
+```{r}
+#| fig-alt: "Three panels, for lambda equal to 2, 10, and 50, each with gray bars for the Poisson probabilities and a red normal curve with the same mean and variance. At lambda 2 the bars are skewed and the curve follows them only roughly; at 10 the match is close; at 50 the curve runs through the tops of the bars."
+#| fig-width: 7
+#| fig-height: 2.8
+poisson_normal <- expand_grid(lambda = c(2, 10, 50), k = 0:80) |>
+  filter(abs(k - lambda) <= 4 * sqrt(lambda) + 2) |>
+  mutate(
+    poisson = dpois(k, lambda),
+    normal  = dnorm(k, mean = lambda, sd = sqrt(lambda))
+  )
+
+ggplot(poisson_normal, aes(x = k)) +
+  geom_col(aes(y = poisson), fill = "gray75") +
+  geom_line(aes(y = normal), color = "firebrick") +
+  facet_wrap(vars(lambda), scales = "free", labeller = label_both) +
+  labs(x = "Count", y = "Probability")
+```
+
+At $\lambda = 2$ the Poisson is lopsided, since a count cannot go below zero, and the normal curve is a poor description. By $\lambda = 50$ the two are hard to tell apart. Once a count is in the tens, treating $N \pm \sqrt{N}$ like a normal measurement is safe. For a handful of counts, work with the Poisson distribution itself.
+
+## Waiting times
+
+If events arrive at random at an average rate $r$, the time between one event and the next follows the **exponential distribution**, with density $r e^{-rt}$ and mean $1/r$. `rexp(n, rate = r)` draws waiting times. The exponential distribution has a peculiar property: it has no memory. However long you have already waited, the expected wait from now on is the same as it was at the start. Check it with the background rate:
+
+```{r}
+set.seed(4)
+wait_s <- rexp(100000, rate = bg_rate)
+mean(wait_s)
+mean(wait_s[wait_s > 5] - 5)
+```
+
+The mean wait is 1.95 s, close to $1/0.515 = 1.94$ s. Among the waits that had already lasted 5 s, the time still to go averages 1.97 s, the same within the noise of the simulation. A nucleus does not age, and a Geiger counter that has been silent for a while is not "due" a click.
+
+Waiting times and counts are two descriptions of one process. Add up exponential waits with `cumsum()` and you have the arrival times of a random process; cut the timeline into 10 s bins and the counts per bin should be Poisson. Here is a simulated background run ten times as long as the real one:
+
+```{r}
+set.seed(5)
+arrival_s <- cumsum(rexp(4000, rate = bg_rate))
+arrival_s <- arrival_s[arrival_s < 6000]
+
+bin_counts <- tabulate(floor(arrival_s / 10) + 1, nbins = 600)
+c(mean = mean(bin_counts), var = var(bin_counts))
+```
+
+`floor(arrival_s / 10) + 1` is the number of the 10 s bin each arrival falls in, and `tabulate()` counts the arrivals in each of the 600 bins, empty bins included. The 4000 waits are more than enough to reach 6000 s. The mean and variance agree, as Poisson counts should, and the fraction of bins with each count matches `dpois()` to within the noise of 600 bins:
+
+```{r}
+tibble(k = 0:12) |>
+  mutate(
+    simulated = round(tabulate(bin_counts + 1, nbins = 13) / 600, digits = 3),
+    poisson   = round(dpois(k, lambda = 10 * bg_rate), digits = 3)
+  )
+```
+
+Lifetimes are waiting times too. A nucleus of barium-137m, with a half-life of 153.1 s, has a mean lifetime $\tau = t_{1/2}/\ln 2$, and the lifetime of each nucleus is an exponential draw with rate $1/\tau$. Give 500 nuclei their lifetimes and sort them: the $i$th decay leaves $500 - i$ nuclei. The dashed curve is the smooth law $N_0 e^{-t/\tau}$. It is written with `\(t)`, R's shorthand for `function(t)` (available since R 4.1), which is handy for a one-line function you need only once.
+
+```{r}
+#| fig-alt: "A staircase falling from 500 nuclei at time zero to a handful by 800 seconds, with the last decay near 1450 seconds. It follows a dashed exponential curve closely, wandering a few nuclei above and below it."
+#| fig-width: 6
+#| fig-height: 3.5
+set.seed(6)
+tau_s <- 153.1 / log(2)
+lifetime_s <- rexp(500, rate = 1 / tau_s)
+
+decays <- tibble(
+  time_s = sort(lifetime_s),
+  n_left = 500 - seq_along(time_s)
+)
+
+ggplot(decays, aes(x = time_s, y = n_left)) +
+  geom_step() +
+  geom_function(fun = \(t) 500 * exp(-t / tau_s),
+                color = "firebrick", linetype = "dashed") +
+  labs(x = "Time (s)", y = "Nuclei remaining")
+```
+
+`geom_step()` joins points with horizontal and vertical segments, which is what a count that changes one at a time looks like. Each nucleus survives to time $t$ with probability $p = e^{-t/\tau}$, so the number left is binomial (@sec-probability-binomial) with standard deviation $\sqrt{N_0\,p(1-p)}$. After one mean lifetime, $p = e^{-1}$:
+
+```{r}
+p_survive <- exp(-1)
+c(expected = 500 * p_survive, sd = sqrt(500 * p_survive * (1 - p_survive)))
+```
+
+About 184 nuclei should be left, give or take 11, somewhat less than $\sqrt{184}$. That is the size of the wandering about the curve. @sec-monte-carlo treats decay as a stochastic process in more depth.
+
+## Efficiency and the binomial distribution {#sec-probability-binomial}
+
+A detector's efficiency is the fraction of particles that pass through it that it actually registers. To measure it, sandwich the detector between two scintillator paddles and count cosmic-ray muons: whenever both paddles fire together, a muon has gone through the middle. Suppose there were 500 such coincidences and the detector under test fired on 463 of them.
+
+The number detected out of $n$ tries, each with probability $p$, follows the **binomial distribution**, with standard deviation $\sqrt{np(1-p)}$. Divide by $n$ for the uncertainty of the fraction, $\sqrt{p(1-p)/n}$:
+
+```{r}
+n_triggers <- 500
+n_detected <- 463
+
+efficiency    <- n_detected / n_triggers
+efficiency_se <- sqrt(efficiency * (1 - efficiency) / n_triggers)
+c(efficiency = efficiency, se = efficiency_se)
+```
+
+The efficiency is $0.926 \pm 0.012$. The same formula answers the question left open by the polarizer:
+
+```{r}
+sqrt(0.75 * 0.25 / 1000)
+```
+
+A transmitted fraction measured with 1000 photons should scatter by about 0.014 around 0.75, so the 0.734 seen earlier, about one standard error low, is an ordinary fluctuation.
+
+The formula fails at the edges. If the detector fired on all 50 of 50 triggers, it would report an efficiency of $1 \pm 0$, which claims a certainty that 50 trials cannot give. `binom.test()` computes an exact interval that behaves properly at 0 and 1:
+
+```{r}
+binom.test(50, n = 50)$conf.int
+```
+
+Fifty out of fifty puts the efficiency between 0.93 and 1, with 95% confidence. For the 463 of 500, the exact interval and the simple formula's $\pm 1.96$ standard errors nearly agree, because there the counts on both sides are large:
+
+```{r}
+binom.test(463, n = 500)$conf.int
+efficiency + c(-1.96, 1.96) * efficiency_se
+```
+
+The binomial distribution connects to the other two. With many tries and a small probability each, it becomes the Poisson distribution with $\lambda = np$. That is why decay counts are Poisson: a cesium-137 source of the kind used in teaching labs holds trillions of nuclei, each with a minute chance of decaying in the next ten seconds. A million tries with five expected successes is already indistinguishable from Poisson:
+
+```{r}
+max(abs(dbinom(0:20, size = 1e6, prob = 5.15e-6) - dpois(0:20, lambda = 5.15)))
+```
+
+The largest difference in any probability is 4 in ten million. And when $np$ and $n(1-p)$ are both large, the binomial is close to a normal distribution with mean $np$ and standard deviation $\sqrt{np(1-p)}$, which is what licenses treating $0.926 \pm 0.012$ as an ordinary 68% interval.
+
+## The central limit theorem
+
+The normal distribution turns up everywhere because of the **central limit theorem**: the sum, or the mean, of many independent random quantities is approximately normal, whatever their individual distributions, provided each has a finite variance. The approximation improves as more quantities are added.
+
+Watch it happen with a distribution that looks nothing like a normal one: exponential waiting times with a mean of 2 s, whose density is highest at zero and has a long tail. Average $n$ of them, repeat 10,000 times, and plot the averages for several $n$. `map_dbl()` from purrr calls a function once for each element of a vector and returns the results as a numeric vector (@sec-iteration covers the map family):
+
+```{r}
+#| label: fig-probability-clt
+#| fig-cap: "Means of n exponential waiting times (histograms) and the normal distribution with mean 2 s and standard deviation 2 s divided by the square root of n (red curves)."
+#| fig-alt: "Four panels of histograms. For n equal to 1 the histogram is a decaying exponential, highest at zero, and the normal curve misses it badly; for n equal to 2 and 5 the histograms become humped but skewed to the right; for n equal to 30 the histogram is a narrow, nearly symmetric bell centered on 2 seconds that matches the red normal curve."
+#| fig-width: 7
+#| fig-height: 4.5
+set.seed(8)
+clt <- expand_grid(n = c(1, 2, 5, 30), rep = 1:10000) |>
+  mutate(mean_wait_s = map_dbl(n, \(n) mean(rexp(n, rate = 0.5))))
+
+normal_curves <- expand_grid(n = c(1, 2, 5, 30),
+                             mean_wait_s = seq(0, 8, by = 0.02)) |>
+  mutate(density = dnorm(mean_wait_s, mean = 2, sd = 2 / sqrt(n)))
+
+ggplot(clt, aes(x = mean_wait_s)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.1,
+                 fill = "gray75") +
+  geom_line(data = normal_curves, aes(y = density), color = "firebrick") +
+  facet_wrap(vars(n), labeller = label_both, scales = "free_y") +
+  coord_cartesian(xlim = c(0, 8)) +
+  labs(x = "Mean of n waiting times (s)", y = "Density (1/s)")
+```
+
+`after_stat(density)` scales each histogram to unit area so that it can be compared with a probability density. In @fig-probability-clt the normal curve is hopeless for a single wait, but by $n = 30$ the means form a nearly symmetric bell centered on 2 s, just as the curve predicts.
+
+This is why measurement noise is so often Gaussian. The error in a single reading is the sum of many small, independent disturbances: thermal noise in a resistor, vibration of the bench, the variation in your reaction time. Their sum is normal whatever their individual shapes. When one source of error dominates all the others, though, the error takes that source's shape, such as the flat distribution of rounding to the last digit of a display.
+
+The theorem also says how fast an average settles down. The mean of $n$ independent values with standard deviation $\sigma$ has standard deviation $\sigma/\sqrt{n}$, which is the standard error of @sec-dplyr. Check it by simulation for the waiting times, whose $\sigma$ is 2 s:
+
+```{r}
+set.seed(9)
+spread_of_means <- function(n) {
+  sd(replicate(10000, mean(rexp(n, rate = 0.5))))
+}
+
+tibble(n = c(3, 10, 30, 100)) |>
+  mutate(
+    sd_of_means = map_dbl(n, spread_of_means),
+    sigma_over_root_n = 2 / sqrt(n)
+  )
+```
+
+The spread of the means follows $\sigma/\sqrt{n}$ closely, from about 1.2 s for three values down to 0.2 s for a hundred. Every factor of 10 in precision costs a factor of 100 in data.
+
+::: {.callout-warning title="The Lorentzian breaks the theorem"}
+The central limit theorem needs a finite variance, and the Cauchy distribution has no variance, or even a mean: its wings fall off too slowly for the integrals to converge. Averaging does not help at all. Measure the spread of the means of $n$ draws by their interquartile range (`IQR()`, the width of the middle half), since a standard deviation is meaningless here:
+
+```{r}
+set.seed(10)
+map_dbl(c(1, 10, 100), \(n) IQR(replicate(10000, mean(rcauchy(n)))))
+```
+
+The mean of 100 draws is no more precise than one draw: the width stays at about 2. The median does converge. If you need the center of a Lorentzian line from individual photon energies, use the median or a maximum-likelihood fit (@sec-likelihood), never the plain mean.
+:::
+
+## Small samples and Student's t
+
+Each row of `pendulum_summary` in @sec-dplyr came from three trials. The rule "the true value lies within 1.96 standard errors of the mean 95% of the time" assumes the standard deviation is known exactly. With three trials it is a rough estimate. Sometimes the three readings agree by luck, the standard error comes out too small, and the interval misses.
+
+Test the rule on 10,000 simulated three-trial experiments at $L = 0.5$ m, with the period scattering by 0.006 s about its true value. Each experiment computes its mean and standard error, and then asks whether the interval covers the truth:
+
+```{r}
+set.seed(11)
+true_period_s <- 2 * pi * sqrt(0.5 / 9.81)
+
+experiments <- tibble(
+  experiment = rep(1:10000, each = 3),
+  period_s   = rnorm(30000, mean = true_period_s, sd = 0.006)
+) |>
+  summarise(
+    mean_s = mean(period_s),
+    se_s   = sd(period_s) / sqrt(n()),
+    .by = experiment
+  )
+
+experiments |>
+  summarise(
+    within_1_se    = mean(abs(mean_s - true_period_s) < 1 * se_s),
+    within_1.96_se = mean(abs(mean_s - true_period_s) < 1.96 * se_s),
+    within_4.30_se = mean(abs(mean_s - true_period_s) < 4.30 * se_s)
+  )
+```
+
+The "95%" interval of $\pm 1.96$ standard errors covers the true period only 81% of the time. Error bars of $\pm 1$ standard error, nominally 68%, cover it 58% of the time. To reach 95% with three trials you need $\pm 4.30$ standard errors, and the simulation confirms it, at 94.8%.
+
+The right multiplier comes from **Student's t distribution**, which describes $(\bar{x} - \mu)/(s/\sqrt{n})$ when $s$ is estimated from the same $n$ values. It was published in 1908 by William Gosset, who worked for the Guinness brewery in Dublin and signed himself "Student". It has $n - 1$ degrees of freedom, and its tails are heavier than the normal's when $n$ is small:
+
+```{r}
+qt(0.975, df = c(2, 5, 8, 30, 100))
+```
+
+The 95% multiplier is 4.30 for three trials ($\mathrm{df} = 2$), 2.57 for six, 2.31 for nine, and 2.04 for thirty-one, close to the normal's 1.96. The underlying problem is that a standard deviation from three readings is a poor estimate of $\sigma$. Simulate many sets of three standard normal readings and see how much their standard deviations vary:
+
+```{r}
+set.seed(13)
+sd_of_three <- replicate(10000, sd(rnorm(3)))
+sd(sd_of_three) / mean(sd_of_three)
+```
+
+An error bar from three trials is itself uncertain by about 50%. The lesson is not that three trials are useless; it is that their error bars are rough. The nine standard errors in @sec-dplyr run from about 1 ms to 4 ms although the same stopwatch and the same hands timed every length, and a spread like that is what three-trial estimates do.
+
+`t.test()` packages the calculation. Give it the nine values of $g$, one per length, and the accepted value as `mu`:
+
+```{r}
+g_by_length <- pendulum_summary |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2)
+
+t.test(g_by_length$g_m_s2, mu = 9.81)
+```
+
+Read it from the top. `t = 1.3539` is the distance of the mean, 9.8179 m/s², from 9.81 in units of its standard error, the 0.006 m/s² of @sec-dplyr. `df = 8` is $n - 1$. The p-value, 0.21, says that if the true value were 9.81 m/s², nine estimates would average at least this far from it about one time in five. The 95% confidence interval, 9.804 to 9.831 m/s², is the mean plus or minus 2.31 standard errors, the multiplier for $\mathrm{df} = 8$. It contains 9.81, so the result is consistent with the accepted value. Note that `t.test()` treats the nine estimates as equally good; @sec-uncertainty weights each by its own uncertainty.
+
+## Comparing measurements
+
+Two independent measurements of the same quantity, $a \pm \sigma_a$ and $b \pm \sigma_b$, are compared through their difference. Its uncertainty is $\sqrt{\sigma_a^2 + \sigma_b^2}$, so the discrepancy in standard deviations is
+
+$$
+\frac{|a - b|}{\sqrt{\sigma_a^2 + \sigma_b^2}} .
+$$
+
+Suppose another lab group measured $g$ by dropping a picket fence through a photogate and got $9.807 \pm 0.012$ m/s². Compare it with the pendulum fit:
+
+```{r}
+photogate    <- 9.807
+photogate_se <- 0.012
+
+discrepancy <- abs(g_fit - photogate) / sqrt(g_fit_se^2 + photogate_se^2)
+discrepancy
+2 * pnorm(-discrepancy)
+```
+
+The two differ by 1.7 combined standard deviations, and a difference at least that large would happen by chance 9% of the time. The results are consistent within their uncertainties. The usual reading of the scale: under about $2\sigma$, consistent; between 2 and $3\sigma$, in tension, worth a second look; beyond $3\sigma$, a real disagreement, and most often a mistake or an unrecognized systematic effect in one of the measurements. Comparing with an accepted value is the special case $\sigma_b \approx 0$, which is the z-score of the previous sections.
+
+The formula needs the two measurements to be independent. The averaged $g$ of @sec-dplyr and the fitted $g$ of @sec-fitting come from the same 27 timings, so their errors are correlated, and putting them into this formula would be meaningless. @sec-uncertainty shows how correlations enter.
+
+When you have the raw values of two sets of measurements rather than two summaries, `t.test()` compares their means. A useful check on the pendulum is whether the short and long strings give different values of $g$, which is how an error that depends on length, such as measuring every length to the wrong point on the bob, would show up. The formula `g_m_s2 ~ group` means "`g_m_s2` split by `group`":
+
+```{r}
+g_by_length <- g_by_length |>
+  mutate(group = if_else(length_m <= 0.5, "short", "long"))
+
+t.test(g_m_s2 ~ group, data = g_by_length)
+```
+
+The long strings average 9.823 m/s² and the short ones 9.811, a difference of 0.012 m/s² with a p-value of 0.31 and a confidence interval for the difference that comfortably includes zero. By default `t.test()` does the Welch version, which does not assume the two groups have the same scatter. The right conclusion is "no significant difference between short and long strings", or "the data are consistent with no length dependence". It is not "the data prove $g$ does not depend on length". A test that finds nothing has failed to find a difference larger than its sensitivity, here a few hundredths of a m/s², and that is all.
+
+## The chi-squared distribution {#sec-probability-chisq}
+
+Square $k$ independent standard normal numbers and add them up. The sum follows the **chi-squared distribution** with $k$ degrees of freedom, which has mean $k$ and standard deviation $\sqrt{2k}$. Check it by simulation against `dchisq()`:
+
+```{r}
+#| fig-alt: "Three histogram panels, for k equal to 1, 3, and 9, each overlaid with a red chi-squared density curve that matches it. For k equal to 1 the histogram piles up at zero; for 3 it peaks near 1; for 9 it is a skewed hump peaking near 7."
+#| fig-width: 7
+#| fig-height: 2.8
+set.seed(12)
+chi_sq <- expand_grid(k = c(1, 3, 9), rep = 1:10000) |>
+  mutate(chi_sq = map_dbl(k, \(k) sum(rnorm(k)^2)))
+
+chi_sq_curves <- expand_grid(k = c(1, 3, 9),
+                             chi_sq = seq(0.05, 25, by = 0.05)) |>
+  mutate(density = dchisq(chi_sq, df = k))
+
+ggplot(chi_sq, aes(x = chi_sq)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.5,
+                 boundary = 0, fill = "gray75") +
+  geom_line(data = chi_sq_curves, aes(y = density), color = "firebrick") +
+  facet_wrap(vars(k), labeller = label_both, scales = "free_y") +
+  coord_cartesian(xlim = c(0, 25)) +
+  labs(x = "Sum of k squared standard normals", y = "Density")
+```
+
+Chi-squared is the distribution of a sum of squared deviations, each measured in units of its own standard deviation, which makes it the natural yardstick for "do these data scatter as much as they should?" The background counts give an example. If they are Poisson with mean $\lambda$, each $(n_i - \lambda)/\sqrt{\lambda}$ is roughly a standard normal number, so
+
+$$
+\sum_{i=1}^{60} \frac{(n_i - \bar{n})^2}{\bar{n}}
+$$
+
+should follow a chi-squared distribution. It has 59 degrees of freedom rather than 60, because estimating $\lambda$ by the mean $\bar{n}$ uses one up: the deviations from the mean must add to zero.
+
+```{r}
+dispersion <- sum((background$counts - mean(background$counts))^2) /
+  mean(background$counts)
+dispersion
+pchisq(dispersion, df = 59)
+```
+
+The statistic is 42.7 against an expected 59, and the probability of a value this low is 0.054, close to the 6% the simulation gave earlier, now from a formula. @sec-least-squares uses exactly this kind of sum, with the residuals of a fit in place of the counts, to judge whether a model describes the data.
+
+::: {.callout-note title="Going further"}
+Small counts need care. `poisson.test()` gives an exact confidence interval for a Poisson mean, the counting counterpart of `binom.test()`. Upper limits on a signal near a physical boundary, such as a rate that cannot be negative after background subtraction, are a field of their own: particle physicists use the Feldman-Cousins construction and the CLs method, both described in the statistics review of the Particle Data Group's *Review of Particle Physics*. On the computing side, `?RNGkind` lists R's other generators, including one designed to give independent random streams to simulations running in parallel (@sec-performance).
+:::
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+`set.seed(42)` is MATLAB's `rng(42)` and NumPy's `np.random.default_rng(42)`. `pnorm`, `qnorm`, and `dnorm` are MATLAB's `normcdf`, `norminv`, and `normpdf`, and SciPy's `norm.cdf`, `norm.ppf`, and `norm.pdf`.
+:::
+
+## From scatter to uncertainty
+
+Every distribution in this chapter described how measurements scatter about the truth: Poisson for counts, binomial for fractions, normal for sums of many small effects, t for small samples. @sec-uncertainty turns the question around. Given the uncertainties of the inputs, it asks how uncertain a result computed from them is, and it uses the random numbers of this chapter to answer that even when the calculus gets hard.
+
+## Exercises
+
+1. A spin-1/2 particle prepared spin-up along $z$ and measured along an axis tilted by $\theta$ is found spin-up with probability $\cos^2(\theta/2)$. Use `sample()` to simulate 2000 measurements at $\theta = 60°$. Compare the fraction found spin-up with the expected value, using the binomial standard error to say whether they agree.
+
+2. A Geiger counter records 25 counts in 60 s near a weak source, and 70 counts in 300 s with the source removed. Find the net source rate and its uncertainty. How long would each run have to be for the net rate to be known to 5%? For a fixed total counting time, try a few splits between the two runs and find the one that gives the smallest uncertainty.
+
+3. In 2022 the CDF collaboration reported a W boson mass of $80\,433.5 \pm 9.4$ MeV/c², while the Standard Model predicts $80\,357 \pm 6$ MeV/c². How many standard deviations apart are they, and what is the two-sided p-value? Write one sentence describing the result in the language of this chapter.
+
+4. The time until the $k$th count of a Poisson process with rate $r$ follows a gamma distribution with `shape = k` and `rate = r`. Simulate the time to the 5th background count by summing five exponential waits, 10,000 times, and overlay `dgamma()` on a histogram of the result. What is the probability of waiting more than 20 s for five counts?
+
+5. Repeat the coverage simulation of the Student's t section with 5 and with 10 trials per experiment instead of 3. How often does the mean $\pm$ 1.96 standard errors cover the truth in each case, and what does `qt()` predict?
+
+6. The sum of 12 independent uniform numbers on $[0, 1]$, minus 6, was once a popular way to generate standard normal numbers. Simulate 100,000 of them. Compare their standard deviation with 1 and the fraction beyond $3\sigma$ with `2 * pnorm(-3)`. Which values can this method never produce?
+
+7. Show by simulation that $\sum_i (x_i - \bar{x})^2/\sigma^2$, for $n = 5$ normal values with known $\sigma$, follows a chi-squared distribution with 4 degrees of freedom and not 5. Compare the mean of the simulated values with both.

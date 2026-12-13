@@ -1,0 +1,13 @@
+# The Language {.unnumbered}
+
+Part I used R. This part explains it. The weekend tour showed you enough of the language to get a lab done, and skipped the reasons things work the way they do. Those reasons start to matter as soon as your code is longer than a page, or gives an answer that is wrong without any error.
+
+- @sec-numbers: how R stores numbers, why `0.1 + 0.2` is not exactly `0.3`, where the precision goes in a subtraction, how to keep a Boltzmann factor from underflowing to zero, complex numbers, and how to carry units and physical constants.
+- @sec-vectors-deep: types and coercion, every way to index, logical vectors, missing values, sorting, counting, and binning.
+- @sec-data-structures: lists, matrices and arrays, the objects that functions such as `lm()` return, and how R's classes work.
+- @sec-functions-deep: writing functions you can rely on, including functions that take other functions, such as one integrator that works for any force law.
+- @sec-iteration: loops, the apply family, purrr, and the pattern physicists use most, the parameter sweep.
+- @sec-debugging: a field guide to error messages, and to the physics bugs that produce no error at all.
+- @sec-strings: formatting a result as value ± uncertainty, and pulling numbers out of file names and instrument headers.
+
+The chapters can be read in order or one at a time. Each says at the start which earlier chapters it builds on.

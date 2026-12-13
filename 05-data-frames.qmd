@@ -181,5 +181,9 @@ Always include `row.names = FALSE`. Without it, R writes the row labels 1, 2, 3 
 
 One term you will run into: a **factor** is R's type for a categorical variable, a column whose values come from a fixed set of labels, such as "steel", "brass", "aluminum". Factors come up once, in @sec-ggplot2.
 
-That is base R's toolkit for tables, and it is enough to do real work. The dollar signs and repeated `pendulum$` do pile up, though. The next part of the book introduces the tidyverse, a set of packages that do the same jobs with code that reads closer to a sentence, starting with @sec-tidyverse.
+That is base R's toolkit for tables, and it is enough to do real work. The dollar signs and repeated `pendulum$` do pile up, though. The next chapters introduce the tidyverse, a set of packages that do the same jobs with code that reads closer to a sentence, starting with @sec-tidyverse.
+
+::: {.callout-tip title="Going deeper"}
+@sec-data-structures covers lists, matrices, and the objects that R's functions return. @sec-import covers reading real instrument files, many files at once, and spreadsheets.
+:::
 

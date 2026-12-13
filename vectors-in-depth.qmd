@@ -1,0 +1,862 @@
+# Vectors in Depth {#sec-vectors-deep}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-vectors introduced the vector: an ordered set of values of one type, built with `c()` and `seq()`, transformed with arithmetic that needs no loop, and indexed with square brackets. That was enough to analyze a pendulum. It is not enough to understand why a column of lengths will not match `0.3`, why a loop over an empty vector runs twice, or why `as.numeric()` turned your lengths into 1, 2, 3. Each of those is a rule about vectors that @sec-vectors had no room for.
+
+This chapter covers those rules. It starts with the types a vector can have and how R converts between them, then goes through making vectors, naming them, indexing them in every way R allows, logical vectors, and missing values. The second half is a toolbox: sorting, sets, counting and binning, and a set of small functions (`cumprod()`, `outer()`, `rle()`, and others) that turn up constantly in physics code. It ends where @sec-vectors did, with vectors in the physics sense, and adds the cross product that R leaves out.
+
+## Prerequisites
+
+Most of this chapter is base R. dplyr supplies a few functions, and the examples use four of the book's data sets:
+
+```{r}
+library(tidyverse)
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE)
+oscillator <- read_csv("data/oscillator.csv", show_col_types = FALSE)
+background <- read_csv("data/background.csv", show_col_types = FALSE)
+decay <- read_csv("data/decay.csv", show_col_types = FALSE)
+```
+
+`oscillator.csv` is an ultrasonic motion sensor's record of a mass bouncing on a spring, logged at 50 Hz for 20 s. `background.csv` and `decay.csv` are Geiger counts in 10 s intervals, without and with a radioactive source.
+
+## The atomic types
+
+A vector holds values of exactly one type. R has six of them, called the **atomic** types: logical, integer, double, character, complex, and raw. @sec-numbers covered integers, doubles, and complex numbers. Raw holds bytes and appears only when you read binary files. `typeof()` reports the type:
+
+```{r}
+typeof(TRUE)
+typeof(3L)
+typeof(9.81)
+typeof("pendulum")
+typeof(2 + 3i)
+```
+
+`class()`, which Part I used, answers a different question: not how the values are stored, but what kind of object they make up. For a plain vector the two usually agree, except that `class()` calls a double "numeric". For other objects they differ, and the difference matters:
+
+```{r}
+material <- factor(c("steel", "brass", "steel"))
+typeof(material)
+class(material)
+```
+
+A factor is stored as integers, one code per value, with the labels kept separately. The class tells R to print it and treat it as categories. @sec-data-structures shows how classes work.
+
+### Testing and converting
+
+Each type has an `is.` function that tests for it and an `as.` function that converts to it. `is.numeric()` is `TRUE` for both integers and doubles, while `is.double()` is stricter:
+
+```{r}
+is.numeric(3L)
+is.double(3L)
+is.character("9.81")
+as.numeric("9.81")
+as.integer(9.99)
+as.character(1 / 3)
+```
+
+`as.integer()` truncates toward zero instead of rounding, and `as.character()` keeps 15 significant digits. Conversions that make no sense give `NA`, with a warning when the input was text:
+
+```{r}
+#| warning: true
+as.numeric("12.3 mm")
+as.numeric("1,2")
+```
+
+The second line is what happens to a value written with a decimal comma, the convention in much of Europe and in some instruments' exported files. @sec-import shows how to tell `read_csv()` about decimal commas.
+
+### The coercion hierarchy
+
+When you combine values of different types, R converts them all to the most general type present, following a fixed order: logical, then integer, then double, then complex, then character.
+
+```{r}
+c(TRUE, 2L)
+c(1L, 2.5)
+c(2.5, 1i)
+c(2.5, "fast")
+```
+
+`TRUE` becomes 1 and `FALSE` becomes 0 when they meet numbers, which is why `sum()` counts the `TRUE` values in a logical vector. Everything can become text, and nothing converts back without being asked, so character is where mixed data ends up.
+
+This is how a measurement column turns into text. Suppose one cell in a spreadsheet of lengths has a unit typed into it:
+
+```{r}
+#| warning: true
+length_sheet <- read_csv(I("length_mm\n12.3\n12.5 mm\n12.4"),
+                         show_col_types = FALSE)
+length_sheet
+mean(length_sheet$length_mm)
+```
+
+(`I()` tells `read_csv()` that the string is the data itself rather than a file name.) One bad cell made the whole column character, `<chr>`, and the mean of a character vector is `NA`. The fix is to repair the cell, or to extract the numbers with `parse_number()` from @sec-strings. The lesson is to look at the column types every time you read a file, which is what the type line of a tibble is for.
+
+### The factor trap
+
+Factors cause the most confusing conversion of all. Suppose the pendulum lengths were turned into a factor, as Part I did with `factor(trial)` to color a plot, and later you need the numbers back:
+
+```{r}
+length_factor <- factor(c(0.2, 0.5, 1.0, 0.2))
+length_factor
+as.numeric(length_factor)
+```
+
+`as.numeric()` returns the integer codes, 1, 2, 3, 1, not the lengths. Nothing warns you, and a fit on those numbers would run happily. Convert to text first, then to numbers:
+
+```{r}
+as.numeric(as.character(length_factor))
+```
+
+## Making vectors
+
+@sec-vectors made vectors with `c()`, `seq()`, `:`, and `rep()`. Here are the rest of the tools, and the traps in the familiar ones.
+
+To make a vector of a given length, full of zeros or blanks and ready to be filled in a loop as @sec-simulation did, use `vector()` or one of its shortcuts:
+
+```{r}
+numeric(3)
+character(2)
+logical(2)
+vector("list", 2)
+```
+
+The last one makes a list, the subject of @sec-data-structures.
+
+### seq_along(), not 1:length()
+
+`seq_len(n)` is the sequence 1 to `n`, and `seq_along(x)` is the sequence of indices of `x`. They look like `1:n` and `1:length(x)`, and they differ in exactly one case, the empty one:
+
+```{r}
+seq_len(0)
+1:0
+```
+
+`1:0` counts down from 1 to 0. A loop over `1:length(x)` therefore runs twice when `x` is empty. Here is a loop that adds up the energies of the gamma rays detected in a run, applied to a run in which the detector saw nothing:
+
+```{r}
+energy_kev <- numeric(0)
+
+total_kev <- 0
+for (i in 1:length(energy_kev)) {
+  total_kev <- total_kev + energy_kev[i]
+}
+total_kev
+
+total_kev <- 0
+for (i in seq_along(energy_kev)) {
+  total_kev <- total_kev + energy_kev[i]
+}
+total_kev
+```
+
+The first loop leaves `numeric(0)`, an empty vector, instead of zero. On its first pass `energy_kev[1]` is `NA`, an index past the end, and on its second `energy_kev[0]` selects nothing, which empties the total. Whatever uses that total next will misbehave. The second loop runs zero times and leaves the correct total, 0 keV. Use `seq_along()` and `seq_len()` in every loop.
+
+Summaries of empty vectors have surprises of their own:
+
+```{r}
+#| warning: true
+sum(numeric(0))
+mean(numeric(0))
+max(numeric(0))
+```
+
+The sum is 0, as it should be, but the mean is `NaN` and the maximum is `-Inf`. If your data can be empty, check `length(x) > 0` before you summarize it.
+
+### seq() and floating point
+
+`seq()` with `by` computes `from + i * by` for each step, and each step can land a hair away from the decimal you expect. Here are the nine pendulum lengths, made with `seq()`, compared with the same lengths read from `pendulum.csv`:
+
+```{r}
+length_seq_m <- seq(0.2, 1.0, by = 0.1)
+unique(pendulum$length_m) == length_seq_m
+print(length_seq_m[2], digits = 17)
+```
+
+Three of the nine are not equal. The second is $0.2 + 0.1$, which @sec-numbers showed is not the double nearest 0.3. A `filter(length_m == 0.3)` on data made this way finds nothing. Make such sequences from integers, which are exact, and divide at the end:
+
+```{r}
+seq(2, 10) / 10 == unique(pendulum$length_m)
+```
+
+::: {.callout-warning title="Matching computed settings"}
+Any time you match computed numbers against typed or recorded ones, with `==`, `%in%`, `filter()`, a join, or the set functions later in this chapter, rounding can make equal values unequal. Build settings from integers, round them to the precision they were recorded at (`round(x, 3)` for lengths read to the millimeter), or compare with a tolerance as in @sec-numbers.
+:::
+
+### rep() builds an experimental design
+
+`rep()` repeats a vector `times` over, or repeats each element `each` times. Together they lay out a full experimental design. The pendulum experiment, nine lengths with three trials at each, is
+
+```{r}
+design <- tibble(
+  length_m = rep(seq(2, 10) / 10, each = 3),
+  trial    = rep(1:3, times = 9)
+)
+design
+
+all(design$length_m == pendulum$length_m)
+all(design$trial == pendulum$trial)
+```
+
+That is exactly the layout of `pendulum.csv`: write this table before the lab, print it, and fill in the times. `length.out` truncates or extends the repetition to a given length, and `rev()` reverses any vector, for a sweep run from the longest length down:
+
+```{r}
+rep(c("up", "down"), length.out = 5)
+rev(seq(2, 10) / 10)
+```
+
+## Names and attributes
+
+Any vector can carry names, one per element. @sec-vectors set them inside `c()`. `names()` reads them and also assigns them, and `setNames()` returns a named copy in one step:
+
+```{r}
+g_m_s2 <- c(mercury = 3.70, venus = 8.87, earth = 9.81,
+            moon = 1.62, mars = 3.71, jupiter = 24.79)
+names(g_m_s2)
+
+setNames(c(0.6, 2.0), c("short", "long"))
+```
+
+### A named vector is a lookup table
+
+Indexing by name works with a whole vector of names, repeats included. That turns a named vector into a lookup table. Five landers headed to various places, and the surface gravity each will feel:
+
+```{r}
+destination <- c("mars", "moon", "mars", "earth", "titan")
+g_m_s2[destination]
+```
+
+Every name is looked up in one step, without a loop. Titan is not in the table, so it gets `NA`, and the `NA` is labeled `<NA>` because it has no name either. Feed the result straight into a formula, and `unname()` drops the names when you no longer want them:
+
+```{r}
+2 * pi * sqrt(1 / g_m_s2[destination])      # period of a 1 m pendulum, s
+unname(g_m_s2[destination])
+```
+
+For tables of data rather than a single vector, the same idea is a join, `left_join()` from @sec-dplyr.
+
+### Attributes
+
+Names are one example of an **attribute**, a piece of metadata attached to a vector. `attributes()` lists all of them and `attr()` reads or sets one. You can invent your own:
+
+```{r}
+speed <- c(0.12, 0.15, 0.11)
+attr(speed, "units") <- "m/s"
+attributes(speed)
+speed^2
+```
+
+The attribute rides along through the arithmetic, but nothing checks it: `speed^2` still claims to be in m/s. An attribute is only a label. Making R act on a label needs a class with its own methods, which is how the units package of @sec-numbers works and what @sec-data-structures builds.
+
+One attribute changes how R treats a vector completely. Give a vector a `dim` attribute and it becomes a matrix:
+
+```{r}
+v <- 1:6
+dim(v) <- c(2, 3)
+v
+```
+
+Nothing was copied or rearranged. A matrix is a vector that knows its shape, and @sec-data-structures takes it from there.
+
+## Indexing in full
+
+@sec-vectors indexed with positive numbers, a single negative number, logical conditions, and names. Here is the complete set of rules, on a short record of positions from the motion sensor:
+
+```{r}
+position_m <- oscillator$position_m[1:6]
+position_m
+```
+
+Positive indices select, and may repeat. Negative indices drop. Zero selects nothing. Positive and negative indices cannot be mixed:
+
+```{r}
+#| error: true
+position_m[c(1, 1, 2)]
+position_m[-(1:2)]
+position_m[0]
+position_m[c(-1, 2)]
+```
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+In Python `x[-1]` is the last element; in R it is everything except the first. R's equivalent of `x[-1]` in Python, or `x(end)` in MATLAB, is `x[length(x)]` or `tail(x, 1)`. Ranges include both ends, so `x[2:4]` is three elements, like MATLAB's `x(2:4)` and unlike Python's `x[2:4]`.
+:::
+
+A logical index is recycled to the length of the vector, so a short one makes a pattern. `c(TRUE, FALSE)` keeps every other element:
+
+```{r}
+position_m[c(TRUE, FALSE)]
+```
+
+An index past the end gives `NA` rather than an error, which is convenient and dangerous in equal measure:
+
+```{r}
+position_m[10]
+```
+
+Double square brackets select exactly one element and drop its name. They are strict where single brackets are lenient, and fail on an index that does not exist:
+
+```{r}
+#| error: true
+g_m_s2["moon"]
+g_m_s2[["moon"]]
+g_m_s2[["titan"]]
+```
+
+For a vector the difference is minor. For a list it is the whole story, as @sec-data-structures explains.
+
+### Assigning by index and by condition
+
+Any index can appear on the left of `<-`, and then it replaces the elements it selects. Assigning past the end extends the vector and fills the gap with `NA`. Combined with a logical condition, this is the standard way to clean data. A thermometer that logs −40 °C or 85 °C, the limits of its range, has lost contact; flag those readings as missing:
+
+```{r}
+temp_c <- c(21.3, 21.5, 85.0, 21.4, -40.0, 21.6)
+temp_c[temp_c <= -40 | temp_c >= 85] <- NA
+temp_c
+```
+
+A 12-bit digitizer cannot record more than 4095. Readings at the limit are saturated, and their true values are unknown:
+
+```{r}
+adc_counts <- c(1200, 4095, 3870, 4095, 4095, 2500)
+which(adc_counts >= 4095)
+adc_counts[adc_counts >= 4095] <- NA
+adc_counts
+```
+
+`which()` turns a logical vector into the positions of its `TRUE` values. `which.max()` and `which.min()` return the position of the first maximum or minimum, so for ties use `which(x == max(x))`.
+
+`head()` and `tail()` take a negative `n` to mean "all but": `head(x, -1)` drops the last element and `tail(x, -1)` the first, which is how you line up each element with its successor.
+
+```{r}
+head(position_m, -1)
+tail(position_m, -1)
+```
+
+### Matching against a set
+
+`%in%` asks, for each element on its left, whether it appears anywhere on the right. `match()` asks where:
+
+```{r}
+c(0.5, 0.7, 1.2) %in% c(0.2, 0.5, 1.0, 1.2)
+match(c("mars", "moon", "titan"), names(g_m_s2))
+```
+
+### Every nth element
+
+Suppose you want to compare the motion sensor, which logged at 50 Hz, with a slower instrument that logs at 5 Hz. Keep every tenth row, using `seq()` as a row index:
+
+```{r}
+oscillator_5hz <- oscillator[seq(1, nrow(oscillator), by = 10), ]
+nrow(oscillator)
+nrow(oscillator_5hz)
+head(oscillator_5hz, 3)
+```
+
+That is 101 rows from 1001, one every 0.2 s. dplyr's `slice()` does the same with `slice(seq(1, n(), by = 10))`. With a period of about 0.8 s (measured in @sec-vectors-deep-rle), 5 Hz gives only four points per oscillation: enough to follow the slow decay of the amplitude, too few to draw the shape of a swing. How slow is too slow is a question about aliasing, which @sec-fourier answers.
+
+## Logical vectors
+
+Comparisons produce logical vectors, and `&` (and), `|` (or), and `!` (not) combine them element by element. The background counts give an example. Flag the 10 s intervals with more than 8 counts:
+
+```{r}
+counts <- background$counts
+high <- counts > 8
+
+sum(high)
+mean(high)
+background$start_s[high]
+```
+
+Two of the 60 intervals, about 3%, had more than 8 counts: the ones starting at 320 s and 420 s. `sum()` counts and `mean()` gives the fraction, because `TRUE` counts as 1. `any()` and `all()` reduce a logical vector to one value:
+
+```{r}
+any(counts == 0)
+all(counts < 12)
+```
+
+`xor(a, b)` is `TRUE` when exactly one of `a` and `b` is.
+
+### && and || want one value
+
+The doubled forms `&&` and `||` are for `if` statements, where the condition must be a single `TRUE` or `FALSE`. They evaluate the right-hand side only if they need to, so `length(x) > 0 && x[1] > 0` is safe even when `x` is empty. Since R 4.3, giving them a vector is an error:
+
+```{r}
+#| error: true
+counts > 8 && TRUE
+```
+
+Use `&` and `|` on vectors, and `&&` and `||` in `if`. To turn a vector into a single condition, wrap it in `any()` or `all()`. `isTRUE(x)` and `isFALSE(x)` are `TRUE` only for a single `TRUE` or `FALSE`, so they are safe in an `if` whatever `x` turns out to be.
+
+### Three-valued logic
+
+`NA` in a logical vector means "unknown", and R reasons with it carefully. `NA & FALSE` is `FALSE`, because the answer is false whatever the unknown is. `NA & TRUE` is `NA`, because the answer depends on it:
+
+```{r}
+NA & FALSE
+NA & TRUE
+NA | TRUE
+```
+
+The same reasoning applies to `any()` and `all()`. Here are four temperature readings, one lost:
+
+```{r}
+temp_k <- c(295.2, NA, 296.1, 310.4)
+temp_k > 300
+any(temp_k > 300)
+all(temp_k > 290)
+all(temp_k > 290, na.rm = TRUE)
+```
+
+At least one reading is above 300 K whatever the missing one was, so `any()` is sure. Whether all four are above 290 K depends on the missing reading, so `all()` says `NA` unless you tell it to ignore the gap.
+
+### Choosing values with a condition
+
+@sec-functions used `ifelse()` to choose between two values element by element. dplyr's `if_else()` does the same job more strictly. Both alternatives must have the same type, and a `missing` argument says what to return where the condition is `NA`:
+
+```{r}
+#| error: true
+speed_km_s <- c(3, 9, 12, NA)
+
+ifelse(speed_km_s > 11.2, "escapes", "bound")
+if_else(speed_km_s > 11.2, "escapes", "bound", missing = "unknown")
+if_else(speed_km_s > 11.2, "escapes", 0)
+```
+
+The error is the point: `ifelse()` would have quietly mixed text and numbers. For more than two outcomes, `case_when()` takes a sequence of conditions and uses the first that is true:
+
+```{r}
+case_when(
+  speed_km_s < 7.9  ~ "suborbital",
+  speed_km_s < 11.2 ~ "orbit",
+  .default = "escape"
+)
+```
+
+The thresholds are the speed of a circular orbit just above Earth's surface, about 7.9 km/s, and the escape speed, 11.2 km/s. The missing speed fails both comparisons and falls through to the default, "escape", which is not what you want; `case_when()` gets a proper treatment in @sec-transform.
+
+## Missing values
+
+@sec-vectors introduced `NA` and `na.rm = TRUE`. Here is the rest.
+
+`NA` has a type. Plain `NA` is logical, the lowest type in the hierarchy, so it can join a vector of any type without changing it. Typed versions exist for when the type matters, as in `if_else()`:
+
+```{r}
+typeof(NA)
+typeof(NA_real_)
+typeof(NA_character_)
+typeof(c(9.81, NA))
+```
+
+`is.na()` tests each element. `anyNA()` asks whether there are any at all, which is faster on a long vector and reads better in a check:
+
+```{r}
+trial_s <- c(2.01, NA, 1.98, 2.05, NA)
+is.na(trial_s)
+anyNA(trial_s)
+sum(is.na(trial_s))
+mean(trial_s, na.rm = TRUE)
+```
+
+You cannot test for `NA` with `==`. Comparing anything with an unknown gives an unknown, even comparing two unknowns:
+
+```{r}
+trial_s == NA
+NA == NA
+```
+
+### Whole rows
+
+For a data frame, `complete.cases()` returns `TRUE` for the rows with no missing values in any column, and `na.omit()` keeps only those rows:
+
+```{r}
+log_sheet <- tibble(
+  length_m  = c(0.2, 0.3, 0.4, 0.5),
+  time_10_s = c(8.98, NA, 12.68, 14.20),
+  temp_c    = c(21.0, 21.0, NA, 21.5)
+)
+complete.cases(log_sheet)
+na.omit(log_sheet)
+```
+
+Be careful with that. The row at 0.4 m lost its temperature but not its time, and if the temperature does not enter your analysis, dropping the row throws away a good measurement. Remove missing values for the columns you are about to use, not for the whole table. tidyr's `drop_na()` takes column names for that purpose (@sec-tidy-data).
+
+### NA, NaN, and NULL
+
+Three things look alike and are not. `NA` is a missing value: a slot that exists and holds an unknown. `NaN` is the result of an undefined calculation, @sec-numbers-special. `is.na()` is `TRUE` for both, but `is.nan()` only for `NaN`. `NULL` is not a value at all; it is the absence of a vector, with length zero:
+
+```{r}
+length(NA)
+length(NULL)
+c(1, NA, 3)
+c(1, NULL, 3)
+```
+
+`NA` holds a place, and `NULL` disappears. That difference is what makes `NULL` useful for removing elements from a list in @sec-data-structures.
+
+### Where NAs come from
+
+Missing values come from the data, but also from your own code. Four sources cover most cases: a failed conversion (`as.numeric("n/a")`), an index past the end of a vector, a lookup that finds nothing (`g_m_s2["titan"]`, or a `left_join()` row with no match), and the shift functions from dplyr, which have nothing to put at one end:
+
+```{r}
+position_m - lag(position_m)
+```
+
+The first element of a difference has no predecessor, so it is `NA`. When an `NA` appears where you did not expect one, those four are the places to look.
+
+## Sorting and ordering
+
+`sort()` returns the values in increasing order, or decreasing with `decreasing = TRUE`. Names travel with their values:
+
+```{r}
+sort(g_m_s2)
+```
+
+`order()` answers a different question: which element comes first, which second, and so on. It returns positions, not values, so you can use it to sort one vector by another. Here are the planets in order of distance from the Sun, farthest first:
+
+```{r}
+planet  <- c("Earth", "Jupiter", "Mars", "Mercury", "Venus")
+dist_au <- c(1.000, 5.203, 1.524, 0.387, 0.723)
+
+order(dist_au, decreasing = TRUE)
+planet[order(dist_au, decreasing = TRUE)]
+```
+
+Jupiter, the second element of `planet`, is farthest, so `order()` puts 2 first, then 3 for Mars, and so on.
+
+The same idea sorts the rows of a data frame: `pendulum[order(pendulum$time_10_s), ]`. Give `order()` several vectors and later ones break ties in earlier ones. A minus sign reverses a numeric key. Here are the pendulum rows sorted by trial, and within each trial by time, longest first:
+
+```{r}
+pendulum[order(pendulum$trial, -pendulum$time_10_s), ] |>
+  head(4)
+```
+
+dplyr's `arrange()` from @sec-dplyr is this, with nicer syntax. `rank()` returns each element's position in the sorted order, and gives tied values the average of their ranks:
+
+```{r}
+rank(c(3.2, 1.1, 4.0, 1.1))
+```
+
+`is.unsorted()` checks whether a vector is out of order, which is the first thing to ask of a time column. A data logger whose clock jumps backward breaks `diff()`, every interpolation, and every rate you compute:
+
+```{r}
+is.unsorted(oscillator$time_s)
+is.unsorted(c(0, 0.02, 0.04, 0.03, 0.08))
+```
+
+## Sets and duplicates
+
+`unique()` drops repeated values and `duplicated()` flags the repeats, every occurrence after the first. A logger that writes the same timestamp twice is a common fault, and `duplicated()` finds it:
+
+```{r}
+logger_time_s <- c(0, 0.02, 0.04, 0.04, 0.06, 0.08, 0.08, 0.10)
+duplicated(logger_time_s)
+logger_time_s[duplicated(logger_time_s)]
+unique(logger_time_s)
+```
+
+`union()`, `intersect()`, and `setdiff()` treat vectors as sets. `setdiff(a, b)` is the elements of `a` that are not in `b`, which tells you which settings of a sweep you never measured:
+
+```{r}
+planned_m  <- seq(2, 10) / 10
+measured_m <- c(0.2, 0.3, 0.5, 0.6, 0.8, 1.0)
+
+setdiff(planned_m, measured_m)
+intersect(planned_m, measured_m)
+```
+
+You skipped 0.4, 0.7, and 0.9 m. Set operations compare with `==`, so the floating-point trap of `seq()` applies with full force. Build the plan with `seq(0.2, 1.0, by = 0.1)` instead and `setdiff()` reports lengths you did measure:
+
+```{r}
+setdiff(seq(0.2, 1.0, by = 0.1), measured_m)
+```
+
+## Counting and binning
+
+`table()` counts how many times each distinct value occurs. Here are the background counts, tallied:
+
+```{r}
+table(counts)
+```
+
+Read it as a histogram turned on its side: five counts in a 10 s interval happened 12 times, six counts 15 times. Counts of 0 never happened, so `table()` leaves them out, which is wrong for comparing with a Poisson distribution (@sec-probability), where 0 is a perfectly good outcome. Make the values a factor with every level you want to see:
+
+```{r}
+table(factor(counts, levels = 0:12))
+```
+
+`tabulate()` is a faster relative for positive integers. It counts the values 1, 2, 3, and so on up to the largest, and ignores zeros, so `tabulate(counts + 1)` is the version that starts at 0:
+
+```{r}
+tabulate(counts + 1)
+```
+
+### cut() makes bins
+
+`cut()` assigns each value to an interval and returns a factor. By default the intervals are closed on the right, `(a, b]`, so a value equal to the lowest break falls outside every bin and becomes `NA`. `right = FALSE` closes them on the left instead, `[a, b)`, the usual convention for time, and `include.lowest = TRUE` closes the outermost edge:
+
+```{r}
+cut(c(0, 10, 20), breaks = c(0, 10, 20))
+cut(c(0, 10, 20), breaks = c(0, 10, 20), right = FALSE)
+cut(c(0, 10, 20), breaks = c(0, 10, 20), include.lowest = TRUE)
+```
+
+Notice the 20 in the second line: closed on the left, the last bin excludes its upper edge. Binning is how you rebin a decay curve. The Geiger counter recorded 10 s intervals, and late in the run there are only a few counts in each. Grouping them into 2 minute bins trades time resolution for counting statistics:
+
+```{r}
+decay |>
+  mutate(
+    bin_min = cut(start_s / 60, breaks = seq(0, 20, by = 2), right = FALSE)
+  ) |>
+  summarise(counts = sum(counts), .by = bin_min)
+```
+
+Each bin holds a little more than half the counts of the one before, as it should for a half-life a little over two minutes, until the steady background starts to show in the last few bins. The `labels` argument lets you name the bins yourself, and `labels = FALSE` returns plain bin numbers.
+
+### findInterval() finds the bin
+
+`findInterval(x, breaks)` returns, for each value, the number of the interval it falls in, counting from 0 for values below the first break. It is the tool for assigning events to time intervals, or energies to windows. These gamma-ray energies fall into four windows of a spectrum:
+
+```{r}
+energy_kev <- c(32, 184, 477, 662, 1173, 1332)
+window_edges_kev <- c(0, 100, 600, 720, 1500)
+window_name <- c("x-ray", "Compton", "photopeak", "high")
+
+findInterval(energy_kev, window_edges_kev)
+window_name[findInterval(energy_kev, window_edges_kev)]
+```
+
+The second line uses the bin numbers as an index into a vector of names, a lookup table again.
+
+## Handy functions for physics
+
+A handful of small functions do a remarkable share of the work in physics code. Each takes a vector and returns one.
+
+### Running totals and products
+
+`cumsum()` is the running total. Applied to the decay data it gives the number of counts recorded so far, and `which()` finds when that reaches half the total:
+
+```{r}
+counts_so_far <- cumsum(decay$counts)
+tail(counts_so_far, 1)
+half_way <- which(counts_so_far >= tail(counts_so_far, 1) / 2)[1]
+decay$start_s[half_way]
+```
+
+Half of the run's 26,950 counts had arrived by the end of the interval that starts at 150 s, so somewhere between 150 and 160 s. For a pure decay followed to completion, half the decays happen within one half-life, so this is already a rough measurement of it: about 2.6 min. The background and the cutoff at 20 min are what make it rough.
+
+`cumprod()` is the running product. A beam of 662 keV gamma rays passing through a stack of absorbers is reduced by a factor $e^{-\mu x}$ in each slab, so the fraction surviving after each slab is a cumulative product:
+
+```{r}
+mu_per_cm    <- c(aluminum = 0.202, iron = 0.581, lead = 1.25)
+thickness_cm <- c(aluminum = 2, iron = 1, lead = 0.5)
+
+slab_transmission <- exp(-mu_per_cm * thickness_cm)
+cumprod(slab_transmission)
+```
+
+A fifth of the beam gets through all three. `cummax()` and `cummin()` are the running maximum and minimum. A random walk, the simplest model of diffusion, shows them at work: `cumsum()` of random steps of ±1 is the walker's position, and `cummax()` of its distance from the start is the farthest it has been so far:
+
+```{r}
+set.seed(42)
+step <- sample(c(-1, 1), size = 1000, replace = TRUE)
+position <- cumsum(step)
+farthest <- cummax(abs(position))
+farthest[c(10, 100, 1000)]
+```
+
+The farthest excursion grows roughly as the square root of the number of steps, the signature of diffusion. @sec-monte-carlo does random walks properly.
+
+### outer() makes a table of every combination
+
+`outer(x, y, f)` evaluates `f` for every pair of an element of `x` and an element of `y`, and returns a matrix with one row per `x` and one column per `y`. Here is the period of pendulums of three lengths on four worlds:
+
+```{r}
+pendulum_lengths_m <- c(0.25, 0.5, 1)
+g_worlds <- g_m_s2[c("earth", "moon", "mars", "jupiter")]
+
+periods_s <- outer(pendulum_lengths_m, g_worlds, \(L, g) 2 * pi * sqrt(L / g))
+round(periods_s, 2)
+```
+
+The third argument, `\(L, g) 2 * pi * sqrt(L / g)`, is an **anonymous function**: a function written in place, with no name. `\(L, g)` is shorthand for `function(L, g)`, available since R 4.1. @sec-functions-deep has more on functions as arguments.
+
+With `"-"` as the function, `outer()` gives every pairwise difference. For particles on a line, the absolute values are the separations between every pair, the starting point of any interaction calculation:
+
+```{r}
+bead_x_m <- c(0, 0.15, 0.4, 1.0)
+abs(outer(bead_x_m, bead_x_m, "-"))
+```
+
+The zeros on the diagonal are each bead's distance from itself, the division by zero that @sec-numbers-special warned about.
+
+### pmin() and pmax()
+
+`min()` and `max()` reduce a vector to one number. `pmin()` and `pmax()`, the "parallel" versions, compare element by element and return a vector. With a single number as the second argument they clip:
+
+```{r}
+signal <- c(1200, 3900, 4300, 5100, 2800)
+pmin(signal, 4095)
+pmax(c(-0.2, 0.5, 1.3), 0)
+```
+
+The first line is what a 12-bit digitizer does to a signal too large for it. The second clamps negative values, such as background-subtracted counts, to zero.
+
+### rle() measures how long things last {#sec-vectors-deep-rle}
+
+`rle()`, for run-length encoding, compresses a vector into runs of repeated values. It returns two vectors, `values` and `lengths`. On a logical vector it answers "for how long was this true?" Apply it to whether the oscillating mass is above or below its average position, and each run is half an oscillation, as @fig-vectors-deep-runs shows for the first few seconds:
+
+```{r}
+#| label: fig-vectors-deep-runs
+#| fig-cap: "The first 4 s of the motion-sensor record, colored by whether the mass is above its average position (dashed line). Each run of one color is half an oscillation."
+#| fig-alt: "Position of the mass against time for the first 4 seconds. The points trace a sinusoid between about 0.43 and 0.59 m, about five oscillations, colored in alternating blocks according to whether they lie above or below a dashed horizontal line at the mean position near 0.51 m."
+#| fig-width: 6
+#| fig-height: 3
+oscillator |>
+  filter(time_s <= 4) |>
+  mutate(above = position_m > mean(oscillator$position_m)) |>
+  ggplot(aes(x = time_s, y = position_m, color = above)) +
+  geom_hline(yintercept = mean(oscillator$position_m), linetype = "dashed") +
+  geom_point(size = 0.8) +
+  labs(x = "Time (s)", y = "Position (m)", color = "Above mean")
+```
+
+```{r}
+dt_s <- 0.02                           # 50 Hz
+x_m <- oscillator$position_m
+mean(x_m)
+
+above <- x_m > mean(x_m)
+runs <- rle(above)
+
+length(runs$lengths)
+head(runs$lengths, 6)
+tail(runs$lengths, 3)
+table(runs$lengths)
+```
+
+At 50 Hz each half-period lasts 19 to 21 samples, almost always 20 or 21. The first and last runs, 4 samples each, are partial half-periods cut off by the start and end of the recording. Drop them and average the rest:
+
+```{r}
+half_period_s <- runs$lengths * dt_s
+period_s <- 2 * mean(head(tail(half_period_s, -1), -1))
+period_s
+```
+
+The period is 0.811 s, measured by counting, with no fit. With noisier data a crossing can flicker back and forth and create runs of one or two samples, so look at the table of run lengths before you trust a mean.
+
+### Differences
+
+`diff()` from @sec-vectors subtracts each element from the next. Two arguments extend it. `differences = 2` applies it twice, giving second differences, the discrete version of a second derivative. Positions of a falling ball every 0.1 s have constant second differences, and dividing by $\Delta t^2$ recovers the acceleration:
+
+```{r}
+t_s <- seq(0, 0.5, by = 0.1)
+height_m <- 10 - 0.5 * 9.81 * t_s^2
+diff(height_m, differences = 2) / 0.1^2
+```
+
+`lag = k` subtracts the element `k` places back instead of the next one. With noisy data that matters a great deal. The motion sensor reports positions to a tenth of a millimeter, and they carry a fraction of a millimeter of noise. The mass swings at most 7.8 cm from its average position, so with the period just measured its acceleration should peak near $\omega^2 A$:
+
+```{r}
+amplitude_m <- max(abs(x_m - mean(x_m)))
+amplitude_m
+(2 * pi / period_s)^2 * amplitude_m    # expected peak acceleration, m/s^2
+
+range(diff(x_m, differences = 2) / dt_s^2)
+range(diff(x_m, lag = 5, differences = 2) / (5 * dt_s)^2)
+```
+
+Second differences across five samples, 0.1 s apart, give accelerations of the expected size, a little under 4.7 m/s². Second differences at the full 50 Hz rate give extremes of 11 and 14.5 m/s², which are mostly the noise, amplified by dividing by $\Delta t^2$. Derivatives of data, and the trade-off in choosing the step, come back in @sec-transform and @sec-calculus.
+
+### zapsmall()
+
+Floating-point arithmetic leaves crumbs like the $10^{-16}$ in `exp(1i * pi)`. `zapsmall()` rounds away the elements that are tiny compared with the largest element of the vector, which makes printed results readable. The components of a 10 N force pointing straight along $y$:
+
+```{r}
+force_n <- 10 * c(cos(pi / 2), sin(pi / 2))
+force_n
+zapsmall(force_n)
+```
+
+Like all rounding, it is for display. Do not zap numbers you are still computing with.
+
+## Vectors in the physics sense, revisited
+
+@sec-vectors computed magnitudes and dot products with `sqrt(sum(a^2))` and `sum(a * b)`. R has no built-in cross product for three-component vectors, so write one:
+
+```{r}
+cross3 <- function(a, b) {
+  c(a[2] * b[3] - a[3] * b[2],
+    a[3] * b[1] - a[1] * b[3],
+    a[1] * b[2] - a[2] * b[1])
+}
+
+cross3(c(1, 0, 0), c(0, 1, 0))
+```
+
+$\hat x \times \hat y = \hat z$, as it should be. A wrench 0.3 m long, pushed with 20 N at right angles to it, exerts a torque $\boldsymbol\tau = \mathbf r \times \mathbf F$:
+
+```{r}
+r_m <- c(0.3, 0, 0)
+f_n <- c(0, 20, 0)
+cross3(r_m, f_n)                  # torque, N m
+```
+
+6 N m about the $z$ axis. The angular momentum $\mathbf L = \mathbf r \times m\mathbf v$ of a 2 kg mass at $(1, 2, 0)$ m moving at 3 m/s along $z$:
+
+```{r}
+cross3(c(1, 2, 0), 2 * c(0, 0, 3))     # kg m^2/s
+```
+
+The angle between two vectors comes from $\cos\theta = \mathbf a \cdot \mathbf b / (|\mathbf a||\mathbf b|)$, and here floating point sets a trap. Take the force from @sec-vectors and a displacement in exactly the same direction:
+
+```{r}
+#| warning: true
+force_n <- c(3, 4, 12)
+displacement_m <- c(2.1, 2.8, 8.4)
+
+cos_theta <- sum(force_n * displacement_m) /
+  (sqrt(sum(force_n^2)) * sqrt(sum(displacement_m^2)))
+sprintf("%.17g", cos_theta)
+acos(cos_theta)
+```
+
+The vectors are parallel, so $\cos\theta$ should be exactly 1. Rounding made it one unit in the last place larger, and the arccosine of a number above 1 is undefined. Clamp the cosine into $[-1, 1]$ with `pmin()` and `pmax()` before taking the arccosine:
+
+```{r}
+acos(pmin(pmax(cos_theta, -1), 1))
+```
+
+Zero, the correct angle between parallel vectors. Any time a formula feeds a computed number to `acos()`, `asin()`, `sqrt()`, or `log()`, ask whether rounding could push it just outside the domain.
+
+The cross product of these two parallel vectors shows the same crumbs. It should be the zero vector:
+
+```{r}
+cross3(force_n, displacement_m)
+sqrt(sum(force_n^2)) * sqrt(sum(displacement_m^2))     # |F||d|
+```
+
+Here `zapsmall()` cannot help, because every component is a crumb and it rounds relative to the largest. The useful comparison is with the size of the inputs. A cross product of these two vectors could be as large as $|\mathbf F||\mathbf d| \approx 118$, and compared with that, $7 \times 10^{-15}$ is rounding error. Tolerances should always be relative to the scale of the problem, as @sec-numbers argued.
+
+## From vectors to structures
+
+A vector holds one type and has one dimension. Real analyses need more: a fit result that bundles numbers, text, and tables; a grid of potential values over a plane; the positions of many particles at many times. @sec-data-structures builds those from what you have here, with lists, matrices, arrays, and classes.
+
+## Exercises
+
+1. Predict the type of each result, then check with `typeof()`: `c(1L, TRUE)`, `c(1L, 1.5)`, `c(1.5, "1.5")`, `c(TRUE, NA)`, `c(NA, "a")`, and `sum(c(TRUE, TRUE, FALSE))`.
+
+2. A colleague's spreadsheet of pendulum lengths in centimeters has one cell that reads `"45,2"`. Read the column into R as text, find the offending element with `is.na(as.numeric(...))` and `which()`, fix it, and convert the column to meters. Use `suppressWarnings()` only after you have looked at the warning once.
+
+3. Use `rep()` and `seq()` to build the design for a cooling experiment: four starting temperatures (60, 70, 80, 90 °C), two cup materials (`"ceramic"` and `"steel"`), and three repeats of each combination, 24 rows in all, as a tibble. Check that `count()` from @sec-dplyr gives 3 rows for every combination.
+
+4. Late in the run, the counts in `decay.csv` fall toward the background level of about 5 per interval. Find the first interval whose count is below 20, using `which()`, and the first time after which every count is below 20, using `cummax()` on the reversed vector with `rev()`. Explain why the two answers differ.
+
+5. Bin the 1001 positions in `oscillator.csv` into 2 mm bins with `cut()` and count them with `table()`. A sinusoid spends most of its time near its turning points; does the histogram show that? Why does the damping blur it?
+
+6. Use `outer()` to make a table of the escape speed $\sqrt{2GM/R}$ for bodies of masses $10^{22}$, $10^{24}$, and $10^{26}$ kg and radii 1000, 5000, and 50000 km, in km/s. Label the rows and columns with `dimnames()` or by naming the input vectors.
+
+7. Write `angle_between(a, b)` that returns the angle between two three-component vectors in degrees, safe against the rounding problem of this chapter. Test it on parallel, antiparallel, and perpendicular vectors, and on the force and displacement from @sec-vectors.
+
+8. Use `rle()` on the sign of the oscillator's velocity, estimated with `diff()` and `lag = 5`, to measure the period a second way. Do the two estimates agree? Which do you trust more, and why?

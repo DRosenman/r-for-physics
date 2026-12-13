@@ -1,0 +1,11 @@
+# Data {.unnumbered}
+
+The pendulum data in Part I arrived as a clean table with one row per measurement. Real lab data rarely do. A motion sensor writes a thousand rows a minute. A multichannel analyzer writes counts in a thousand channels. A source meter puts four lines of metadata above its numbers and the units in the column names. This part takes the tidyverse of Part I further, using data that look like what instruments actually produce.
+
+- @sec-import: files of every common kind, from instrument exports with headers and folders of runs to spreadsheets, large data sets, and timestamps from data loggers.
+- @sec-tidy-data: reshaping tables until they are tidy, then fitting one model per group, which turns four current–voltage sweeps of a transistor into Boltzmann's constant and the band gap of silicon.
+- @sec-transform: dplyr in depth, with derivatives of a time series, peaks and zero crossings, rebinning a spectrum, joins, and background subtraction.
+- @sec-visualize: the plots physics needs, from phase-space portraits and histograms with a theory curve to error bars, confidence bands, and fields on a grid.
+- @sec-figures: turning a plot into a figure fit for a report or a journal, with scales, mathematics in labels, colorblind-safe color, multi-panel layouts, and the right size.
+
+The data sets used here are described in the preface, along with code that downloads all of them into your project.

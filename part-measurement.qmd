@@ -1,0 +1,8 @@
+# Measurement and Uncertainty {.unnumbered}
+
+A measurement without an uncertainty is not yet a result. The weekend tour computed standard errors with dplyr and read uncertainties off a fit, and took the statistics behind them on trust. This part supplies the statistics an experimental physicist actually uses, from counting experiments to fits with honest error bars, and does all of it in R, where most of the ideas can be checked by simulation rather than taken on faith.
+
+- @sec-probability: random numbers and the distributions behind measurement, from the normal and the Poisson to Student's t, which matters more than you might expect when you take three trials.
+- @sec-uncertainty: what an uncertainty is, how to report one, and how to propagate it with derivatives, with covariance matrices, and by Monte Carlo.
+- @sec-least-squares: weighted fits, χ² and goodness of fit, residuals, confidence bands, and the difference between the standard errors a statistician reports and the ones a physicist wants.
+- @sec-likelihood: nonlinear fits that converge, peaks in a gamma-ray spectrum, maximum likelihood for counting data, and the bootstrap.

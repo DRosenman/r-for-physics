@@ -217,3 +217,7 @@ write_csv(pendulum_summary, "data/pendulum_summary.csv")
 
 You now have a table of periods with uncertainties, built by a short script you can rerun whenever the data changes. @sec-ggplot2 turns it into a plot, error bars included.
 
+::: {.callout-tip title="Going deeper"}
+@sec-transform covers dplyr in depth, from derivatives of a time series to joins. @sec-uncertainty explains standard errors, weighted means, and the propagation of uncertainty.
+:::
+

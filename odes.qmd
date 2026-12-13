@@ -1,0 +1,850 @@
+# Ordinary Differential Equations {#sec-odes}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-simulation solved Newton's second law with a loop and learned two lessons from it: Euler's method creates energy out of nothing, and swapping two lines, Euler-Cromer, cures that. @sec-orbitr handed the loop to a package that uses velocity Verlet. This chapter turns those lessons into a toolkit. It starts with how to measure an integrator's accuracy, moves to the adaptive solvers of the deSolve package, and then puts them to work: a baseball with air resistance, resonance, phase space, chaos, orbits that run for a century, stiff equations, and problems whose conditions are set at both ends. The root finding and integration of @sec-calculus turn up throughout.
+
+## Prerequisites
+
+deSolve is the standard R package for differential equations. It wraps well-tested Fortran and C solvers, including lsoda from the ODEPACK library, behind one function, `ode()`. Install it once:
+
+```{r}
+#| eval: false
+install.packages("deSolve")
+```
+
+```{r}
+library(tidyverse)
+library(deSolve)
+```
+
+## Every ODE is a first-order system
+
+Solvers want a system of first-order equations,
+
+$$
+\frac{d\mathbf y}{dt} = \mathbf f(t, \mathbf y),
+$$
+
+where $\mathbf y$ is the **state vector**: every number you need to predict the future. Newton's second law is second order, but making the velocity a variable splits it into two first-order equations, $dx/dt = v$ and $dv/dt = F/m$, as @sec-simulation did. A projectile in a plane has a state of four numbers, $(x, y, v_x, v_y)$. An equation with a third derivative needs three. $N$ bodies in three dimensions need $6N$. Once the state is chosen, all the physics lives in one function that returns $d\mathbf y/dt$. For a mass on a spring with linear damping, $m\ddot x = -kx - b\dot x$:
+
+```{r}
+oscillator <- function(t, y, k, m, b = 0) {
+  c(x = y[["v"]], v = -(k * y[["x"]] + b * y[["v"]]) / m)
+}
+
+oscillator(0, c(x = 0.1, v = 0), k = 2, m = 0.5)
+```
+
+The state is a named vector, so the code reads like the physics. The double brackets in `y[["v"]]` extract the value without its name; single brackets would keep the name and produce an element called `x.v`. At the moment of release the mass is at rest and accelerating at 0.4 m/s² toward equilibrium.
+
+## Order of accuracy
+
+A one-step method advances the state from $t$ to $t + \Delta t$ using only $\mathbf f$. Three of them, each written as a function with the same arguments:
+
+```{r}
+euler_step <- function(f, t, y, dt, ...) {
+  y + dt * f(t, y, ...)
+}
+
+midpoint_step <- function(f, t, y, dt, ...) {
+  k1 <- f(t, y, ...)
+  k2 <- f(t + dt / 2, y + dt / 2 * k1, ...)
+  y + dt * k2
+}
+
+rk4_step <- function(f, t, y, dt, ...) {
+  k1 <- f(t, y, ...)
+  k2 <- f(t + dt / 2, y + dt / 2 * k1, ...)
+  k3 <- f(t + dt / 2, y + dt / 2 * k2, ...)
+  k4 <- f(t + dt, y + dt * k3, ...)
+  y + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+}
+```
+
+Euler's method uses the slope at the start of the step. The **midpoint method** takes half an Euler step, measures the slope there, and uses that slope for the whole step. The classic fourth-order **Runge-Kutta method**, RK4, measures the slope four times, at the start, twice at the midpoint, and at the end, and averages them with weights 1, 2, 2, 1. When $\mathbf f$ depends on $t$ alone, that is exactly Simpson's rule from @sec-calculus. The `...` carries parameters such as `k` and `m` through to `f`.
+
+Test them on the spring from @sec-simulation, a 0.5 kg mass on a 2 N/m spring released from rest at 0.1 m, whose exact motion is $x = 0.1\cos 2t$. Run each method to $t = 10$ s and measure the error, for step sizes that halve each time:
+
+```{r}
+error_at_10s <- function(step, dt_s) {
+  y <- c(x = 0.1, v = 0)
+  for (i in 1:round(10 / dt_s)) {
+    y <- step(oscillator, (i - 1) * dt_s, y, dt_s, k = 2, m = 0.5)
+  }
+  abs(y[["x"]] - 0.1 * cos(2 * 10))
+}
+
+steppers <- list(euler = euler_step, midpoint = midpoint_step, rk4 = rk4_step)
+
+convergence <- expand_grid(method = names(steppers), dt_s = 0.1 / 2^(0:6)) |>
+  mutate(error_m = map2_dbl(method, dt_s,
+                            \(meth, dt) error_at_10s(steppers[[meth]], dt)))
+```
+
+`expand_grid()` makes every combination of method and step, and `map2_dbl()` is `map_dbl()` for two vectors walked in parallel (@sec-iteration). `\(meth, dt)` is shorthand for `function(meth, dt)`.
+
+```{r}
+#| label: fig-odes-order
+#| fig-cap: "Error after 10 s against time step for three methods, on log-log axes."
+#| fig-alt: "Log-log plot of the position error at t = 10 s against time step from 0.0016 to 0.1 s. Three nearly straight lines: Euler's error falls from about 0.4 m to 0.001 m, the midpoint method's from about 0.01 m to 3e-6 m, and RK4's from about 2e-5 m to 1e-12 m, with slopes of about 1, 2, and 4."
+#| fig-width: 5
+#| fig-height: 3.5
+ggplot(convergence, aes(dt_s, error_m, color = method)) +
+  geom_line() +
+  geom_point() +
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(x = "Time step (s)", y = "Error in x at 10 s (m)", color = NULL)
+```
+
+On log-log axes each method is a straight line (@fig-odes-order), and its slope is the method's **order**: the global error is proportional to $\Delta t$ for Euler, $\Delta t^2$ for the midpoint method, and $\Delta t^4$ for RK4. The errors themselves, and the ratio of each to the next, show it numerically:
+
+```{r}
+convergence |>
+  pivot_wider(names_from = method, values_from = error_m)
+
+convergence |>
+  mutate(ratio = lag(error_m) / error_m, .by = method) |>
+  select(-error_m) |>
+  pivot_wider(names_from = method, values_from = ratio)
+```
+
+Halving the step halves Euler's error, quarters the midpoint method's, and divides RK4's by 16. Euler's ratio settles to 2 only at the smallest steps; at larger ones its error is too big for the asymptotic rule to hold yet. RK4 costs four evaluations of $\mathbf f$ per step to Euler's one, and it still wins at equal cost by a wide margin: RK4 with a 0.1 s step is off by $2 \times 10^{-5}$ m, while Euler with a quarter of that step, the same work, is off by 0.03 m.
+
+To keep the whole trajectory, wrap the step in a solver that fills a matrix, one row per time, and returns a tibble:
+
+```{r}
+solve_rk4 <- function(f, y0, times, ...) {
+  out <- matrix(NA_real_, nrow = length(times), ncol = length(y0),
+                dimnames = list(NULL, names(y0)))
+  out[1, ] <- y0
+  for (i in seq_len(length(times) - 1)) {
+    dt <- times[i + 1] - times[i]
+    out[i + 1, ] <- rk4_step(f, times[i], out[i, ], dt, ...)
+  }
+  as_tibble(out) |>
+    mutate(time = times, .before = 1)
+}
+
+spring <- solve_rk4(oscillator, c(x = 0.1, v = 0), seq(0, 20, by = 0.02),
+                    k = 2, m = 0.5)
+
+spring |>
+  mutate(energy_j = 0.5 * 0.5 * v^2 + 0.5 * 2 * x^2) |>
+  summarise(start_j = first(energy_j), end_j = last(energy_j),
+            relative_change = end_j / start_j - 1)
+```
+
+This is the run that took Euler's method from 0.01 J to 0.0495 J in @sec-simulation. RK4, with the same step, ends within a part in ten million of where it started.
+
+## The deSolve package
+
+Writing your own solver is the way to understand one. For real work, use deSolve. Its main function is `ode(y, times, func, parms)`: the initial state, the times at which you want output, the derivative function, and its parameters. The derivative function must have the signature `function(t, state, parms)` and return a *list* whose first element is the vector of derivatives, in the same order as the state. Here is the damped oscillator again, a 0.200 kg cart on a 12.0 N/m spring with $b = 0.032$ kg/s:
+
+```{r}
+damped <- function(t, state, parms) {
+  with(as.list(c(state, parms)), {
+    dx <- v
+    dv <- -(k * x + b * v) / m
+    list(c(dx, dv))
+  })
+}
+
+state <- c(x = 0.05, v = 0)                  # m, m/s
+parms <- c(m = 0.200, k = 12.0, b = 0.032)   # kg, N/m, kg/s
+times <- seq(0, 20, by = 0.02)               # s
+
+out <- ode(y = state, times = times, func = damped, parms = parms)
+head(out, 4)
+class(out)
+```
+
+`with(as.list(c(state, parms)), ...)` is the idiom you will see in most deSolve code. It turns the named state and parameters into a list and evaluates the body with those names available, so the equations can say `k * x` instead of `parms[["k"]] * state[["x"]]`. The alternative, indexing by name, is more typing but faster, which matters for a function called a hundred thousand times:
+
+```{r}
+damped_indexed <- function(t, state, parms) {
+  dx <- state[["v"]]
+  dv <- -(parms[["k"]] * state[["x"]] + parms[["b"]] * state[["v"]]) /
+    parms[["m"]]
+  list(c(dx, dv))
+}
+```
+
+The output is a matrix of class `deSolve`, with a `time` column and one column per state variable. `as.data.frame()` and then `as_tibble()` turn it into something dplyr and ggplot2 can use. The exact solution is known, so check:
+
+```{r}
+gamma_s <- 0.032 / (2 * 0.200)                 # damping rate, 1/s
+omega_d <- sqrt(12.0 / 0.200 - gamma_s^2)      # damped frequency, rad/s
+exact_x <- function(t) {
+  0.05 * exp(-gamma_s * t) *
+    (cos(omega_d * t) + gamma_s / omega_d * sin(omega_d * t))
+}
+
+as.data.frame(out) |>
+  as_tibble() |>
+  summarise(max_error_m = max(abs(x - exact_x(time))))
+```
+
+The error is 7.5 μm on a 5 cm swing. deSolve's solvers are adaptive: they choose their own internal steps to keep the estimated error per step below `atol + rtol * |y|`, with both tolerances $10^{-6}$ by default, and interpolate to the times you asked for. Ask for more and you get it, at the cost of more steps:
+
+```{r}
+tight <- ode(state, times, damped, parms, rtol = 1e-10, atol = 1e-10)
+max(abs(tight[, "x"] - exact_x(times)))
+```
+
+Now the error is about 2 nm. `ode()` takes a `method` argument. The default, `"lsoda"`, is a good first choice for almost anything: it starts with an Adams method for nonstiff problems and switches automatically to a backward differentiation formula (BDF) when the problem turns stiff, a term explained below. `"ode45"` is the adaptive Dormand-Prince Runge-Kutta pair; `"rk4"` is the fixed-step RK4 of the previous section, using the spacing of `times` as its step; `"radau"` and `"bdf"` are implicit methods for stiff problems. Try them all with the default tolerances:
+
+```{r}
+tibble(method = c("lsoda", "ode45", "rk4", "radau", "bdf")) |>
+  mutate(max_error_m = map_dbl(method, \(meth) {
+    sol <- ode(state, times, damped_indexed, parms, method = meth)
+    max(abs(sol[, "x"] - exact_x(times)))
+  }))
+```
+
+Every method is good to a few tens of micrometers or better, but they differ by a factor of nearly a thousand. The tolerances control the error made in each step, not the error accumulated over a thousand steps, so they are not a promise about the final answer. As with the time step in @sec-simulation, tighten them until the result you care about stops changing.
+
+`diagnostics(out)` prints what the solver did: how many steps, how many evaluations of your function, and which method it used last. It appears in action in the section on stiffness.
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+deSolve's `"ode45"` is the Dormand-Prince pair behind MATLAB's `ode45()` and SciPy's `solve_ivp(method = "RK45")`. SciPy's `odeint()` calls the same LSODA as deSolve's default, and `"radau"` and `"bdf"` play the role of MATLAB's `ode15s()` and SciPy's `"Radau"` and `"BDF"`.
+:::
+
+## A baseball with air resistance
+
+A baseball moving at speed $v$ through air feels a drag force of magnitude $cv^2$, directed against its velocity, with $c = \rho C_d A / 2$. For a baseball, $m = 0.145$ kg and the diameter is 7.4 cm; take $C_d = 0.35$, a typical value, and $\rho = 1.2$ kg/m³ for air near sea level:
+
+```{r}
+mass_kg <- 0.145
+area_m2 <- pi * (0.074 / 2)^2
+drag_kg_m <- 1.2 * 0.35 * area_m2 / 2
+drag_kg_m
+sqrt(mass_kg * 9.81 / drag_kg_m)    # terminal speed, m/s
+```
+
+The terminal speed, where drag balances gravity, is 40 m/s, about the speed of a hard throw, so drag is far from a small correction. The state is $(x, y, v_x, v_y)$, and the drag acceleration is $-(c/m)\,|\mathbf v|\,\mathbf v$:
+
+```{r}
+baseball <- function(t, state, parms) {
+  with(as.list(c(state, parms)), {
+    speed <- sqrt(vx^2 + vy^2)
+    list(c(vx, vy, -c / m * speed * vx, -g - c / m * speed * vy))
+  })
+}
+
+ball_parms <- c(m = mass_kg, c = drag_kg_m, g = 9.81)
+
+launch_state <- function(speed_m_s, angle_deg) {
+  angle_rad <- angle_deg * pi / 180
+  c(x = 0, y = 0,
+    vx = speed_m_s * cos(angle_rad), vy = speed_m_s * sin(angle_rad))
+}
+```
+
+### Stopping at the ground {#sec-odes-events}
+
+You do not know in advance when the ball lands, and you want the simulation to stop there. A **root function** returns a number that crosses zero at the event of interest, here the height. Given a `rootfunc`, `ode()` locates the moment of the crossing as precisely as its tolerances allow and stops:
+
+```{r}
+hits_ground <- function(t, state, parms) state[["y"]]
+
+fly <- function(speed_m_s, angle_deg, parms = ball_parms) {
+  ode(y = launch_state(speed_m_s, angle_deg), times = seq(0, 20, by = 0.01),
+      func = baseball, parms = parms, rootfunc = hits_ground) |>
+    as.data.frame() |>
+    as_tibble()
+}
+
+throw <- fly(40, angle_deg = 45)
+tail(throw, 3)
+```
+
+The last row is the landing: the height is zero to round-off, 95.5 m from the launch, 4.90 s after it, and the ball arrives at 25 m/s, having lost more than a third of its speed. The ball starts at $y = 0$ too, but the solver ignores a root at the initial time. Behind the scenes a root function turns `lsoda` into its root-finding version, `lsodar`, and the time of the root is also stored in `attributes(out)$troot`. To continue past a root instead of stopping, as for a bouncing ball, pass `events = list(func = ..., root = TRUE)`, where `func` returns the state after the event. `terminalroot` then chooses which roots, if any, stop the run.
+
+Compare with the same throw in a vacuum, by setting $c = 0$:
+
+```{r}
+#| label: fig-odes-baseball
+#| fig-cap: "A baseball thrown at 40 m/s and 45 degrees, with and without air drag."
+#| fig-alt: "Two trajectories from the origin. The vacuum one is a symmetric parabola reaching about 41 m high and landing at 163 m. The one with drag rises to about 30 m, peaks past the halfway point, and comes down more steeply than it went up, landing at about 96 m."
+#| fig-width: 6
+#| fig-height: 3
+vacuum <- fly(40, angle_deg = 45, parms = replace(ball_parms, "c", 0))
+
+bind_rows(drag = throw, vacuum = vacuum, .id = "air") |>
+  ggplot(aes(x, y, linetype = air)) +
+  geom_path() +
+  coord_fixed() +
+  labs(x = "Distance (m)", y = "Height (m)", linetype = NULL)
+```
+
+In vacuum the ball would land 163 m away, the $v^2/g$ of @sec-calculator. With drag it lands at 95.5 m, and the trajectory is no longer symmetric: the descent is steeper than the climb, because the ball arrives slower than it left (@fig-odes-baseball).
+
+### The best angle
+
+In vacuum, 45 degrees gives the longest range. With drag, sweep the launch angle, using the parameter-sweep pattern of @sec-iteration:
+
+```{r}
+landing_m <- function(speed_m_s, angle_deg) {
+  fly(speed_m_s, angle_deg) |>
+    slice_tail(n = 1) |>
+    pull(x)
+}
+
+sweep <- tibble(angle_deg = 10:70) |>
+  mutate(range_m = map_dbl(angle_deg, \(a) landing_m(40, a)))
+
+best <- optimize(\(a) landing_m(40, a), interval = c(20, 60), maximum = TRUE)
+best
+```
+
+```{r}
+#| fig-alt: "Range against launch angle from 10 to 70 degrees for a 40 m/s throw with drag. The curve rises from about 45 m to a broad maximum of about 96 m near 41 degrees, marked with a dashed vertical line, and falls to about 60 m at 70 degrees."
+#| fig-width: 5
+#| fig-height: 3.2
+ggplot(sweep, aes(angle_deg, range_m)) +
+  geom_line() +
+  geom_vline(xintercept = best$maximum, linetype = "dashed") +
+  labs(x = "Launch angle (degrees)", y = "Range (m)")
+```
+
+The best angle is 40.9 degrees, for a range of 96.3 m. Drag pulls the optimum below 45 degrees because a higher throw spends longer in the air, losing speed the whole time. The maximum is broad, though: the 45-degree throw above went 95.5 m, less than a meter short. A real baseball also spins, and the Magnus force from backspin adds lift; one of the exercises adds it.
+
+## The driven, damped oscillator
+
+Push a damped oscillator with a periodic force and it eventually moves at the driving frequency, whatever it did at first. Per unit mass, with $\gamma = b/2m$ the damping rate,
+
+$$
+\ddot x + 2\gamma\dot x + \omega_0^2 x = \frac{F_0}{m}\cos\omega t .
+$$
+
+The solution is a **transient**, the free damped oscillation, which dies away as $e^{-\gamma t}$, plus a **steady state** $A\cos(\omega t - \delta)$ with
+
+$$
+A = \frac{F_0/m}{\sqrt{(\omega_0^2 - \omega^2)^2 + 4\gamma^2\omega^2}}, \qquad
+\tan\delta = \frac{2\gamma\omega}{\omega_0^2 - \omega^2} .
+$$
+
+Take $\omega_0 = 2\pi$ rad/s (a 1 Hz oscillator), $\gamma = 0.25$ s⁻¹, and $F_0/m = 0.4$ N/kg, start from rest, and drive at 0.8 Hz. The derivative function uses indexing, since it will be called many times below:
+
+```{r}
+driven <- function(t, state, parms) {
+  x <- state[["x"]]
+  v <- state[["v"]]
+  accel <- -parms[["omega0"]]^2 * x - 2 * parms[["gamma"]] * v +
+    parms[["f0"]] * cos(parms[["omega"]] * t)
+  list(c(v, accel))
+}
+
+steady_amplitude <- function(omega, gamma, omega0 = 2 * pi, f0 = 0.4) {
+  f0 / sqrt((omega0^2 - omega^2)^2 + 4 * gamma^2 * omega^2)
+}
+
+drive_parms <- c(omega0 = 2 * pi, gamma = 0.25, f0 = 0.4, omega = 0.8 * 2 * pi)
+response <- ode(c(x = 0, v = 0), seq(0, 30, by = 0.01), driven, drive_parms) |>
+  as.data.frame() |>
+  as_tibble()
+
+amp_m <- steady_amplitude(0.8 * 2 * pi, gamma = 0.25)
+amp_m
+```
+
+```{r}
+#| fig-alt: "Displacement against time from 0 to 30 s. The motion starts with beats, the amplitude swelling and shrinking with a period of about 5 s and reaching about 4 cm, then settles by about 15 s into a steady oscillation that just touches dashed lines at plus and minus 2.8 cm."
+#| fig-height: 3
+ggplot(response, aes(time, x)) +
+  geom_hline(yintercept = c(-amp_m, amp_m), linetype = "dashed") +
+  geom_line() +
+  labs(x = "Time (s)", y = "Displacement (m)")
+```
+
+At first the free oscillation at 1 Hz and the forced one at 0.8 Hz beat against each other, every 5 s. The free part decays with a time constant $1/\gamma = 4$ s, and after about 15 s the motion is a steady oscillation at the predicted 2.8 cm.
+
+### Resonance
+
+To measure amplitude and phase from a simulation, do what a lock-in amplifier does in hardware: after the transient has gone, multiply $x(t)$ by $\cos\omega t$ and by $\sin\omega t$ and average over whole drive periods. For $x = A\cos(\omega t - \delta)$ the averages are $\tfrac12 A\cos\delta$ and $\tfrac12 A\sin\delta$:
+
+```{r}
+steady_response <- function(omega, gamma, omega0 = 2 * pi, f0 = 0.4) {
+  period <- 2 * pi / omega
+  settle <- 8 / gamma                       # transient down by e^-8
+  window <- seq(settle, settle + 5 * period, length.out = 201)[-201]
+  out <- ode(c(x = 0, v = 0), c(0, window), driven,
+             c(omega0 = omega0, gamma = gamma, f0 = f0, omega = omega))
+  x <- out[-1, "x"]
+  t <- out[-1, "time"]
+  in_phase   <- 2 * mean(x * cos(omega * t))
+  quadrature <- 2 * mean(x * sin(omega * t))
+  c(amplitude = sqrt(in_phase^2 + quadrature^2),
+    phase = atan2(quadrature, in_phase))
+}
+
+steady_response(2 * pi, gamma = 0.25)
+steady_amplitude(2 * pi, gamma = 0.25)
+```
+
+`ode()` reports the state only at the requested times, so asking for time 0 and then 200 times spread over five periods after the transient skips the output in between, though not the work. At resonance the simulated amplitude is 0.1273 m against a predicted 0.1273 m, with a phase lag of $\pi/2$. Now sweep the drive frequency for three damping rates:
+
+```{r}
+resonance <- expand_grid(gamma = c(0.25, 0.5, 1),
+                         freq_hz = seq(0.5, 1.5, by = 0.025)) |>
+  mutate(result = map2(freq_hz, gamma,
+                       \(f, g) steady_response(2 * pi * f, gamma = g))) |>
+  unnest_wider(result) |>
+  mutate(theory_m = steady_amplitude(2 * pi * freq_hz, gamma = gamma))
+
+resonance |>
+  summarise(worst_relative_error = max(abs(amplitude / theory_m - 1)),
+            .by = gamma)
+```
+
+`map2()` returns a list of named vectors, one per row, and `unnest_wider()` spreads each into columns. Over 123 simulations the amplitudes agree with the formula to about 0.02%.
+
+```{r}
+#| label: fig-odes-resonance
+#| fig-cap: "Steady-state amplitude and phase lag of a driven oscillator with a natural frequency of 1 Hz, for three damping rates. Points are simulations; lines are the formulas."
+#| fig-alt: "Two panels against drive frequency from 0.5 to 1.5 Hz. Top: amplitude. For gamma = 0.25 per second the curve has a tall, narrow peak of about 0.13 m at 1 Hz; for 0.5 the peak is about half as tall and twice as wide; for 1 it is a low, broad hump. Bottom: phase lag rising from near 0 to near pi, passing pi/2 at 1 Hz, steeply for the smallest damping and gradually for the largest. Simulated points sit on the theory curves."
+#| fig-height: 5
+theory <- expand_grid(gamma = c(0.25, 0.5, 1),
+                      freq_hz = seq(0.5, 1.5, by = 0.005)) |>
+  mutate(
+    omega = 2 * pi * freq_hz,
+    amplitude = steady_amplitude(omega, gamma = gamma),
+    phase = atan2(2 * gamma * omega, (2 * pi)^2 - omega^2)
+  )
+
+long <- function(d) {
+  d |>
+    select(gamma, freq_hz, amplitude, phase) |>
+    pivot_longer(c(amplitude, phase), names_to = "quantity")
+}
+
+ggplot(long(resonance), aes(freq_hz, value, color = factor(gamma))) +
+  geom_line(data = long(theory)) +
+  geom_point(size = 1) +
+  facet_wrap(~quantity, ncol = 1, scales = "free_y",
+             labeller = as_labeller(c(amplitude = "Amplitude (m)",
+                                      phase = "Phase lag (rad)"))) +
+  labs(x = "Drive frequency (Hz)", y = NULL, color = "γ (1/s)")
+```
+
+The sharpness of a resonance is measured by the **quality factor** $Q = \omega_0/2\gamma$, here 12.6, 6.3, and 3.1. For light damping the full width at half maximum of the *energy* resonance, $A^2$ against $\omega$, is $2\gamma$, so $Q$ is also the resonant frequency divided by the width. Check that on the formula with `uniroot()`, finding where $A^2$ falls to half its peak on either side:
+
+```{r}
+tibble(gamma = c(0.25, 0.5, 1)) |>
+  mutate(
+    q = 2 * pi / (2 * gamma),
+    fwhm_rad_s = map_dbl(gamma, \(g) {
+      peak <- sqrt((2 * pi)^2 - 2 * g^2)       # where A is largest
+      half <- \(w) steady_amplitude(w, g)^2 - steady_amplitude(peak, g)^2 / 2
+      uniroot(half, c(peak, 4 * pi))$root - uniroot(half, c(1, peak))$root
+    })
+  )
+```
+
+The widths are 0.50, 1.01, and 2.06 rad/s, close to $2\gamma$, and closer the lighter the damping. Below resonance the oscillator follows the drive in step; at resonance it lags by a quarter cycle, so the force is in phase with the velocity and feeds in energy at the greatest rate; far above it, the oscillator moves opposite to the force (@fig-odes-resonance).
+
+## Phase space
+
+The state $(x, v)$ is a point in **phase space**, and a solution traces a curve there. Plotting $v$ against $x$ with `geom_path()`, which joins points in time order, shows the character of a motion at a glance. Three runs of the same oscillator, released from 5 cm:
+
+```{r}
+#| label: fig-odes-phase
+#| fig-cap: "Phase-space trajectories of an oscillator with a natural frequency of 1 Hz: undamped, damped, and damped and driven at 0.8 Hz."
+#| fig-alt: "Three panels of velocity against position. Undamped: a single closed ellipse, 10 cm wide and about 63 cm/s tall, traced over and over. Damped: a spiral winding inward to the origin. Driven: a curve that starts on the outer ellipse, wanders, and settles onto a smaller closed loop about 5.6 cm wide."
+#| fig-width: 7
+#| fig-height: 2.8
+phase_run <- function(gamma, f0) {
+  ode(c(x = 0.05, v = 0), seq(0, 30, by = 0.01), driven,
+      c(omega0 = 2 * pi, gamma = gamma, f0 = f0, omega = 0.8 * 2 * pi)) |>
+    as.data.frame() |>
+    as_tibble()
+}
+
+phase <- bind_rows(
+  undamped = phase_run(gamma = 0, f0 = 0),
+  damped   = phase_run(gamma = 0.25, f0 = 0),
+  driven   = phase_run(gamma = 0.25, f0 = 0.4),
+  .id = "case"
+) |>
+  mutate(
+    case = fct_inorder(case),
+    energy_j_kg = 0.5 * v^2 + 0.5 * (2 * pi)^2 * x^2
+  )
+
+ggplot(phase, aes(x, v)) +
+  geom_path(linewidth = 0.3) +
+  facet_wrap(~case) +
+  scale_x_continuous(breaks = c(-0.04, 0, 0.04)) +
+  labs(x = "x (m)", y = "v (m/s)")
+```
+
+The undamped oscillator retraces one ellipse forever: a closed curve is a periodic motion. Damping turns the ellipse into a spiral that winds into the origin, the equilibrium. With the drive on, the trajectory forgets its starting point and settles onto a closed loop set by the drive alone, a **limit cycle** (@fig-odes-phase). `fct_inorder()` keeps the panels in the order the cases were defined.
+
+The energy per unit mass, $\tfrac12 v^2 + \tfrac12\omega_0^2 x^2$, is the natural diagnostic:
+
+```{r}
+phase |>
+  summarise(start_j_kg = first(energy_j_kg), end_j_kg = last(energy_j_kg),
+            .by = case) |>
+  mutate(ratio = end_j_kg / start_j_kg) |>
+  as.data.frame()
+```
+
+(The data frame prints more digits than a tibble would.) Undamped, the energy after 30 s matches its starting value to about one part in $10^5$, the default tolerances accumulated over 30 oscillations. Damped, it has fallen by a factor of $3 \times 10^{-7}$, close to $e^{-2\gamma t} = e^{-15}$. Driven, it ends wherever the drive's rhythm has it at that instant, on the limit cycle.
+
+## The pendulum at any amplitude
+
+@sec-calculus found the exact period of a pendulum from an elliptic integral. A simulation should agree. Time the pendulum by its zero crossings: a root function on $\theta$ finds each one. To record every crossing without stopping, give `events` a function that returns the state unchanged:
+
+```{r}
+pendulum <- function(t, state, parms) {
+  with(as.list(c(state, parms)), {
+    list(c(omega, -g / length_m * sin(theta)))
+  })
+}
+
+crosses_zero <- function(t, state, parms) state[["theta"]]
+no_change <- function(t, state, parms) state
+
+simulated_period_s <- function(amplitude_deg, length_m = 1, g = 9.81) {
+  out <- ode(c(theta = amplitude_deg * pi / 180, omega = 0),
+             times = seq(0, 30, by = 0.1), func = pendulum,
+             parms = c(g = g, length_m = length_m),
+             rootfunc = crosses_zero,
+             events = list(func = no_change, root = TRUE),
+             rtol = 1e-10, atol = 1e-10)
+  2 * mean(diff(attributes(out)$troot))   # crossings are half a period apart
+}
+```
+
+Successive crossings are half a period apart, so twice their mean spacing is the period. Rebuild the elliptic integral from @sec-calculus and compare:
+
+```{r}
+ellip_k <- function(k) {
+  integrate(\(phi) 1 / sqrt(1 - k^2 * sin(phi)^2),
+            lower = 0, upper = pi / 2, rel.tol = 1e-12)$value
+}
+
+tibble(amplitude_deg = c(10, 30, 60, 90, 120, 150, 170, 179)) |>
+  mutate(
+    simulated_s = map_dbl(amplitude_deg, simulated_period_s),
+    elliptic_s  = 4 * sqrt(1 / 9.81) *
+      map_dbl(amplitude_deg, \(a) ellip_k(sin(a * pi / 360))),
+    difference_s = simulated_s - elliptic_s
+  )
+```
+
+From 10 to 179 degrees, where the period has grown to almost four times its small-angle value, simulation and integral agree to better than a microsecond. Agreement between two independent routes to the same number is the best check a calculation can have.
+
+## Chaos
+
+Add damping and a periodic drive to the pendulum and it can become chaotic. In the form used by John Taylor's *Classical Mechanics*, whose parameters this section borrows,
+
+$$
+\ddot\phi + 2\beta\dot\phi + \omega_0^2\sin\phi = \gamma\,\omega_0^2\cos\omega t ,
+$$
+
+where the drive strength $\gamma$ is the ratio of the driving torque to the largest gravitational torque. Take a drive period of 1 s ($\omega = 2\pi$), $\omega_0 = 1.5\,\omega$, and $\beta = \omega_0/4$, and start from rest at $\phi = -\pi/2$:
+
+```{r}
+omega_drive <- 2 * pi
+omega0 <- 1.5 * omega_drive
+beta <- omega0 / 4
+
+driven_pendulum <- function(t, state, parms) {
+  phi <- state[[1]]
+  dphi <- state[[2]]
+  list(c(dphi, -2 * beta * dphi - omega0^2 * sin(phi) +
+           parms[["gamma"]] * omega0^2 * cos(omega_drive * t)))
+}
+
+swing <- function(gamma, t_end = 30, by = 0.01, phi0 = -pi / 2, ...) {
+  ode(c(phi = phi0, dphi = 0), seq(0, t_end, by = by), driven_pendulum,
+      c(gamma = gamma), ...) |>
+    as.data.frame() |>
+    as_tibble()
+}
+```
+
+```{r}
+#| label: fig-odes-chaos
+#| fig-cap: "The driven damped pendulum at three drive strengths."
+#| fig-alt: "Three panels of angle against time for 30 s, a gray curve with red dots marking the angle once per drive period. At gamma = 0.9 the pendulum settles within a few seconds into a regular oscillation of about 2.5 rad amplitude, and the red dots all sit at the same height, near -0.56 rad. At gamma = 1.073 the oscillation looks almost the same, but the red dots zigzag, alternating between about -0.13 and -0.36 rad. At gamma = 1.105 the swings vary irregularly in size and the red dots scatter between about -3 and 0 rad."
+#| fig-height: 5
+pendulum_runs <- bind_rows(
+  `γ = 0.9`   = swing(0.9),
+  `γ = 1.073` = swing(1.073),
+  `γ = 1.105` = swing(1.105),
+  .id = "drive"
+)
+
+ggplot(pendulum_runs, aes(time, phi)) +
+  geom_line(linewidth = 0.3, color = "gray60") +
+  geom_point(data = \(d) filter(d, abs(time - round(time)) < 1e-6),
+             color = "firebrick", size = 1.5) +
+  facet_wrap(~drive, ncol = 1) +
+  labs(x = "Time (s)", y = "φ (rad)")
+```
+
+The red dots sample the motion once per drive period, like a strobe light flashing in time with the drive. At $\gamma = 0.9$ the pendulum settles into a steady swing with the period of the drive, like the linear oscillator, and the strobe sees it in the same place every time. At 1.073 the swing looks almost the same, but the strobe catches it alternately in two places: the motion repeats only every two drive periods. At 1.105 it never settles at all (@fig-odes-chaos). A function as the `data` argument of a geom, here `\(d) filter(...)`, is applied to the plot's data to choose that layer's rows.
+
+To make the pattern quantitative, strobe the pendulum for 100 drive periods after the transient has died out and count how many distinct angles it visits. Wrap the angle into $(-\pi, \pi]$ so that a full turn over the top does not count as a new state:
+
+```{r}
+distinct_states <- function(gamma) {
+  out <- swing(gamma, t_end = 300, by = 1, rtol = 1e-9, atol = 1e-9)
+  phi <- out$phi[out$time >= 200]
+  wrapped <- (phi + pi) %% (2 * pi) - pi
+  length(unique(round(wrapped, 4)))
+}
+
+drives <- c(0.9, 1.06, 1.073, 1.081, 1.0826, 1.105)
+map_int(drives, distinct_states) |>
+  set_names(drives)
+```
+
+One state, then two, four, eight: each step up in drive doubles the period, a **period-doubling cascade**, and the doublings come faster and faster. By 1.105 the pendulum visits 99 different states in 101 strobe flashes; it never settles into a repeating pattern. This route to chaos appears in many systems, and the ratio of successive gaps between the doublings approaches the same number in all of them, Feigenbaum's constant, 4.669.
+
+### Sensitivity to initial conditions
+
+The defining feature of chaos is that nearby starting points separate exponentially. Run each drive twice, from starting angles $10^{-4}$ rad apart, with tight tolerances so that the solver's own error stays out of the way:
+
+```{r}
+#| label: fig-odes-sensitivity
+#| fig-cap: "Difference between two runs started 0.0001 rad apart, on a log scale."
+#| fig-alt: "Log-scale plot of the absolute difference in angle against time for 40 s. For gamma = 1.073 the difference hovers between about 1e-6 and 1e-4 for 15 s, falls to about 1e-10 by 20 s, and stays near that level. For gamma = 1.105 it grows, roughly along a straight line on the log scale, from 1e-4 to order 1 by about 15 s, then fluctuates between about 0.01 and a few radians."
+#| fig-width: 6
+#| fig-height: 3.2
+separation <- function(gamma) {
+  a <- swing(gamma, t_end = 40, rtol = 1e-11, atol = 1e-11)
+  b <- swing(gamma, t_end = 40, phi0 = -pi / 2 + 1e-4,
+             rtol = 1e-11, atol = 1e-11)
+  tibble(gamma = gamma, time = a$time, delta_rad = abs(b$phi - a$phi))
+}
+
+sensitivity <- bind_rows(separation(1.073), separation(1.105))
+
+ggplot(sensitivity, aes(time, delta_rad, color = factor(gamma))) +
+  geom_line(linewidth = 0.4) +
+  scale_y_log10() +
+  labs(x = "Time (s)", y = "|Δφ| (rad)", color = "γ")
+```
+
+```{r}
+sensitivity |>
+  filter(gamma == 1.105, time > 1, time < 15) |>
+  lm(log(delta_rad) ~ time, data = _) |>
+  coef()
+```
+
+In the periodic case the difference dies away until it reaches the level of the solver's error. In the chaotic case $\ln|\Delta\phi|$ grows roughly linearly, and a straight-line fit (the `_` placeholder passes the piped data to `lm()`'s `data` argument) gives a slope near 0.7 s⁻¹, an estimate of the **Lyapunov exponent**: the separation grows by a factor $e$ about every 1.5 s, until it is as large as the motion itself (@fig-odes-sensitivity). An error in the fourth decimal place of the starting angle has become total ignorance of the angle within 15 drive periods. No solver and no measurement can beat that, which is why long-range weather forecasts fail.
+
+### A Poincaré section
+
+Sampling once per drive period, as the period-doubling count did, and plotting $\dot\phi$ against $\phi$ gives a **Poincaré section**. A period-1 motion is a single point, period 2 two points. Chaos gives something else:
+
+```{r}
+#| label: fig-odes-poincare
+#| fig-cap: "Poincaré section of the driven pendulum at gamma = 1.105: the state once per drive period for 2000 periods."
+#| fig-alt: "Scatter of angular velocity against angle, one point per drive period. The roughly 2000 points do not fill an area; they lie along a thin curve that rises from about phi = -3 rad, dphi = 7 rad/s to a maximum of about 19 rad/s near phi = -0.6 rad and then turns sharply down to about 16 rad/s at phi near 0. Over part of its length the curve is visibly doubled."
+#| fig-width: 5
+#| fig-height: 3.5
+poincare <- swing(1.105, t_end = 2000, by = 1) |>
+  filter(time >= 20) |>
+  mutate(phi = (phi + pi) %% (2 * pi) - pi)
+
+ggplot(poincare, aes(phi, dphi)) +
+  geom_point(size = 0.3) +
+  labs(x = "φ (rad)", y = "dφ/dt (rad/s)")
+```
+
+The points never repeat, but they do not wander everywhere either. They lie on a thin curve, the cross-section of a **strange attractor**, and over part of its length the curve is visibly doubled, a trace of the repeated stretching and folding of phase space that produces chaos (@fig-odes-poincare). The same stretching and folding drives the Lorenz system, three equations from a model of convection and the other classic example of chaos; one of the exercises solves it.
+
+## Long runs and symplectic integrators
+
+For an orbit simulated over thousands of periods, accuracy per step is not the whole story. @sec-simulation found that Euler-Cromer's energy wobbles but never drifts, and @sec-orbitr's orbitr uses velocity Verlet, a relative of it. Both are **symplectic** methods: they preserve the geometry of phase space exactly, and as a result the energy error stays bounded forever. RK4 is far more accurate per step and has no such property. Compare them on a planet in units where $GM = 4\pi^2$ AU³/yr², so that an orbit with $a = 1$ AU takes one year. Make it eccentric, $e = 0.5$, which is harder: it starts at perihelion, 0.5 AU from the star, moving at $\sqrt{GM(1 + e)/a(1 - e)}$:
+
+```{r}
+gm_au3_yr2 <- 4 * pi^2
+
+kepler <- function(t, y) {
+  r3 <- (y[["x"]]^2 + y[["y"]]^2)^1.5
+  c(x = y[["vx"]], y = y[["vy"]],
+    vx = -gm_au3_yr2 * y[["x"]] / r3, vy = -gm_au3_yr2 * y[["y"]] / r3)
+}
+
+start <- c(x = 0.5, y = 0, vx = 0, vy = sqrt(gm_au3_yr2 * 1.5 / 0.5))
+```
+
+Velocity Verlet updates the position with the current acceleration, computes the new acceleration, then updates the velocity with the average of the two. It needs one new force evaluation per step, against four for RK4, so give it a step four times smaller for the same cost:
+
+```{r}
+velocity_verlet <- function(y0, times) {
+  n <- length(times)
+  dt <- times[2] - times[1]
+  x <- y <- vx <- vy <- numeric(n)
+  x[1] <- y0[["x"]]
+  y[1] <- y0[["y"]]
+  vx[1] <- y0[["vx"]]
+  vy[1] <- y0[["vy"]]
+  accel <- function(px, py) -gm_au3_yr2 * c(px, py) / (px^2 + py^2)^1.5
+  a <- accel(x[1], y[1])
+  for (i in 1:(n - 1)) {
+    x[i + 1] <- x[i] + vx[i] * dt + 0.5 * a[1] * dt^2
+    y[i + 1] <- y[i] + vy[i] * dt + 0.5 * a[2] * dt^2
+    a_new <- accel(x[i + 1], y[i + 1])
+    vx[i + 1] <- vx[i] + 0.5 * (a[1] + a_new[1]) * dt
+    vy[i + 1] <- vy[i] + 0.5 * (a[2] + a_new[2]) * dt
+    a <- a_new
+  }
+  tibble(time = times, x = x, y = y, vx = vx, vy = vy)
+}
+
+orbits <- bind_rows(
+  `RK4, Δt = 0.01 yr` = solve_rk4(kepler, start, seq(0, 100, by = 0.01)),
+  `Verlet, Δt = 0.0025 yr` = velocity_verlet(start, seq(0, 100, by = 0.0025)),
+  .id = "method"
+) |>
+  mutate(
+    energy = 0.5 * (vx^2 + vy^2) - gm_au3_yr2 / sqrt(x^2 + y^2),
+    energy_error = energy / first(energy) - 1,
+    .by = method
+  )
+```
+
+```{r}
+#| label: fig-odes-symplectic
+#| fig-cap: "Relative energy error over 100 orbits of an eccentric (e = 0.5) planet, for RK4 and velocity Verlet at equal cost."
+#| fig-alt: "Relative energy error against time from 0 to 100 years. The RK4 curve climbs steadily, in small steps once per orbit, from zero to about 0.003. The Verlet curve sits at about -0.0007 for most of each orbit and spikes back up to zero once per orbit, the same pattern for all 100 years with no growth."
+#| fig-height: 3.5
+orbits |>
+  filter(row_number() %% 4 == 1, .by = method) |>
+  ggplot(aes(time, energy_error, color = method)) +
+  geom_line(linewidth = 0.3) +
+  labs(x = "Time (years)", y = "Relative energy error", color = NULL)
+```
+
+```{r}
+orbits |>
+  summarise(
+    first_orbit = max(abs(energy_error[time <= 1])),
+    last_orbit  = max(abs(energy_error[time >= 99])),
+    .by = method
+  )
+```
+
+The difference is in the shape (@fig-odes-symplectic). RK4's energy error ratchets up by the same amount every orbit, at each close approach to the star, and after 100 orbits it is 0.3%; its sign means the planet is losing energy and slowly spiraling inward. Verlet's error is larger at first, 0.07%, but it is a pattern, not a trend: the energy dips as the planet leaves perihelion, holds steady for the rest of the orbit, and returns to its starting value at each perihelion passage. The worst error in the last orbit is the same as in the first. Run longer and RK4's error keeps growing in proportion; Verlet's does not. That is why long-term solar system integrations, and orbitr, use symplectic methods. (The plot keeps every fourth row of each method, plenty to draw it.)
+
+## Stiff equations
+
+Some equations make explicit methods like RK4 crawl. Consider a thermometer with a response time $\tau = 1$ ms reading a room whose temperature drifts by ±5 °C over a minute:
+
+$$
+\frac{dT}{dt} = -\frac{T - T_{\text{room}}(t)}{\tau}, \qquad T_{\text{room}} = 20\,°\text{C} + 5\,°\text{C}\,\sin\frac{2\pi t}{60\text{ s}} .
+$$
+
+After the first few milliseconds the thermometer simply follows the room, a solution that changes on a scale of tens of seconds. But an explicit method is only stable if its step is shorter than about $2.8\tau$ for RK4, so it must take steps of a few milliseconds for a full minute. Try RK4 with a 10 ms step:
+
+```{r}
+tau_s <- 1e-3
+thermometer <- function(t, state, parms) {
+  room_c <- 20 + 5 * sin(2 * pi * t / 60)
+  list(-(state - room_c) / tau_s)
+}
+
+too_big <- ode(c(temp_c = 25), seq(0, 60, by = 0.01), thermometer,
+               parms = NULL, method = "rk4")
+too_big[1:4, ]
+```
+
+The reading explodes, by a factor of about 290 per step, to $10^8$ °C within 30 ms. This is **stiffness**: a problem with a fast time scale that has already died out, which still dictates the step size of explicit methods long after it stops mattering. An implicit method, which solves an equation for the new state at each step instead of extrapolating from the old one, has no such limit. `lsoda` notices the stiffness and switches to one:
+
+```{r}
+smooth <- ode(c(temp_c = 25), seq(0, 60, by = 0.5), thermometer, parms = NULL)
+diagnostics(smooth)
+```
+
+185 steps for the full minute. The method indicator shows it ended on the BDF (stiff) method, and the last line says it switched at $t = 0.016$ s, as soon as the initial transient was over. How do the methods compare? Element 2 of the `istate` attribute is the number of steps and element 3 the number of function evaluations:
+
+```{r}
+tibble(method = c("lsoda", "bdf", "radau", "ode45")) |>
+  mutate(
+    run   = map(method, \(meth) ode(c(temp_c = 25), seq(0, 60, by = 0.5),
+                                    thermometer, parms = NULL, method = meth)),
+    steps = map_int(run, \(o) attributes(o)$istate[2]),
+    evaluations = map_int(run, \(o) attributes(o)$istate[3]),
+    final_c = map_dbl(run, \(o) o[nrow(o), "temp_c"])
+  ) |>
+  select(-run) |>
+  as.data.frame()
+```
+
+All four reach the same answer, 19.99948 °C, the room's 20 °C less the 1 ms lag. The implicit methods take one or two hundred steps; adaptive explicit `ode45` takes 23,735 steps and 148,000 evaluations, most of them forced by stability rather than accuracy. Recognize stiffness by its symptoms: time scales that differ by orders of magnitude, a solution that looks smooth while the solver takes tiny steps, and an explicit solver that is unaccountably slow. The remedy is a stiff method: `lsoda`, `"bdf"`, or `"radau"`. Stiffness is common in chemical kinetics, circuits with very different RC constants, and the equations that come from discretizing a PDE in space (@sec-pdes).
+
+## Boundary-value problems: shooting
+
+Everything so far was an **initial-value problem**: the whole state was given at the start. Often the conditions are split between the two ends instead. Which launch angle lands a batted ball, leaving the bat at 45 m/s, exactly 100 m away? The launch speed and position are given at the start, the landing point at the end, and the angle is unknown. The **shooting method** turns this into root finding: write a function of the unknown that runs the simulation and returns the miss distance, then hand it to `uniroot()` (@sec-calculus).
+
+```{r}
+miss_m <- function(angle_deg) landing_m(45, angle_deg) - 100
+
+best_45 <- optimize(\(a) landing_m(45, a), interval = c(20, 60),
+                    maximum = TRUE)
+low_deg <- uniroot(miss_m, c(10, best_45$maximum), tol = 1e-6)$root
+high_deg <- uniroot(miss_m, c(best_45$maximum, 70), tol = 1e-6)$root
+c(best_deg = best_45$maximum, best_m = best_45$objective,
+  low_deg = low_deg, high_deg = high_deg)
+```
+
+At 45 m/s the longest possible hit goes 111 m, at 40.2 degrees. Two angles land at exactly 100 m: 26.0 and 55.2 degrees. There are two roots, and `uniroot()` finds one per bracket, so the maximum from `optimize()` splits the search. Compare the two shots:
+
+```{r}
+#| fig-alt: "Two trajectories from the origin that both end at 100 m. The low shot at 26 degrees rises to about 15 m; the high shot at 55 degrees rises to about 46 m."
+#| fig-width: 6
+#| fig-height: 3
+shots <- bind_rows(low = fly(45, low_deg), high = fly(45, high_deg),
+                   .id = "shot")
+
+shots |>
+  summarise(flight_s = last(time), peak_m = max(y), .by = shot)
+
+ggplot(shots, aes(x, y, linetype = shot)) +
+  geom_path() +
+  coord_fixed() +
+  labs(x = "Distance (m)", y = "Height (m)", linetype = NULL)
+```
+
+The low line drive arrives in 3.5 s; the high fly takes 6.1 s and climbs to 46 m, plenty of time for an outfielder to get under it. Ask for a distance beyond the maximum and `uniroot()` stops with "f() values at end points not of opposite sign": no angle works, and the error message is the physics.
+
+The same idea finds quantum energy levels. Integrate the Schrödinger equation outward from one side of a well with a trial energy, and adjust the energy until the wave function goes to zero on the other side instead of blowing up; each root is an eigenvalue. @sec-quantum takes a different route, turning the equation into a matrix.
+
+::: {.callout-note title="Going further"}
+Two directions for larger problems. For speed, deSolve accepts derivative functions written in compiled C or Fortran, and the odin package generates them from R-like code; @sec-performance shows the Rcpp route to the same end. For boundary-value problems where simple shooting is unstable, or where conditions on several variables are split between the ends, the bvpSolve package, a companion to deSolve (not installed in this book's setup), provides multiple shooting and collocation methods.
+:::
+
+## From one oscillator to many
+
+A single oscillator, driven or not, has a two-dimensional state. Couple $N$ masses with springs and the state has $2N$ components. The equations are still linear, so the motion decomposes into normal modes whose frequencies come from the eigenvalues of a matrix, and @sec-linear-algebra builds the tools for that.
+
+## Exercises
+
+1. Add Heun's method (an Euler step to the end of the interval, then a step using the average of the slopes at the two ends) and the Euler-Cromer method of @sec-simulation to the order-of-accuracy study. What are their orders? Then run Euler-Cromer, the midpoint method, and Heun's method for 1000 periods of the spring and compare their energy errors. Which wins, and why?
+
+2. Denver's air density is about 1.0 kg/m³. How much farther does a 40 m/s throw at its best angle go there than at sea level? Then add backspin, as a Magnus acceleration $k(-v_y, v_x)$, perpendicular to the velocity, with $k = 0.05$ s⁻¹ (2 m/s² at 40 m/s). How do the best angle and the range change?
+
+3. Use `events = list(func = ..., root = TRUE)` (@sec-odes-events) to simulate a ball dropped from 2 m that bounces with a coefficient of restitution of 0.8 (the event function reverses and scales $v_y$). Record the bounce times from `attributes(out)$troot` and check that the intervals between them shrink geometrically.
+
+4. Measure the full width at half maximum of the energy resonance (the curve of $A^2$) directly from simulations for $\gamma = 0.25$ s⁻¹, using a fine grid of drive frequencies near resonance and `splinefun()` with `uniroot()` from @sec-calculus. Compare with $2\gamma$.
+
+5. Solve the Lorenz system, $\dot x = \sigma(y - x)$, $\dot y = x(\rho - z) - y$, $\dot z = xy - \beta z$, with $\sigma = 10$, $\rho = 28$, $\beta = 8/3$, from $(1, 1, 1)$ for 50 time units. Plot $z$ against $x$ with `geom_path()`. Then start a second run $10^{-8}$ away and estimate the Lyapunov exponent as in the text.
+
+6. Make a bifurcation diagram for the driven pendulum: for drive strengths from 1.06 to 1.09 in steps of 0.001, plot the wrapped angle at each integer time between 200 and 300 s against $\gamma$. Mark where the period doublings happen and compare with the counts in the text. (Expect a run of a few tens of seconds.)
+
+7. Repeat the RK4-versus-Verlet comparison with RK4 at $\Delta t = 0.02$ yr and Verlet at 0.005 yr, for 300 orbits. Also track the angular momentum $xv_y - yv_x$. Which quantity does each method conserve, and how well? Find the perihelion direction of the Verlet orbit at the end of the run; what has its error turned into?
+
+8. Find the first three energy levels of the quantum harmonic oscillator by shooting. In units where $\hbar = m = \omega = 1$, the Schrödinger equation is $\psi'' = (x^2 - 2E)\psi$. Start at $x = -5$ with $\psi = 10^{-6}$, $\psi' = 10^{-5}$, integrate to $x = 5$ with `ode()`, and use `uniroot()` on $\psi(5)$ as a function of $E$, bracketing each root between successive sign changes. The exact levels are $E = n + \tfrac12$.

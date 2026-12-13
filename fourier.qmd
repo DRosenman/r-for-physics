@@ -1,0 +1,881 @@
+# Fourier Analysis and Signals {#sec-fourier}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+A vibrating string, an AC circuit, a pendulum, a laser beam passing a slit: an enormous amount of physics is about oscillations, and the natural question to ask of any signal is which frequencies it contains. Fourier analysis answers it. A periodic function is a sum of harmonics; a sampled record of data is a sum of sinusoids at a set of discrete frequencies; and the far-field pattern of light passing through an aperture is the aperture's two-dimensional Fourier transform.
+
+R has one function for all of this, `fft()`, which @sec-next listed among the tools Part I skipped. It is in base R. Using it well is mostly a matter of conventions: which element holds which frequency, where the factors of $N$ and 2 go, and what happens when the signal does not fit the record. This chapter builds on the complex numbers of @sec-numbers, the vector tools of @sec-vectors-deep, and the oscillator data that @sec-transform differentiated and @sec-likelihood fitted.
+
+## Prerequisites
+
+`fft()` is in base R's stats package, which is always loaded. The tidyverse handles the tables and plots, and patchwork, from @sec-figures, sets two plots side by side in one figure. The real data set is `data/oscillator.csv`, a motion-sensor record of a damped mass on a spring.
+
+```{r}
+#| eval: false
+install.packages("patchwork")   # if you have not already
+```
+
+```{r}
+library(tidyverse)
+library(patchwork)
+```
+
+## Fourier series
+
+Any reasonable periodic function $f(t)$ with period $T$ can be written as a sum of sines and cosines at the harmonics $n/T$ of its fundamental frequency:
+
+$$
+f(t) = \frac{a_0}{2} + \sum_{n=1}^{\infty} \left[ a_n \cos\frac{2\pi n t}{T} + b_n \sin\frac{2\pi n t}{T} \right],
+$$
+
+with coefficients
+
+$$
+a_n = \frac{2}{T}\int_0^T f(t) \cos\frac{2\pi n t}{T}\,dt, \qquad
+b_n = \frac{2}{T}\int_0^T f(t) \sin\frac{2\pi n t}{T}\,dt.
+$$
+
+The classic example is the square wave a function generator puts out, switching between $+1$ and $-1$ V. Its series has only odd sine harmonics, $b_n = 4/(n\pi)$ for $n = 1, 3, 5, \dots$. The partial sum of the first few harmonics is a matrix calculation: `outer()` builds a table with one row per time and one column per harmonic, and `rowSums()` adds across the harmonics.
+
+```{r}
+square_series <- function(time_s, n_terms, period_s = 1) {
+  n <- 2 * seq_len(n_terms) - 1                # odd harmonics 1, 3, 5, ...
+  terms <- outer(time_s, n,
+                 \(t, n) 4 / (pi * n) * sin(2 * pi * n * t / period_s))
+  rowSums(terms)
+}
+```
+
+`\(t, n) ...` is R's shorthand for `function(t, n) ...`, available since R 4.1. It is the natural way to write a short function that you pass straight to another function, as here.
+
+Here are the sums of 1, 3, 9, and 49 harmonics over one period of a 1 Hz square wave:
+
+```{r}
+#| label: fig-fourier-gibbs
+#| fig-cap: "Partial Fourier sums of a 1 Hz square wave. The dotted lines mark ±1 V."
+#| fig-alt: "Four panels showing partial sums of a square wave with 1, 3, 9 and 49 odd harmonics. One harmonic is a plain sine wave of amplitude 1.27; with more harmonics the curve flattens onto plus and minus 1 but keeps narrow spikes overshooting to about 1.18 next to each jump."
+#| fig-height: 4
+partial_sums <- expand_grid(
+  n_terms = c(1, 3, 9, 49),
+  time_s  = seq(0, 1, length.out = 1000)
+) |>
+  mutate(voltage_v = square_series(time_s, n_terms[1]), .by = n_terms)
+
+ggplot(partial_sums, aes(time_s, voltage_v)) +
+  geom_hline(yintercept = c(-1, 1), linetype = "dotted") +
+  geom_line() +
+  facet_wrap(vars(n_terms), labeller = label_both) +
+  labs(x = "Time (s)", y = "Partial sum (V)")
+```
+
+The sums converge on the square wave (@fig-fourier-gibbs), except next to the jumps, where each one overshoots. That is the **Gibbs phenomenon**, and it does not go away. Measure the peak near $t = 0$ on a fine grid:
+
+```{r}
+t_fine_s <- seq(0, 0.05, length.out = 20001)
+n_terms <- c(9, 49, 199)
+peak_v  <- sapply(n_terms, \(n) max(square_series(t_fine_s, n)))
+where_s <- sapply(n_terms, \(n) t_fine_s[which.max(square_series(t_fine_s, n))])
+data.frame(n_terms, peak_v, where_s)
+```
+
+A base R data frame prints more digits than a tibble, which is what you want here. More harmonics push the overshoot closer to the jump but not lower: it settles at about 1.179 V. The limit is $(2/\pi)\,\mathrm{Si}(\pi)$, where $\mathrm{Si}$ is the sine integral, which `integrate()` from @sec-calculus evaluates in one line:
+
+```{r}
+2 / pi * integrate(\(x) sin(x) / x, lower = 0, upper = pi)$value
+```
+
+The overshoot is 0.179 V on a jump of 2 V, about 9% of the jump. Any truncated Fourier series of a discontinuous signal does this, and so does any filter that cuts the spectrum off sharply, as the filtering section below shows.
+
+For most waveforms you compute the coefficients numerically. A half-wave rectifier, a diode that passes only the positive half of a sine, gives $f(t) = \max(\sin 2\pi t, 0)$. Compute $a_n$ and $b_n$ with `integrate()` and compare with the textbook result, $a_0 = 2/\pi$, $b_1 = 1/2$, $a_n = -2/[\pi(n^2 - 1)]$ for even $n$, and zero otherwise:
+
+```{r}
+half_wave <- function(t) pmax(sin(2 * pi * t), 0)
+a_coef <- function(n) {
+  2 * integrate(\(t) half_wave(t) * cos(2 * pi * n * t), 0, 1)$value
+}
+b_coef <- function(n) {
+  2 * integrate(\(t) half_wave(t) * sin(2 * pi * n * t), 0, 1)$value
+}
+
+rectifier <- tibble(n = 0:6) |>
+  mutate(
+    a_n     = map_dbl(n, a_coef),
+    b_n     = map_dbl(n, b_coef),
+    a_exact = if_else(n %% 2 == 0, -2 / (pi * (n^2 - 1)), 0)
+  )
+rectifier |> mutate(across(-n, \(x) round(x, 6)))
+max(abs(rectifier$a_n - rectifier$a_exact))
+```
+
+The numerical coefficients match the formula to 10⁻¹⁶, which is rounding error. The rectifier's output is mostly a DC level, $a_0/2 = 1/\pi$, plus the fundamental and even harmonics: the ripple a power supply's filter capacitor has to remove.
+
+The coefficients also tell you where the power is. **Parseval's theorem** for a Fourier series says the mean square of the signal equals $(a_0/2)^2 + \frac12\sum (a_n^2 + b_n^2)$. For the square wave the mean square is exactly 1 V², and the harmonics add up to it:
+
+```{r}
+n_odd <- seq(1, 1999, by = 2)
+power_v2 <- cumsum(0.5 * (4 / (n_odd * pi))^2)
+power_v2[c(1, 2, 3, 10, 1000)]
+```
+
+The fundamental alone carries 81% of the power, the first three harmonics 93%, and the sum creeps up to 1. The sharp corners live in the weak high harmonics.
+
+## The discrete Fourier transform
+
+Data are not functions. An instrument gives you $N$ numbers $x_j$, sampled every $\Delta t$, and the tool for those is the **discrete Fourier transform** (DFT):
+
+$$
+X_k = \sum_{j=0}^{N-1} x_j\, e^{-2\pi i jk/N}, \qquad k = 0, 1, \dots, N-1.
+$$
+
+`fft()` computes exactly this sum, with the fast Fourier transform algorithm, in a time proportional to $N \log N$ instead of $N^2$. The convention is easy to confirm with a direct implementation on a short vector. The `2i` is a complex number, as in @sec-numbers:
+
+```{r}
+dft <- function(x) {
+  n <- length(x)
+  j <- 0:(n - 1)
+  sapply(j, \(k) sum(x * exp(-2i * pi * j * k / n)))
+}
+
+x <- c(1, 2, 0, -1)
+dft(x)
+fft(x)
+```
+
+The two agree; the `1.2e-16` in the direct sum is rounding error. Three facts about `fft()` cover nearly every mistake people make with it:
+
+- **It is not normalized.** A constant signal of 1 gives $X_0 = N$, not 1.
+- **Element `k + 1` holds frequency $k/(N\Delta t)$**, because R counts from 1. The first element is the zero-frequency (DC) term, the sum of the data.
+- **The upper half holds negative frequencies.** Element $k + 1$ with $k > N/2$ is the frequency $(k - N)/(N \Delta t)$. For real data, $X_{N-k}$ is the complex conjugate of $X_k$, so the negative frequencies repeat the positive ones.
+
+The inverse transform is `fft(X, inverse = TRUE)`, which also skips the normalization, so you divide by $N$ yourself.
+
+Base R has no helper that lists the frequency of each element, or that reorders a spectrum to put zero frequency in the middle. Write them once. `fft_freq()` does what numpy's `fftfreq` does, and `fft_shift()` does what MATLAB's and numpy's `fftshift` do:
+
+```{r}
+fft_freq <- function(n, dt) {
+  k <- 0:(n - 1)
+  k <- ifelse(k < ceiling(n / 2), k, k - n)    # upper half is negative
+  k / (n * dt)
+}
+
+shift_order <- function(n) {
+  half <- ceiling(n / 2)                       # elements 1:half are f >= 0
+  c((half + 1):n, 1:half)
+}
+fft_shift <- function(x) x[shift_order(length(x))]
+
+fft_freq(8, dt = 0.1)
+fft_shift(fft_freq(8, dt = 0.1))
+```
+
+Eight samples 0.1 s apart cover 0.8 s, so the frequencies are multiples of 1/0.8 s = 1.25 Hz, running up to 3.75 Hz and then wrapping around to the negative side. `shift_order()` is separate because the diffraction section needs it for both dimensions of a matrix.
+
+Now a test signal with a known answer, $x(t) = 3\sin(2\pi\cdot 5t) + \cos(2\pi\cdot 12t)$ volts, sampled at 100 Hz for 1 s. For a real signal you usually want the **one-sided amplitude spectrum**: the positive frequencies only, scaled by $2/N$ so that a sinusoid of amplitude $A$ gives a peak of height $A$. (The factor 2 puts the negative-frequency half back in. The zero-frequency bin has no partner and is not doubled.) Here is a helper that returns it as a tibble. Its `window` and `n_fft` arguments are used later in the chapter; leave them at their defaults for now.
+
+```{r}
+amplitude_spectrum <- function(x, dt, window = rep(1, length(x)),
+                               n_fft = length(x)) {
+  padded <- c(x * window, rep(0, n_fft - length(x)))
+  X <- fft(padded)
+  freq_hz <- fft_freq(n_fft, dt)
+  keep <- freq_hz >= 0
+  amplitude <- 2 * Mod(X[keep]) / sum(window)
+  amplitude[1] <- amplitude[1] / 2             # DC has no negative partner
+  tibble(freq_hz = freq_hz[keep], amplitude = amplitude, phase = Arg(X[keep]))
+}
+
+fs_hz <- 100
+time_s <- (0:99) / fs_hz
+test_v <- 3 * sin(2 * pi * 5 * time_s) + cos(2 * pi * 12 * time_s)
+
+test_spectrum <- amplitude_spectrum(test_v, dt = 1 / fs_hz)
+test_spectrum |>
+  filter(amplitude > 1e-6)
+```
+
+Two lines, at 5 Hz with amplitude 3 V and at 12 Hz with amplitude 1 V, exactly as built. `Arg()` gives the phase relative to a cosine: 0 for the cosine and $-\pi/2$ for the sine, which is a cosine delayed by a quarter cycle. The round trip through the inverse transform returns the original samples to rounding error:
+
+```{r}
+X <- fft(test_v)
+back_v <- fft(X, inverse = TRUE) / length(X)
+max(abs(Re(back_v) - test_v))
+max(abs(Im(back_v)))
+```
+
+The result of the inverse transform is complex. For real data its imaginary part is rounding noise, and `Re()` discards it.
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+`fft()` uses the same sign and normalization as MATLAB's `fft` and `numpy.fft.fft`. The inverse differs: MATLAB's `ifft` and numpy's `ifft` divide by $N$, and R's `fft(X, inverse = TRUE)` does not. Base R has no `fftfreq`, `fftshift`, or `rfft`; the helpers above stand in for them.
+:::
+
+## Power and Parseval's theorem
+
+The squared magnitude $|X_k|^2$ is the **power spectrum**. The DFT version of Parseval's theorem says that the total power is the same in either domain,
+
+$$
+\sum_{j=0}^{N-1} |x_j|^2 = \frac{1}{N} \sum_{k=0}^{N-1} |X_k|^2 ,
+$$
+
+which is easy to check:
+
+```{r}
+sum(test_v^2)
+sum(Mod(X)^2) / length(X)
+```
+
+Divide both by $N = 100$ and you have the mean square, 5 V². Each sinusoid contributes $A^2/2$: 4.5 V² from the 5 Hz line and 0.5 V² from the 12 Hz line.
+
+Power spectra span many orders of magnitude, so they are usually plotted on a logarithmic scale, often in decibels: $10\log_{10}(P/P_\text{ref})$ for powers, or $20\log_{10}(A/A_\text{ref})$ for amplitudes. A factor of 10 in amplitude is 20 dB. To see why the log scale matters, add a weak 30 Hz component of 0.01 V, and a little measurement noise:
+
+```{r}
+#| fig-alt: "Two panels of the spectrum of the test signal. On the linear amplitude axis only the 3 V line at 5 Hz and the 1 V line at 12 Hz are visible. On the decibel axis a third line at 30 Hz stands at minus 40 dB, well above a ragged noise floor around minus 75 dB."
+#| fig-height: 3
+set.seed(1)
+weak_v <- test_v + 0.01 * cos(2 * pi * 30 * time_s) + rnorm(100, sd = 0.001)
+
+amplitude_spectrum(weak_v, dt = 1 / fs_hz) |>
+  mutate(`Amplitude (V)` = amplitude,
+         `Level (dB re 1 V)` = 20 * log10(amplitude)) |>
+  pivot_longer(c(`Amplitude (V)`, `Level (dB re 1 V)`)) |>
+  ggplot(aes(freq_hz, value)) +
+  geom_line() +
+  facet_wrap(vars(name), scales = "free_y") +
+  labs(x = "Frequency (Hz)", y = NULL)
+```
+
+On the linear axis the 30 Hz line is invisible. On the decibel axis it stands 40 dB below the 1 V line and far above the noise.
+
+## The spectrum of a real oscillator
+
+`oscillator.csv` is the record from @sec-transform: an ultrasonic motion sensor logging a mass on a spring at 50 samples per second for 20 s.
+
+```{r}
+oscillator <- read_csv("data/oscillator.csv", show_col_types = FALSE)
+
+n <- nrow(oscillator)
+dt_s <- oscillator$time_s[2] - oscillator$time_s[1]
+tibble(n, dt_s, record_s = n * dt_s, resolution_hz = 1 / (n * dt_s))
+```
+
+The frequency **resolution**, the spacing between bins, is $1/T$ for a record of length $T = N\Delta t$: here 1/(20.02 s), or 0.05 Hz. Subtract the mean first. The sensor measures distance from itself, and the 0.5 m offset would otherwise put a huge spike at zero frequency.
+
+```{r}
+#| label: fig-fourier-oscillator
+#| fig-cap: "One-sided amplitude spectrum of the oscillator record. Points are the DFT bins; the line is the same spectrum zero-padded to 32768 points."
+#| fig-alt: "Amplitude spectrum from 0.5 to 2 Hz with a single peak near 1.23 Hz. The DFT points, spaced 0.05 Hz apart, straddle the peak, the highest at 0.034 m. A smooth zero-padded curve with small ripples passes through all of them and peaks at about 0.040 m between the two highest points."
+#| fig-height: 3.5
+x_m <- oscillator$position_m - mean(oscillator$position_m)
+osc_spectrum <- amplitude_spectrum(x_m, dt = dt_s)
+osc_spectrum |> slice_max(amplitude, n = 3)
+
+osc_padded <- amplitude_spectrum(x_m, dt = dt_s, n_fft = 2^15)
+
+ggplot(osc_spectrum, aes(freq_hz, amplitude)) +
+  geom_line(data = osc_padded, color = "steelblue") +
+  geom_point() +
+  coord_cartesian(xlim = c(0.5, 2)) +
+  labs(x = "Frequency (Hz)", y = "Amplitude (m)")
+```
+
+The largest bin is at 1.25 Hz and its neighbor at 1.20 Hz is more than half as tall, so the true peak lies between them. The bin spacing is too coarse to say exactly where. Two ways to do better:
+
+- **Zero padding.** Append zeros to the record before transforming, which is what `n_fft = 2^15` does. The extra points add no information, but the DFT is then evaluated on a much finer frequency grid, here 0.0015 Hz apart, and traces out the smooth curve in @fig-fourier-oscillator.
+- **Fitting.** Use the spectrum's peak as the starting value for a nonlinear fit of the whole record, as in @sec-likelihood.
+
+```{r}
+peak <- osc_padded |> slice_max(amplitude, n = 1)
+c(freq_hz = peak$freq_hz, phase = peak$phase,
+  spacing_hz = osc_padded$freq_hz[2])
+
+osc_fit <- nls(
+  position_m ~ x_eq_m + amp_m * exp(-gamma_per_s * time_s) *
+    cos(2 * pi * f_hz * time_s + phase),
+  data  = oscillator,
+  start = list(x_eq_m = 0.512, amp_m = 0.08, gamma_per_s = 0.1,
+               f_hz = peak$freq_hz, phase = peak$phase)
+)
+coef(summary(osc_fit))[, 1:2]
+
+sqrt(12.0 / 0.200 - 0.080^2) / (2 * pi)    # frequency used to simulate the data
+```
+
+The padded peak is at 1.2329 Hz, and its phase, 1.09 rad, is a good guess for the phase of the fit too. The fit gives $f = 1.23275 \pm 0.00002$ Hz. The data were generated with a damped frequency $\omega_d/2\pi = 1.23274$ Hz, so the padded spectrum is within 0.0002 Hz and the fit is within its uncertainty. The natural frequency follows from $\omega_0^2 = \omega_d^2 + \gamma^2$, and with the 0.200 kg mass it gives the spring constant:
+
+```{r}
+fit_coef <- coef(osc_fit)
+omega0_sq <- (2 * pi * fit_coef[["f_hz"]])^2 + fit_coef[["gamma_per_s"]]^2
+c(omega0_sq_s2 = omega0_sq, k_n_m = 0.200 * omega0_sq)
+```
+
+That is $k = 12.0$ N/m, from a frequency measured to about one part in 10⁵.
+
+::: {.callout-tip title="Zero padding is interpolation"}
+Padding draws a smooth curve through the bins you already have. It does not let you separate two lines closer than about $1/T$. Only a longer record does that.
+:::
+
+Damping also shapes the line. An oscillation decaying as $e^{-\gamma t}$ has a Lorentzian power spectrum whose full width at half maximum is $\Delta f = \gamma/\pi$, so a heavily damped oscillator has a broad line (a low $Q$). But a record of length $T$ also has a width of its own: even an undamped sinusoid, cut off after $T$ seconds, gives a line about $0.886/T$ wide. Measure the width of the padded power spectrum with a small function that walks down from the peak on both sides, and compare it with both:
+
+```{r}
+fwhm <- function(freq, power) {
+  top <- which.max(power)
+  above <- power >= power[top] / 2
+  lo <- top
+  while (lo > 1 && above[lo - 1]) lo <- lo - 1
+  hi <- top
+  while (hi < length(power) && above[hi + 1]) hi <- hi + 1
+  freq[hi] - freq[lo]
+}
+
+c(measured_hz = fwhm(osc_padded$freq_hz, osc_padded$amplitude^2),
+  damping_hz  = fit_coef[["gamma_per_s"]] / pi,
+  record_hz   = 0.886 / (n * dt_s))
+```
+
+The line is 0.046 Hz wide. The damping alone would make it 0.025 Hz and the 20 s record alone 0.044 Hz, so here the record length, not the damping, sets the width. To see the damping width itself, simulate an oscillator with $\gamma = 0.5$ s⁻¹ and record it for 40 s, long enough for it to die away completely:
+
+```{r}
+sim_time_s <- seq(0, 40, by = dt_s)
+damped_m <- exp(-0.5 * sim_time_s) * cos(2 * pi * 1.23 * sim_time_s)
+damped_spectrum <- amplitude_spectrum(damped_m, dt = dt_s, n_fft = 2^16)
+
+c(measured_hz = fwhm(damped_spectrum$freq_hz, damped_spectrum$amplitude^2),
+  gamma_over_pi_hz = 0.5 / pi)
+```
+
+0.158 Hz against $\gamma/\pi = 0.159$ Hz. The line width measures the damping rate, as long as the record is long compared with $1/\gamma$.
+
+## Sampling and aliasing
+
+A signal sampled at rate $f_s$ can only represent frequencies up to the **Nyquist frequency**, $f_s/2$. Anything higher does not vanish. It masquerades as a lower frequency, an **alias**. Sample a 9 Hz cosine at 10 Hz:
+
+```{r}
+#| fig-alt: "A 9 Hz cosine drawn as a fast thin gray curve over 2 seconds, with the 21 sample points taken at 10 Hz marked as dots. The dots fall exactly on a slow red dashed 1 Hz cosine."
+#| fig-height: 3
+curves <- tibble(time_s = seq(0, 2, length.out = 2000)) |>
+  mutate(`9 Hz signal` = cos(2 * pi * 9 * time_s),
+         `1 Hz alias`  = cos(2 * pi * 1 * time_s)) |>
+  pivot_longer(-time_s, names_to = "curve", values_to = "value")
+samples <- tibble(time_s = seq(0, 2, by = 1 / 10)) |>
+  mutate(value = cos(2 * pi * 9 * time_s))
+
+ggplot(curves, aes(time_s, value)) +
+  geom_line(aes(linetype = curve, color = curve)) +
+  geom_point(data = samples, size = 2) +
+  scale_color_manual(values = c("firebrick", "gray60")) +
+  scale_linetype_manual(values = c("dashed", "solid")) +
+  labs(x = "Time (s)", y = "Signal", color = NULL, linetype = NULL)
+```
+
+The samples land exactly on a 1 Hz cosine, because $\cos(2\pi \cdot 9 j/10) = \cos(2\pi j - 2\pi j/10) = \cos(2\pi \cdot 1 \cdot j/10)$. Once the data are taken, nothing can tell the two apart. In general a frequency $f$ shows up at $f - m f_s$ for whichever whole number $m$ brings it closest to zero:
+
+```{r}
+alias_freq <- function(f_hz, fs_hz) f_hz - fs_hz * round(f_hz / fs_hz)
+
+alias_freq(9, fs_hz = 10)
+alias_freq(23, fs_hz = 24)
+alias_freq(1.233, fs_hz = 50)
+```
+
+The sign is meaningful for rotation. A fan turning at 23 revolutions per second under a strobe light flashing 24 times per second appears to turn backward once per second, the same effect that makes wagon wheels spin backward in films shot at 24 frames per second. The oscillator at 1.233 Hz, sampled at 50 Hz, is far below its Nyquist frequency of 25 Hz and is not aliased.
+
+To choose a sample rate, find the highest frequency present in the signal, not just the highest you care about, and sample at more than twice it, in practice five to ten times. Real data acquisition systems put an analog **anti-aliasing filter** in front of the digitizer to remove everything above $f_s/2$ before sampling, because afterward it is too late. CD audio is sampled at 44.1 kHz to cover hearing up to 20 kHz with room for that filter.
+
+## Leakage and windows
+
+The DFT assumes the record is one period of a periodic signal. A sinusoid that completes a whole number of cycles in the record falls exactly on a bin. One that does not, such as a 10.5 Hz sine in a 1 s record, has a jump where the end of the record wraps around to the start, and its power **leaks** into every bin:
+
+```{r}
+time_s <- (0:99) / 100
+on_bin  <- amplitude_spectrum(sin(2 * pi * 10 * time_s), dt = 0.01)
+off_bin <- amplitude_spectrum(sin(2 * pi * 10.5 * time_s), dt = 0.01)
+
+c(on_bin = max(on_bin$amplitude), off_bin = max(off_bin$amplitude))
+off_bin |> slice_max(amplitude, n = 4)
+```
+
+The off-bin sine of amplitude 1 shows up as two bins of 0.65 and 0.62 and a long skirt of smaller ones. The cure is a **window**: multiply the record by a function that tapers smoothly to zero at both ends, which removes the jump. The most common is the Hann window, $w_j = \tfrac12[1 - \cos(2\pi j/N)]$. Tapering throws away some of the signal, so the amplitude must be corrected: dividing by $\sum w_j$ instead of $N$ does it, and `amplitude_spectrum()` already divides by `sum(window)`. For the Hann window the mean of $w_j$ is 0.5, so the correction is a factor of 2.
+
+```{r}
+#| fig-alt: "Amplitude spectra of a 10.5 Hz sine on a logarithmic axis. With no window the leakage falls slowly, still about 0.01 at 30 Hz and 0.006 at 50 Hz. With a Hann window the peak is two bins of about 0.85 and the skirt falls far faster, below 0.0001 by 30 Hz."
+#| fig-height: 3.2
+hann <- function(n) 0.5 * (1 - cos(2 * pi * (0:(n - 1)) / n))
+off_bin_hann <- amplitude_spectrum(sin(2 * pi * 10.5 * time_s), dt = 0.01,
+                                   window = hann(100))
+
+windows <- bind_rows(rectangular = off_bin, Hann = off_bin_hann, .id = "window")
+
+ggplot(windows, aes(freq_hz, amplitude, color = window)) +
+  geom_line() +
+  geom_point(size = 0.8) +
+  scale_y_log10() +
+  labs(x = "Frequency (Hz)", y = "Amplitude", color = "Window")
+
+windows |>
+  filter(freq_hz %in% c(10, 11, 30)) |>
+  pivot_wider(id_cols = freq_hz, names_from = window, values_from = amplitude)
+```
+
+The Hann window's peak is broader, two bins of 0.85, but its skirt falls away far faster: at 30 Hz the leakage is about 4 × 10⁻⁵ instead of 0.01. That trade, a slightly wider main peak for much lower leakage, is what every window makes in some proportion.
+
+It matters most when a weak line sits near a strong one. Here a 1 V line at 20.3 Hz and a line two hundred times weaker at 27.1 Hz share a 2 s record:
+
+```{r}
+#| label: fig-fourier-window
+#| fig-cap: "A strong line at 20.3 Hz and a weak one at 27.1 Hz. Without a window the weak line is lost in leakage; with a Hann window it stands out."
+#| fig-alt: "Log-scale amplitude spectra from 10 to 40 Hz. Both show the strong line at 20.3 Hz. Without a window the spectrum near 27 Hz is a smooth leakage skirt of about 0.02 with no visible bump. With a Hann window the background on either side of 27 Hz is between about 0.0001 and 0.0004 and the weak line rises clearly to about 0.005."
+#| fig-height: 3.2
+time_s <- (0:399) / 200
+two_lines_v <- sin(2 * pi * 20.3 * time_s) + 0.005 * sin(2 * pi * 27.1 * time_s)
+
+two_lines <- bind_rows(
+  rectangular = amplitude_spectrum(two_lines_v, dt = 1 / 200),
+  Hann = amplitude_spectrum(two_lines_v, dt = 1 / 200, window = hann(400)),
+  .id = "window"
+)
+
+two_lines |>
+  filter(freq_hz > 10, freq_hz < 40) |>
+  ggplot(aes(freq_hz, amplitude, color = window)) +
+  geom_line() +
+  scale_y_log10() +
+  labs(x = "Frequency (Hz)", y = "Amplitude (V)", color = "Window")
+
+two_lines |>
+  filter(freq_hz %in% c(25, 27, 29)) |>
+  pivot_wider(id_cols = freq_hz, names_from = window, values_from = amplitude)
+```
+
+Without a window, the leakage from the strong line near 27 Hz is almost four times the weak line's 0.005 V, and the weak line disappears into it (@fig-fourier-window). With the Hann window the background two hertz either side is 13 to 75 times lower than the weak line, and the line is obvious. When you do not know what is in a signal, use a window.
+
+## Filtering
+
+A spectrum also gives you a way to change a signal: transform, modify the coefficients, transform back. The bluntest version is an **ideal low-pass filter**, which zeroes every bin above a cutoff. Both the positive and the negative frequencies must go, or the result will not be real.
+
+```{r}
+low_pass <- function(x, dt, cutoff_hz) {
+  X <- fft(x)
+  X[abs(fft_freq(length(x), dt)) > cutoff_hz] <- 0
+  Re(fft(X, inverse = TRUE)) / length(x)
+}
+```
+
+Apply it to a noisy 2 Hz square wave, sampled at 200 Hz, with a 20 Hz cutoff:
+
+```{r}
+#| fig-alt: "One second of a noisy 2 Hz square wave as gray points, and the low-pass filtered version as a line. The filtered line removes most of the noise but rings near each jump, with ripples both before and after the edge."
+#| fig-height: 3
+set.seed(2)
+time_s <- (0:399) / 200
+square_v <- sign(sin(2 * pi * 2 * time_s)) + rnorm(400, sd = 0.2)
+smooth_v <- low_pass(square_v, dt = 1 / 200, cutoff_hz = 20)
+
+tibble(time_s, square_v, smooth_v) |>
+  filter(time_s <= 1) |>
+  ggplot(aes(time_s)) +
+  geom_point(aes(y = square_v), color = "gray60", size = 0.8) +
+  geom_line(aes(y = smooth_v)) +
+  labs(x = "Time (s)", y = "Voltage (V)")
+```
+
+The noise is mostly gone, and the edges ring. Cutting the spectrum off sharply is the same as truncating a Fourier series, so the Gibbs overshoot comes back. The ripples also *precede* each edge, which no real electronic filter can do, because the FFT filter sees the whole record at once.
+
+The gentler classic is the **moving average**, which replaces each point by the mean of the $M$ points around it. That is a **convolution** of the data with a kernel of $M$ equal weights, and `stats::filter()` computes it. (The tidyverse's dplyr also has a `filter()`, for rows, so name the package.) By the **convolution theorem**, convolving in time multiplies in frequency: the moving average multiplies the spectrum by the transform of its kernel, its **frequency response**,
+
+$$
+H(f) = \frac{\sin(\pi f M \Delta t)}{M \sin(\pi f \Delta t)} .
+$$
+
+For an 11-point average at the oscillator's 50 Hz sampling rate:
+
+```{r}
+#| fig-alt: "Magnitude of the frequency response of an 11-point moving average sampled at 50 Hz, from 0 to 25 Hz. It falls from 1 at zero frequency to zero at 4.5 Hz, then shows decaying sidelobes with further zeros every 4.5 Hz. The FFT of the kernel and the formula coincide."
+#| fig-height: 3
+moving_average <- function(x, m) {
+  as.numeric(stats::filter(x, rep(1 / m, m), sides = 2))
+}
+response <- function(f_hz, m, dt) {
+  abs(sin(pi * f_hz * m * dt) / (m * sin(pi * f_hz * dt)))
+}
+
+kernel_response <- amplitude_spectrum(rep(1 / 11, 11), dt = dt_s,
+                                      n_fft = 1024) |>
+  filter(freq_hz > 0) |>
+  mutate(numeric = amplitude * 11 / 2,
+         formula = response(freq_hz, m = 11, dt = dt_s))
+
+ggplot(kernel_response, aes(freq_hz)) +
+  geom_line(aes(y = numeric), linewidth = 1.5, color = "gray70") +
+  geom_line(aes(y = formula), linetype = "dashed") +
+  labs(x = "Frequency (Hz)", y = "|H(f)|")
+
+c(first_zero_hz = 1 / (11 * dt_s),
+  gain_at_1.233_hz = response(1.233, m = 11, dt = dt_s))
+```
+
+The FFT of the kernel (gray) and the formula (dashed) agree. (The rescaling undoes the helper's amplitude convention: the response is $|X_k|$ itself.) The first zero is at $f_s/M = 4.5$ Hz, the sidelobes leak plenty above it, and at the oscillator's own 1.233 Hz the gain is only 0.884. A moving average smooths noise, and it also shrinks the signal.
+
+Here is where that matters. Differentiating noisy data amplifies the noise, as @sec-transform found. The second difference of the position, divided by $\Delta t^2$, gives an acceleration. For a spring it should be $-\omega_0^2 x = -(k/m)\,x$, with $k/m = 60$ s⁻² from the fit above, and the slope of acceleration against position measures $k/m$. Compare the raw estimate, an 11-point moving average, and a 3 Hz FFT low-pass:
+
+```{r}
+accel_raw <- c(NA, diff(x_m, differences = 2), NA) / dt_s^2
+accel_avg <- moving_average(accel_raw, 11)
+accel_low <- c(NA, low_pass(accel_raw[2:(n - 1)], dt = dt_s, cutoff_hz = 3), NA)
+
+sd(accel_raw + 60 * x_m, na.rm = TRUE)       # noise, m/s^2
+
+slope <- function(accel) unname(coef(lm(accel ~ x_m))[2])
+c(raw = slope(accel_raw), moving_average = slope(accel_avg),
+  low_pass = slope(accel_low), predicted_average = -60 * 0.884)
+-0.200 * slope(accel_low)                    # k in N/m
+```
+
+The raw acceleration carries 3.0 m/s² of noise on a signal whose amplitude starts at 4.8 m/s² ($60$ s⁻² $\times\ 0.08$ m) and decays. Its slope, $-61$ s⁻², is roughly right but noisy. The moving average gives $-52.9$ s⁻², close to what its gain predicts, $-60 \times 0.884 = -53.0$: it is 12% low, a systematic error you would never notice without the frequency response. The low-pass filter passes 1.233 Hz untouched and gives $-59.8$ s⁻², which with $m = 0.200$ kg is $k = 12.0$ N/m.
+
+```{r}
+#| fig-alt: "Acceleration of the oscillator over the first 6 seconds. Raw second-difference estimates are gray points scattered by several meters per second squared. The low-pass filtered acceleration is a clean oscillation whose amplitude decays from about 4.5 to 3 m/s², lying on top of a dashed curve of minus 60 times the position."
+#| fig-height: 3
+tibble(time_s = oscillator$time_s, accel_raw, accel_low, spring = -60 * x_m) |>
+  filter(time_s > 0, time_s <= 6) |>
+  ggplot(aes(time_s)) +
+  geom_point(aes(y = accel_raw), color = "gray60", size = 0.6) +
+  geom_line(aes(y = accel_low), color = "steelblue", linewidth = 0.8) +
+  geom_line(aes(y = spring), linetype = "dashed") +
+  labs(x = "Time (s)", y = "Acceleration (m/s²)")
+```
+
+The convolution theorem behind all this is exact for **circular** convolution, in which the data wrap around at the ends. Check it on two short vectors, computing the circular convolution directly and through the FFT:
+
+```{r}
+set.seed(3)
+a <- rnorm(8)
+b <- rnorm(8)
+direct <- sapply(0:7, \(k) sum(a * b[(k - 0:7) %% 8 + 1]))
+via_fft <- Re(fft(fft(a) * fft(b), inverse = TRUE)) / 8
+max(abs(direct - via_fft))
+```
+
+For long kernels this is the fast way to convolve: two FFTs, a product, and an inverse, instead of a sum for every output point. Pad both vectors with zeros to at least the sum of their lengths if you do not want the wrap-around.
+
+::: {.callout-warning title="convolve() reverses its second argument"}
+Base R's `convolve(x, y, type = "open")` does not compute the textbook convolution $\sum_j x_j y_{k-j}$. It reverses `y` first. For the ordinary convolution, reverse it back:
+
+```{r}
+convolve(c(1, 2, 3), c(0, 1, 0.5), type = "open")
+convolve(c(1, 2, 3), rev(c(0, 1, 0.5)), type = "open")
+```
+
+The second line is $(0, 1, 2.5, 4, 1.5)$, the convolution you would compute by hand (the first element is zero to rounding error).
+:::
+
+## A weak signal in noise
+
+The spectrum's most valuable trick is finding a periodic signal that is invisible in the time domain. Bury a sinusoid of amplitude 0.2 V at 13.7 Hz in white noise with a standard deviation of 1 V, sampled at 100 Hz for 200 s. The data are simulated, so the answer is known.
+
+```{r}
+set.seed(4)
+fs_hz <- 100
+time_s <- seq(0, 200 - 1 / fs_hz, by = 1 / fs_hz)
+noisy_v <- 0.2 * sin(2 * pi * 13.7 * time_s) + rnorm(length(time_s), sd = 1)
+```
+
+```{r}
+#| fig-alt: "The first 2 seconds of the noisy record as gray points scattered between about minus 2.5 and 2.5 V, with the hidden 0.2 V sinusoid drawn in red for reference. Nothing in the points reveals the sinusoid."
+#| fig-height: 2.5
+tibble(time_s, noisy_v, hidden_v = 0.2 * sin(2 * pi * 13.7 * time_s)) |>
+  filter(time_s < 2) |>
+  ggplot(aes(time_s)) +
+  geom_point(aes(y = noisy_v), color = "gray50", size = 0.7) +
+  geom_line(aes(y = hidden_v), color = "firebrick") +
+  labs(x = "Time (s)", y = "Voltage (V)")
+```
+
+The signal, drawn in red because you could never find it otherwise, is a fifth of the noise. The spectrum is another matter. The noise spreads its power over all $N/2$ bins, while the sinusoid's power stays in one, so the longer the record, the lower the noise floor under a fixed line. The average height of the noise floor in an amplitude spectrum is $\sigma\sqrt{\pi/N}$ for white noise of standard deviation $\sigma$. Compare the first 10 s, the first 50 s, and all 200 s:
+
+```{r}
+#| label: fig-fourier-weak
+#| fig-cap: "Amplitude spectra of a 0.2 V sinusoid at 13.7 Hz buried in 1 V of white noise, for three record lengths."
+#| fig-alt: "Three stacked amplitude spectra from 0 to 50 Hz. For a 10 s record the noise floor is high and the 13.7 Hz line, at about 0.2 V, is only slightly taller than the biggest noise spikes. For 50 s and 200 s the floor drops and the line stands far above it."
+#| fig-height: 5
+record_spectra <- map(c(10, 50, 200), \(t_rec) {
+  keep <- time_s < t_rec
+  amplitude_spectrum(noisy_v[keep], dt = 1 / fs_hz) |>
+    mutate(record_s = t_rec, floor_v = sqrt(pi / sum(keep)))
+}) |>
+  bind_rows()
+
+record_spectra |>
+  summarise(peak_hz = freq_hz[which.max(amplitude)], peak_v = max(amplitude),
+            biggest_noise_v = max(amplitude[abs(freq_hz - 13.7) > 0.5]),
+            mean_floor_v = mean(amplitude[-1]), predicted_v = first(floor_v),
+            .by = record_s)
+
+ggplot(record_spectra, aes(freq_hz, amplitude)) +
+  geom_line(linewidth = 0.3) +
+  facet_wrap(vars(record_s), ncol = 1, labeller = label_both) +
+  labs(x = "Frequency (Hz)", y = "Amplitude (V)")
+```
+
+In every record the tallest bin is at 13.7 Hz, with an amplitude close to 0.2 V (@fig-fourier-weak). With 10 s of data it beats the biggest noise spike by only 0.02 V. With 200 s it stands more than three times higher than any noise spike, over a mean floor of 0.013 V, as predicted. A lock-in amplifier exploits the same idea, integrating for a long time at one known frequency.
+
+The noise floor of a single spectrum does not get smoother with more data: in each bin of pure noise the power fluctuates by about as much as its mean, however long the record. To estimate a noise spectrum, or to make a weak line stand out from a smooth floor, cut the record into segments and average their power spectra. This is **Bartlett's method**; **Welch's method** adds a window and overlapping segments. The usual normalization is the one-sided **power spectral density** (PSD), $2|X_k|^2/(f_s N)$ in V²/Hz, which makes white noise flat at $2\sigma^2/f_s$, here 0.02 V²/Hz:
+
+```{r}
+psd_segments <- function(x, fs_hz, n_seg) {
+  seg_len <- length(x) %/% n_seg
+  segments <- matrix(x[1:(seg_len * n_seg)], nrow = seg_len)
+  power <- apply(segments, 2, \(seg) Mod(fft(seg))^2)
+  freq_hz <- fft_freq(seg_len, dt = 1 / fs_hz)
+  keep <- freq_hz > 0
+  tibble(freq_hz = freq_hz[keep],
+         single = 2 * power[keep, 1] / (fs_hz * seg_len),
+         averaged = 2 * rowMeans(power)[keep] / (fs_hz * seg_len))
+}
+
+bartlett <- psd_segments(noisy_v, fs_hz = 100, n_seg = 20)
+bartlett |>
+  filter(abs(freq_hz - 13.7) > 1) |>
+  summarise(across(c(single, averaged), list(mean = mean, sd = sd)))
+```
+
+Both floors average close to 0.02 V²/Hz. For a single segment the bin-to-bin scatter is as large as the mean, 0.018 V²/Hz; averaging 20 segments cuts it to 0.005 V²/Hz, close to the mean divided by $\sqrt{20}$. The price is resolution: each 10 s segment has bins 0.1 Hz apart instead of 0.005 Hz.
+
+Base R has this built in as `spec.pgram()` (and `spectrum()`, which calls it and plots). Give it a time series made with `ts()` and the sampling rate as `frequency`, and it reports frequencies in hertz. By default it removes a linear trend and tapers 10% of each end; switch those off to compare with the hand calculation:
+
+```{r}
+pgram <- spec.pgram(ts(noisy_v, frequency = fs_hz), taper = 0,
+                    detrend = FALSE, plot = FALSE)
+range(pgram$freq)
+mean(pgram$spec[abs(pgram$freq - 13.7) > 1])
+sum(pgram$spec) * (pgram$freq[2] - pgram$freq[1])
+var(noisy_v)
+```
+
+Its noise floor is 0.010 V²/Hz, half the one-sided PSD, and its integral over the positive frequencies is half the variance. `spec.pgram()` reports a two-sided density, normalized so that the integral from $-f_s/2$ to $f_s/2$ is the variance. Double it to get the one-sided PSD that most instrument manuals quote. Its `spans` argument smooths the periodogram over neighboring frequencies, another way to trade resolution for a steadier estimate.
+
+## Beats and modulation
+
+Two tuning forks at 440 and 442 Hz sound together as a single tone whose loudness throbs twice a second. The identity
+
+$$
+\cos(2\pi f_1 t) + \cos(2\pi f_2 t) = 2\cos\left(\pi (f_1 - f_2) t\right)\cos\left(\pi (f_1 + f_2) t\right)
+$$
+
+says the sum is a 441 Hz tone inside an envelope $|2\cos(\pi \Delta f\, t)|$ that peaks $|\Delta f|$ times per second. The spectrum tells the story differently:
+
+```{r}
+#| fig-alt: "Left: 1.5 seconds of the sum of 440 and 442 Hz tones, drawn as a dense band whose height swells and shrinks twice per second, with a dashed envelope on top. Right: the spectrum between 435 and 447 Hz shows two separate lines of amplitude 1 at 440 and 442 Hz and nothing at 441 Hz."
+#| fig-height: 3
+fs_hz <- 8000
+time_s <- seq(0, 2 - 1 / fs_hz, by = 1 / fs_hz)
+beats <- cos(2 * pi * 440 * time_s) + cos(2 * pi * 442 * time_s)
+
+beat_spectrum <- amplitude_spectrum(beats, dt = 1 / fs_hz)
+beat_spectrum |> filter(amplitude > 1e-6)
+
+time_plot <- tibble(time_s, beats, envelope = abs(2 * cos(pi * 2 * time_s))) |>
+  filter(time_s <= 1.5) |>
+  ggplot(aes(time_s)) +
+  geom_line(aes(y = beats), linewidth = 0.1, color = "gray50") +
+  geom_line(aes(y = envelope), linetype = "dashed", color = "firebrick") +
+  labs(x = "Time (s)", y = "Pressure (arb. units)")
+
+spectrum_plot <- beat_spectrum |>
+  filter(freq_hz > 435, freq_hz < 447) |>
+  ggplot(aes(freq_hz, amplitude)) +
+  geom_segment(aes(xend = freq_hz, yend = 0)) +
+  geom_point(size = 0.8) +
+  labs(x = "Frequency (Hz)", y = "Amplitude")
+
+time_plot + spectrum_plot
+```
+
+Adding two finished plots with `+` is patchwork's way of putting them side by side. The spectrum has two lines, at 440 and 442 Hz, and nothing at 441 Hz. "A 441 Hz tone with a varying loudness" and "two steady tones" are the same signal. To resolve the two lines you need a record of at least $1/\Delta f = 0.5$ s, one full beat: you have to listen for a beat to hear that there are two forks.
+
+Multiplying a carrier by a slowly varying envelope is **amplitude modulation**, how AM radio works and what a guitar amplifier's tremolo effect does. Modulating a 440 Hz carrier at 5 Hz with depth 0.5 produces two **sidebands** of amplitude 0.25 at the sum and difference frequencies:
+
+```{r}
+am <- (1 + 0.5 * cos(2 * pi * 5 * time_s)) * cos(2 * pi * 440 * time_s)
+amplitude_spectrum(am, dt = 1 / fs_hz) |>
+  slice_max(amplitude, n = 3) |>
+  select(freq_hz, amplitude)
+```
+
+The product of two cosines is a sum of cosines at the sum and difference frequencies. That is why a modulated signal of any kind, from a radio station to a laser beam passed through an electro-optic modulator, shows up in a spectrum as a carrier with sidebands.
+
+## Fraunhofer diffraction with the 2D FFT
+
+The Fourier transform extends to two dimensions, and there it describes optics. In the far field (Fraunhofer) limit, light passing through an aperture with transmission $A(x, y)$ produces an amplitude at angles $(\theta_x, \theta_y)$ proportional to the 2D Fourier transform of $A$, evaluated at the spatial frequencies $u = \sin\theta_x/\lambda$ and $v = \sin\theta_y/\lambda$. The intensity is its squared magnitude. `fft()` on a matrix computes the 2D transform, so a diffraction pattern is three lines of R.
+
+Set up a 256 × 256 grid of 10 µm pixels, a 2.56 mm field of view, lit by a 633 nm helium-neon laser. Keep the pixel coordinates as integers, so that apertures are drawn with exact comparisons:
+
+```{r}
+n_px <- 256
+dx_m <- 10e-6
+lambda_m <- 633e-9
+
+pixel <- seq_len(n_px) - n_px / 2 - 1          # -128, ..., 127
+px <- matrix(pixel, n_px, n_px)                # x changes down the rows
+py <- t(px)                                    # y changes across the columns
+angle_mrad <- 1000 * lambda_m * pixel / (n_px * dx_m)
+
+band <- function(p, width_px) p >= -width_px / 2 & p < width_px / 2
+
+far_field <- function(aperture) {
+  amplitude <- fft(1 * aperture)
+  intensity <- Mod(amplitude[shift_order(n_px), shift_order(n_px)])^2
+  intensity / max(intensity)
+}
+
+angle_mrad[2] - angle_mrad[1]                  # angular step, mrad
+```
+
+`1 * aperture` turns the logical matrix into numbers, and indexing with `shift_order()` along both dimensions is the 2D `fft_shift()`, which puts zero angle in the middle. One frequency step is $1/(N\Delta x)$, so the angular step is $\lambda/(N \Delta x)$, 0.25 mrad. Now four apertures: a slit 80 µm wide, two 40 µm slits 240 µm apart (both 1.28 mm tall), a square 160 µm on a side, and a circular pinhole 320 µm across.
+
+```{r}
+apertures <- list(
+  `single slit` = band(px, 8) & band(py, 128),
+  `double slit` = (band(px - 12, 4) | band(px + 12, 4)) & band(py, 128),
+  square        = band(px, 16) & band(py, 16),
+  circle        = px^2 + py^2 <= 16^2
+)
+patterns <- map(apertures, far_field)
+```
+
+To plot a matrix with ggplot2, turn it into a long table with one row per pixel. A matrix is stored column by column, so the x coordinate repeats fastest:
+
+```{r}
+matrix_to_tibble <- function(z, x, y) {
+  tibble(x = rep(x, times = ncol(z)), y = rep(y, each = nrow(z)),
+         value = as.vector(z))
+}
+```
+
+```{r}
+#| label: fig-fourier-diffraction
+#| fig-cap: "Fraunhofer diffraction patterns computed with the 2D FFT, shown as log intensity within 15 mrad of the axis."
+#| fig-alt: "Four square panels of log intensity. The single slit gives a bright horizontal line along zero vertical angle, broken by dark minima at plus and minus 7.9 mrad, with faint horizontal stripes from the slit's finite height. The double slit gives the same line chopped into many closely spaced interference fringes. The square aperture gives a bright central square inside a grid of fainter lobes along both axes. The circle gives a bright central disk surrounded by concentric rings."
+#| fig-width: 7
+#| fig-height: 6.5
+imap(patterns, \(z, name) {
+  matrix_to_tibble(z, angle_mrad, angle_mrad) |>
+    mutate(aperture = name)
+}) |>
+  bind_rows() |>
+  mutate(aperture = factor(aperture, levels = names(patterns))) |>
+  filter(abs(x) < 15, abs(y) < 15) |>
+  ggplot(aes(x, y, fill = log10(pmax(value, 1e-6)))) +
+  geom_raster() +
+  coord_fixed() +
+  facet_wrap(vars(aperture)) +
+  scale_fill_viridis_c(name = "log10 I") +
+  labs(x = "θx (mrad)", y = "θy (mrad)")
+```
+
+`imap()` is purrr's `map()` that also passes each element's name, used here to label the panels. The log scale of @fig-fourier-diffraction shows the faint outer fringes, which on a linear scale would be invisible next to the central maximum.
+
+The textbook results for a slit of width $a$ and a pair of slits of width $a$ and spacing $d$ are
+
+$$
+I_\text{single} = \left(\frac{\sin\beta}{\beta}\right)^2, \quad
+I_\text{double} = \cos^2\!\left(\frac{\pi d \sin\theta}{\lambda}\right) \left(\frac{\sin\beta}{\beta}\right)^2, \quad
+\beta = \frac{\pi a \sin\theta}{\lambda}.
+$$
+
+Compare them with the row of each computed pattern through the center:
+
+```{r}
+#| fig-alt: "Intensity against angle from minus 15 to 15 mrad for the single slit and the double slit. Points from the FFT lie on the analytic curves: a sinc-squared envelope with zeros at multiples of 7.9 mrad for the single slit, and the same envelope filled with cos-squared fringes 2.6 mrad apart for the double slit."
+#| fig-height: 3.2
+sinc2 <- function(beta) ifelse(beta == 0, 1, (sin(beta) / beta)^2)
+theta_rad <- angle_mrad / 1000
+
+cuts <- bind_rows(
+  tibble(aperture = "single slit", angle_mrad,
+         fft = patterns$`single slit`[, n_px / 2 + 1],
+         theory = sinc2(pi * 80e-6 * sin(theta_rad) / lambda_m)),
+  tibble(aperture = "double slit", angle_mrad,
+         fft = patterns$`double slit`[, n_px / 2 + 1],
+         theory = cos(pi * 240e-6 * sin(theta_rad) / lambda_m)^2 *
+           sinc2(pi * 40e-6 * sin(theta_rad) / lambda_m))
+) |>
+  mutate(aperture = fct_inorder(aperture)) |>
+  filter(abs(angle_mrad) < 15)
+
+cuts |> summarise(max_difference = max(abs(fft - theory)), .by = aperture)
+c(slit_zero_mrad = 1000 * lambda_m / 80e-6,
+  fringe_mrad = 1000 * lambda_m / 240e-6)
+
+ggplot(cuts, aes(angle_mrad)) +
+  geom_line(aes(y = theory), color = "gray50") +
+  geom_point(aes(y = fft), size = 0.8) +
+  facet_wrap(vars(aperture)) +
+  labs(x = "θx (mrad)", y = "Relative intensity")
+```
+
+The single-slit zeros fall at $\sin\theta = m\lambda/a$, multiples of 7.9 mrad, and the double-slit fringes are $\lambda/d = 2.6$ mrad apart. The FFT patterns agree with the formulas to within about 0.02 in relative intensity. The small differences come from the discrete grid: the transform of a slit a few pixels wide is not quite a sinc function.
+
+The circular aperture gives the **Airy pattern**, $I = [2J_1(x)/x]^2$ with $x = \pi D \sin\theta/\lambda$, where $J_1$ is a Bessel function, `besselJ(x, 1)` in base R. Its first dark ring is at the first zero of $J_1$, which is where the famous 1.22 comes from:
+
+```{r}
+j1_zero <- uniroot(\(x) besselJ(x, 1), lower = 3, upper = 4.5, tol = 1e-10)$root
+j1_zero / pi
+
+diameter_m <- 32 * dx_m
+ring_mrad <- 1000 * (j1_zero / pi) * lambda_m / diameter_m
+c(ring_mrad = ring_mrad, ring_at_2_m_mm = 2 * ring_mrad)
+```
+
+For the 320 µm pinhole, $1.22\,\lambda/D$ is 2.41 mrad, which on a screen 2 m away is a dark ring of radius 4.8 mm. Every pixel of the computed pattern has a radial angle, so the whole 2D pattern can be compared with the Airy formula at once:
+
+```{r}
+#| fig-alt: "Intensity of every pixel of the circular-aperture pattern within 6 mrad, plotted against radial angle on a log scale, with the Airy curve. The points follow the curve closely, including the deep first minimum near 2.4 mrad and the second near 4.4 mrad; a dashed vertical line marks 1.22 lambda over D at 2.41 mrad."
+#| fig-height: 3.2
+airy <- matrix_to_tibble(patterns$circle, angle_mrad, angle_mrad) |>
+  mutate(radius_mrad = sqrt(x^2 + y^2),
+         arg = pi * diameter_m * sin(radius_mrad / 1000) / lambda_m,
+         theory = ifelse(arg == 0, 1, (2 * besselJ(arg, 1) / arg)^2)) |>
+  filter(radius_mrad < 6)
+
+airy |> summarise(max_difference = max(abs(value - theory)))
+airy |>
+  filter(radius_mrad > 1.5, radius_mrad < 3.5) |>
+  slice_min(value, n = 1) |>
+  select(radius_mrad, value)
+
+ggplot(airy, aes(radius_mrad)) +
+  geom_point(aes(y = value), size = 0.4, alpha = 0.4) +
+  geom_line(aes(y = theory), data = arrange(airy, radius_mrad),
+            color = "firebrick") +
+  geom_vline(xintercept = ring_mrad, linetype = "dashed") +
+  scale_y_log10() +
+  labs(x = "Angle from axis (mrad)", y = "Relative intensity")
+```
+
+The pixels follow the Airy curve to within 0.004, and the darkest pixel near the first ring is at 2.44 mrad, within 1% of $1.22\lambda/D = 2.41$ mrad and well inside one 0.25 mrad grid step. The circle drawn in pixels is not perfectly round, which is why the points scatter a little about the curve.
+
+::: {.callout-note title="Going further"}
+For unevenly sampled data, such as astronomical time series, the Lomb-Scargle periodogram replaces the FFT (the lomb package). Multitaper spectral estimation (the multitaper package) gives better variance and leakage control than a single window. Filter design (Butterworth and Chebyshev filters, zero-phase `filtfilt()`) is in the signal package. None of these are installed with R; use `install.packages()` first. For signals whose frequency content changes in time, look up the short-time Fourier transform (a spectrogram) and wavelets.
+:::
+
+## From signals to fields
+
+The Fourier series was invented to solve a physics problem: Fourier wanted the temperature in a heated bar. @sec-pdes returns to that problem, and the sine series reappear as exact solutions of Laplace's equation in a box and the heat equation on a rod, while the spectrum of a plucked string comes straight out of a simulation of the wave equation.
+
+## Exercises
+
+1. A triangle wave of amplitude 1 has the Fourier series $\frac{8}{\pi^2}\sum_{n \text{ odd}} (-1)^{(n-1)/2} \sin(2\pi n t)/n^2$. Compute its coefficients with `integrate()` and check them against the formula. Plot partial sums with 1, 3, and 9 terms. Why is there no Gibbs overshoot, and why do the coefficients fall as $1/n^2$ instead of $1/n$?
+
+2. Simulate the large-amplitude pendulum of @sec-simulation, released from 90°, for 60 s. Compute the amplitude spectrum of $\theta(t)$ with a Hann window. Measure the fundamental frequency with zero padding and compare it with the period from @sec-simulation. Which harmonics appear, and why only odd ones?
+
+3. Decimate `oscillator.csv` by keeping every 30th sample, a sampling rate of 1.67 Hz. Predict with `alias_freq()` where the 1.233 Hz oscillation will appear, then check with the spectrum. Repeat for every 50th sample.
+
+4. Write a function `welch_psd(x, fs_hz, seg_len)` that averages Hann-windowed segments overlapping by half. Normalize it so that white noise of standard deviation $\sigma$ gives a flat one-sided PSD of $2\sigma^2/f_s$ (the normalization involves `sum(window^2)`). Test it on `rnorm()` noise and on the buried 13.7 Hz signal of this chapter.
+
+5. Mains hum: simulate a slowly varying sensor signal plus 60 Hz interference and its third harmonic, sampled at 1 kHz for 2.05 s. Remove the hum by zeroing a few bins around ±60 Hz and ±180 Hz. Why does the method work less cleanly when the record does not hold a whole number of hum cycles? Would windowing help?
+
+6. A diffraction grating: modify the double-slit aperture to have 2, 4, and 8 slits with the same spacing. Show that the principal maxima stay at $\sin\theta = m\lambda/d$ while their width falls as $1/N$, and count the $N - 2$ weak secondary maxima between them.
+
+7. Babinet's principle says that an opaque disk and a hole of the same size give the same diffraction pattern everywhere except in the undiffracted direction. Check it by comparing `Mod(fft(1 * circle))^2` with `Mod(fft(1 * !circle))^2` (skip `far_field()`, which normalizes by the maximum). Which single element differs, and why? Use the linearity of the DFT to explain the result.

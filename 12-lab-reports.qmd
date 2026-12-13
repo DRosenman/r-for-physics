@@ -205,3 +205,7 @@ The most common render error is `object 'pendulum' not found` from code that run
 :::
 
 A rendered report is the end of the workflow this book has been building: read the data, transform it, plot it, fit it, write it up. @sec-next points to where each of those threads continues.
+
+::: {.callout-tip title="Going deeper"}
+@sec-quarto-deep covers numbered equations, citations, papers, theses, and slides. @sec-workflow covers organizing a project, version control with git, and reproducibility.
+:::

@@ -1,0 +1,557 @@
+# R for MATLAB Users {#sec-matlab}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Many physics departments teach MATLAB first, and many research labs run on it. If that is where you learned to compute, you already know most of what R asks of you: arithmetic on whole arrays, indexing that starts at 1, matrices stored column by column, a prompt where you can try things. The differences are few, but several of them are silent. A handful of habits that served you well in MATLAB give wrong answers in R without an error or a warning.
+
+This chapter is a translation guide. It sets out how the two languages think, gives Rosetta-stone tables for everyday tasks, demonstrates the gotchas that bite MATLAB users, translates a complete `ode45` script into R, and shows how to move data and work between the two. It assumes Part I, especially @sec-vectors and @sec-data-frames, and it points into the deep-dive chapters for details.
+
+## Prerequisites
+
+The chapter uses the tidyverse, deSolve for the differential equation, and patchwork to stack two plots. Two more packages, pracma and R.matlab, appear near the end, called with `::` so you can see which function comes from where.
+
+```{r}
+#| eval: false
+install.packages(c("deSolve", "patchwork", "pracma", "R.matlab"))
+```
+
+```{r}
+library(tidyverse)
+library(deSolve)
+library(patchwork)
+```
+
+## Two philosophies
+
+MATLAB's name is short for "matrix laboratory", and it means it. Every value is an array: a number is a 1 × 1 matrix, a vector is 1 × n or n × 1, and the operators default to linear algebra, so `*` is a matrix product and you write `.*` when you mean element by element. Tables arrived in 2013, and statistics lives in a separately licensed toolbox.
+
+R comes from the other direction. It grew out of S, a language for statistics, and its basic objects are the vector and the data frame. Arithmetic is element by element by default, a matrix is a vector that happens to carry dimensions, and the matrix product gets the clumsy operator `%*%`. The statistics that MATLAB sells as a toolbox (fits with standard errors, probability distributions, model comparison) are in R's base installation.
+
+Neither design is better. A finite-element code is a natural fit for MATLAB. A table of forty measurements with uncertainties, a fitted model, and a lab report are natural territory for R.
+
+Two practical differences matter more than syntax.
+
+- **Access.** MATLAB is commercial software. Most universities hold a campus license that covers students, so it feels free until you graduate. After that, access depends on your employer or a personal license, and each toolbox is a separate purchase. R and every package on CRAN are free and open source, and they run on Windows, macOS, and Linux alike. (GNU Octave, a free program that runs much MATLAB code unchanged, is worth knowing about if you need to rerun an old script without a license.)
+- **Toolboxes and packages.** MathWorks writes, tests, and documents its toolboxes, and they share one style. CRAN packages come from thousands of independent authors, often the people who invented the method, and they vary in style and quality. Base R plus a few well-known packages (the tidyverse, broom, deSolve) covers most of a physics degree. Beyond those, check that a package is maintained and documented before you build on it.
+
+## The basics side by side
+
+The first table covers syntax. MATLAB uses both quote styles, `'chars'` for character arrays and `"text"` for string arrays. R treats the two quote styles identically: both make a character vector.
+
+| Task | MATLAB | R |
+|---|---|---|
+| Assign | `g = 9.81;` | `g <- 9.81` |
+| Comment | `% N/m` | `# N/m` |
+| Block comment | `%{ ... %}` | none; select lines and press Ctrl+Shift+C in RStudio |
+| Show a value | `g` (no semicolon) or `disp(g)` | `g` or `print(g)` |
+| Formatted output | `fprintf("g = %.2f\n", g)` | `cat(sprintf("g = %.2f\n", g))` |
+| Join text and numbers | `"T = " + T + " s"` | `paste0("T = ", T, " s")` |
+| Anonymous function | `f = @(x) x.^2;` | `f <- \(x) x^2` |
+| Function | `function y = f(x) ... end` | `f <- function(x) { ... }` |
+| Several outputs | `function [m, s] = stats(x)` | return `list(mean = m, sd = s)` |
+| Struct | `s.mass_kg = 0.2;` | `s <- list(mass_kg = 0.2)`, then `s$mass_kg` |
+| Cell array | `c = {1, "Cs-137", [1 2]}; c{2}` | `l <- list(1, "Cs-137", c(1, 2)); l[[2]]` |
+| Table | `T = readtable("data.csv"); T.length_m` | `df <- read_csv("data.csv"); df$length_m` |
+| Not, not equal | `~x`, `x ~= y` | `!x`, `x != y` |
+| If | `if x > 0 ... elseif ... else ... end` | `if (x > 0) { ... } else if (...) { ... } else { ... }` |
+| For loop | `for i = 1:n ... end` | `for (i in seq_len(n)) { ... }` |
+| While loop | `while h >= 0.01 ... end` | `while (h >= 0.01) { ... }` |
+| Clear everything | `clear; clc; close all` | restart R (Ctrl+Shift+F10 in RStudio) |
+
+The other logical operators are spelled the same in both languages: `&&` and `||` for single conditions, `&` and `|` element by element.
+
+`\(x) x^2` is R's short form of `function(x) x^2`, available since R 4.1. It plays the part of `@(x)`, with one difference: a MATLAB anonymous function takes a snapshot of any workspace variables it uses at the moment you create it, while an R function looks them up each time it runs. Change `g` after defining a function that uses it, and R uses the new value.
+
+The biggest adjustment is the function with several outputs. MATLAB returns them in a bracket, `[m, s] = stats(x)`. An R function returns exactly one object, so you bundle the results in a named list and take them apart with `$`. Here is the mean period and its standard error from the stopwatch readings of @sec-vectors:
+
+```{r}
+period_stats <- function(period_s) {
+  list(
+    mean_s = mean(period_s),
+    se_s   = sd(period_s) / sqrt(length(period_s))
+  )
+}
+
+result <- period_stats(c(2.01, 1.98, 2.05, 1.99, 2.03))
+result$mean_s
+result$se_s
+```
+
+The period is 2.012 ± 0.013 s. The list is the R equivalent of both the multiple-output function and the struct, and every fit in @sec-fitting returns one.
+
+## Arrays and indexing
+
+Both languages count from 1, store matrices column by column, and index with logical vectors. The differences are in the spelling and in a few defaults.
+
+| Task | MATLAB | R |
+|---|---|---|
+| First element | `x(1)` | `x[1]` |
+| Last element | `x(end)` | `x[length(x)]` or `tail(x, 1)` |
+| All but the last | `x(1:end-1)` | `x[-length(x)]` or `head(x, -1)` |
+| Row 2, column 3 | `A(2, :)`, `A(:, 3)` | `A[2, ]`, `A[, 3]` |
+| All elements in one column | `A(:)` | `as.vector(A)` |
+| Positions where true | `find(x > 0)` | `which(x > 0)` |
+| Logical indexing | `x(x > 0)` | `x[x > 0]` |
+| n evenly spaced points | `linspace(0, 1, n)` | `seq(0, 1, length.out = n)` |
+| Fixed step | `0:0.1:1` | `seq(0, 1, by = 0.1)` |
+| 1 to n | `1:n` | `seq_len(n)` |
+| Zeros | `zeros(n, 1)`, `zeros(n, m)` | `numeric(n)`, `matrix(0, nrow = n, ncol = m)` |
+| Ones, identity | `ones(n, m)`, `eye(n)` | `matrix(1, n, m)`, `diag(n)` |
+| Matrix typed by rows | `[1 2; 3 4]` | `matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE)` |
+| Join | `[x, y]`, `[A, B]`, `[A; B]` | `c(x, y)`, `cbind(A, B)`, `rbind(A, B)` |
+| Size | `size(A)`, `size(A, 1)` | `dim(A)`, `nrow(A)` |
+| Number of elements | `numel(A)` | `length(A)` |
+| Repeat | `repmat(x, 1, 3)`, `repmat(A, 2, 2)` | `rep(x, times = 3)`, `kronecker(matrix(1, 2, 2), A)` |
+| Reshape | `reshape(x, 2, 3)` | `matrix(x, nrow = 2, ncol = 3)` |
+| Empty? | `isempty(x)` | `length(x) == 0` |
+
+Two of those rows deserve a warning. MATLAB's `length(A)` is the largest dimension of `A`. R's `length(A)` is the number of elements, MATLAB's `numel()`. And `zeros(5)` in MATLAB is a 5 × 5 matrix, while `numeric(5)` in R is a vector of five zeros.
+
+R also drops dimensions when it can. `A[2, ]` is a plain vector, not a 1 × 3 matrix. Write `A[2, , drop = FALSE]` when you need the row to stay a matrix. @sec-data-structures covers matrices and arrays as data structures in full.
+
+## Operators and linear algebra
+
+| Task | MATLAB | R |
+|---|---|---|
+| Element-by-element product, quotient, power | `x .* y`, `x ./ y`, `x .^ 2` | `x * y`, `x / y`, `x^2` |
+| Matrix product | `A * B` | `A %*% B` |
+| Solve A x = b | `A \ b` | `solve(A, b)` |
+| Inverse, determinant | `inv(A)`, `det(A)` | `solve(A)`, `det(A)` |
+| Transpose | `A.'` | `t(A)` |
+| Conjugate transpose | `A'` | `Conj(t(A))`, or `t(A)` for real A |
+| Dot, cross product | `dot(x, y)`, `cross(x, y)` | `sum(x * y)`, `pracma::cross(x, y)` |
+| Outer product | `x(:) * y(:).'` | `outer(x, y)` |
+| Kronecker product | `kron(A, B)` | `kronecker(A, B)` |
+| Integer division, remainder | `floor(a / b)`, `mod(a, b)` | `a %/% b`, `a %% b` |
+| Complex numbers | `3 + 4i`, `abs`, `angle`, `real`, `imag`, `conj` | `3 + 4i`, `Mod`, `Arg`, `Re`, `Im`, `Conj` |
+
+In MATLAB a forgotten dot turns an element-by-element product into a matrix product. In R the trap runs the other way: `A * B` on two matrices of the same shape silently multiplies element by element, so a forgotten `%*%` gives a matrix of the right size and the wrong numbers.
+
+Here is Kirchhoff's voltage law for a two-loop circuit: a 9 V battery in loop 1, a 5 V battery opposing in loop 2, and resistors of 100 Ω, 220 Ω (shared), and 330 Ω. The loop currents satisfy a 2 × 2 linear system, which MATLAB solves with `I = R \ V`:
+
+```{r}
+resistance_ohm <- matrix(c( 320, -220,
+                           -220,  550), nrow = 2, byrow = TRUE)
+emf_v <- c(9, -5)
+
+current_a <- solve(resistance_ohm, emf_v)
+current_a * 1000                 # mA
+resistance_ohm %*% current_a     # check: gives back the EMFs
+```
+
+The loop currents are 30.2 mA and 3.0 mA. @sec-linear-algebra goes further: conditioning, eigenvalue problems, and decompositions.
+
+## Numerical methods
+
+Every MATLAB numerical workhorse has an R counterpart, either in base R or in a standard package.
+
+| Task | MATLAB | R |
+|---|---|---|
+| ODE, Dormand-Prince 4(5) | `[t, y] = ode45(f, tspan, y0)` | `deSolve::ode(y0, times, func, parms, method = "ode45")` |
+| Root in an interval | `fzero(f, [a b])` | `uniroot(f, c(a, b))$root` |
+| Minimum on an interval | `fminbnd(f, a, b)` | `optimize(f, c(a, b))$minimum` |
+| Minimum, several variables | `fminsearch(f, x0)` | `optim(x0, f)$par` |
+| Integral of a function | `integral(f, a, b)` | `integrate(f, a, b)$value` |
+| Integral of sampled data | `trapz(x, y)` | `pracma::trapz(x, y)` |
+| Linear interpolation | `interp1(x, y, xi)` | `approx(x, y, xout = xi)$y` |
+| Spline interpolation | `interp1(x, y, xi, "spline")` | `spline(x, y, xout = xi)$y` or `splinefun(x, y)(xi)` |
+| Polynomial fit | `p = polyfit(x, y, n)` | `fit <- lm(y ~ poly(x, n, raw = TRUE))` |
+| Evaluate it | `polyval(p, xi)` | `predict(fit, newdata = data.frame(x = xi))` |
+| Nonlinear least squares | `lsqcurvefit(f, p0, x, y)` | `nls(y ~ f(x, a, b), start = list(a = 1, b = 1))` |
+| Eigenvalues and vectors | `[V, D] = eig(A)` | `e <- eigen(A)`, then `e$values`, `e$vectors` |
+| FFT and inverse | `fft(x)`, `ifft(X)` | `fft(x)`, `fft(X, inverse = TRUE) / length(X)` |
+| Uniform, normal random numbers | `rand(n, 1)`, `randn(n, 1)` | `runif(n)`, `rnorm(n)` |
+| Random integers 1 to 6 | `randi(6, n, 1)` | `sample(1:6, n, replace = TRUE)` |
+| Seed | `rng(42)` | `set.seed(42)` |
+| Grid | `[X, Y] = meshgrid(x, y)` | `expand_grid(x = x, y = y)`, or `outer(x, y, f)` (transposed) |
+| Running sum, differences | `cumsum(x)`, `diff(x)` | `cumsum(x)`, `diff(x)` |
+| Sort with index | `[s, i] = sort(x)` | `s <- sort(x)`, `i <- order(x)` |
+| Largest value and its position | `[m, i] = max(x)` | `max(x)`, `which.max(x)` |
+
+The small print:
+
+- `uniroot()` needs an interval on which the function changes sign. There is no one-starting-point form like `fzero(f, x0)`.
+- `optim()` uses Nelder-Mead by default, the same algorithm as `fminsearch`. For a function of one variable it warns you to use `optimize()` instead, and it is right.
+- `polyfit` lists coefficients from the highest power down. `lm()` lists them from the intercept up, and `summary()` or `broom::tidy()` gives each one a standard error directly.
+- `ifft` divides by the number of points. R's `fft(X, inverse = TRUE)` does not, so you divide yourself. The forward transforms agree. @sec-fourier has the conventions in detail.
+- `set.seed(42)` and `rng(42)` both make random numbers repeatable, but they do not make the same numbers.
+- MATLAB's `ode45` defaults are loose (relative tolerance 1e-3), deSolve's are tighter (1e-6). Set both explicitly when you compare results.
+
+@sec-calculus and @sec-odes treat these methods properly.
+
+## Plotting
+
+MATLAB plots imperatively: draw a line, `hold on`, draw another, label the current axes. ggplot2 is declarative: you say which columns map to which visual properties and add layers. The table can only line up the pieces.
+
+| Task | MATLAB | R (ggplot2) |
+|---|---|---|
+| Line | `plot(t, x)` | `ggplot(df, aes(t, x)) + geom_line()` |
+| Points | `plot(t, x, "o")` | `geom_point()` |
+| Error bars | `errorbar(x, y, err)` | `geom_errorbar(aes(ymin = y - err, ymax = y + err))` |
+| Curve of a function | `fplot(@(x) sin(x), [0 2*pi])` | `geom_function(fun = sin)` |
+| Several curves | `hold on` | add layers with `+`, or map `color` to a column |
+| Legend | `legend("data", "fit")` | automatic when `color` is mapped in `aes()` |
+| Panels | `subplot(2, 1, 1)`, or `tiledlayout(2, 1)` and `nexttile` | `facet_wrap()`, or patchwork's `p1 / p2` |
+| Labels | `xlabel("Time (s)")`, `ylabel(...)`, `title(...)` | `labs(x = "Time (s)", y = ..., title = ...)` |
+| Log axes | `semilogy(t, E)`, `loglog(f, P)` | `scale_y_log10()`, `scale_x_log10()` |
+| Axis limits | `xlim([0 5])` | `coord_cartesian(xlim = c(0, 5))` |
+| Save | `exportgraphics(gcf, "fig.pdf")` or `saveas(gcf, "fig.png")` | `ggsave("fig.pdf", width = 6, height = 4)` |
+
+Base R's `plot()`, `lines()`, and `points()` work much like MATLAB's plotting and are fine for a quick look, as @sec-vectors used them. For anything you will show someone, use ggplot2 (@sec-ggplot2, @sec-visualize, @sec-figures).
+
+## Files
+
+| Task | MATLAB | R |
+|---|---|---|
+| Read a CSV file into a table | `T = readtable("data.csv")` | `df <- read_csv("data.csv")` |
+| Write a table | `writetable(T, "out.csv")` | `write_csv(df, "out.csv")` |
+| Read a numeric matrix | `M = readmatrix("data.txt")` | `M <- as.matrix(read.table("data.txt"))` |
+| Read an Excel sheet | `readtable("data.xlsx")` | `readxl::read_excel("data.xlsx")` |
+| Read a MAT file | `S = load("data.mat")` | `S <- R.matlab::readMat("data.mat")` |
+| Write a MAT file | `save("data.mat", "x", "y")` | `R.matlab::writeMat("data.mat", x = x, y = y)` |
+| Save one object in the native format | `save("x.mat", "x")` | `saveRDS(x, "x.rds")`, then `readRDS("x.rds")` |
+
+R has functions called `save()` and `load()` too, but they write and read R's own `.RData` format, not `.mat` files. @sec-import covers reading data of every kind.
+
+## Gotchas that bite
+
+These are the places where MATLAB habits give wrong answers in R. Most of them fail silently, which is why they are worth a section.
+
+**Summaries of a matrix are not column-wise.** Three thermocouples (the columns) are read at four times (the rows):
+
+```{r}
+temp_c <- matrix(c(20.1, 20.3, 20.2, 20.4,
+                   25.0, 25.3, 25.1, 25.2,
+                   30.2, 30.0, 30.4, 30.3), nrow = 4)
+mean(temp_c)
+colMeans(temp_c)
+apply(temp_c, 2, max)
+```
+
+In MATLAB, `mean(T)` returns a row of three column means. In R, `mean()` treats the matrix as one long vector and returns the average of all twelve readings, 25.2 °C, a temperature nobody measured. Use `colMeans()`, `rowMeans()`, `colSums()`, and `rowSums()`, or `apply(x, 2, f)` for any other function (the 2 means columns; 1 means rows). `sum()`, `max()`, `sd()`, `sort()`, and `cumsum()` also treat a matrix as one vector. `diff()` is the exception: on a matrix it differences each column, as MATLAB does.
+
+**Recycling is not implicit expansion.** In MATLAB (since release R2016b), `T - mean(T)` subtracts each column's mean from that column, because the 1 × 3 row of means is expanded down the rows. The natural R translation runs without complaint:
+
+```{r}
+temp_c - colMeans(temp_c)
+```
+
+and is wrong. R has no row vectors. It recycles the three means down the columns in storage order, so the four readings in the first column lose 20.25, 25.15, 30.225, and 20.25 in turn. Twelve is a multiple of three, so there is not even a warning. A vector whose length equals the number of rows does line up with the rows, which matches MATLAB's expansion of a column vector. For anything else, say what you mean with `sweep()`:
+
+```{r}
+sweep(temp_c, 2, colMeans(temp_c))
+```
+
+Now each thermocouple's readings sit within a quarter of a degree of its own mean, which is the answer MATLAB would have given.
+
+**Vectors have no orientation.** MATLAB distinguishes a 1 × 3 row from a 3 × 1 column. An R vector has no dimensions at all, and `%*%` turns it into whichever shape makes the product work:
+
+```{r}
+velocity_m_s <- c(3, 4, 12)
+dim(velocity_m_s)
+velocity_m_s %*% velocity_m_s        # 1 x 1: the speed squared
+velocity_m_s %*% t(velocity_m_s)     # 3 x 3: the outer product
+```
+
+The speed is 13 m/s. When you want a row or a column for sure, make one with `matrix()` or `t()`. When you want the number of elements, use `length()`, because `dim()` of a vector is `NULL`.
+
+**`1:0` is not empty.** In MATLAB, `1:0` is an empty array and `for i = 1:0` does nothing. In R, `1:0` counts down:
+
+```{r}
+n_events <- 0
+for (i in 1:n_events) print(i)
+for (i in seq_len(n_events)) print(i)
+```
+
+The first loop ran twice, with `i` equal to 1 and then 0, for an experiment that recorded no events. The second correctly ran zero times. Write `seq_len(n)` and `seq_along(x)` in loops and the problem never arises.
+
+**There is no `end`.** Inside brackets, R has no keyword for the last index:
+
+```{r}
+x_m <- c(0.12, 0.35, 0.61, 0.90, 1.22)
+x_m[length(x_m)]      # x(end)
+tail(x_m, 2)          # x(end-1:end)
+x_m[-length(x_m)]     # x(1:end-1)
+```
+
+A negative index in R means "leave this one out", so `x_m[-1]` drops the first element. It does not count from the end.
+
+**Both are column-major.** This one works in your favor. Both languages store a matrix column by column, so linear indexing and reshaping agree:
+
+```{r}
+A <- matrix(1:6, nrow = 2)
+A
+A[3]
+as.vector(A)
+```
+
+`reshape(1:6, 2, 3)` in MATLAB fills the same way, `A(3)` is 3 in both, and `A(:)` is `as.vector(A)`. When you type a matrix row by row, as in `[1 2 3; 4 5 6]`, add `byrow = TRUE` to `matrix()`.
+
+**Eigenvalues come largest first.** Three 0.5 kg masses are joined by four 10 N/m springs between two fixed walls. The squared normal-mode frequencies are the eigenvalues of the stiffness matrix divided by the mass:
+
+```{r}
+spring_n_m <- 10
+mass_kg    <- 0.5
+stiffness_n_m <- spring_n_m * matrix(c( 2, -1,  0,
+                                        -1,  2, -1,
+                                         0, -1,  2), nrow = 3, byrow = TRUE)
+
+modes <- eigen(stiffness_n_m / mass_kg)
+sqrt(modes$values)    # rad/s
+```
+
+`eigen()` returns the eigenvalues in decreasing order. MATLAB's `eig` on a real symmetric matrix returns them in increasing order in practice (its documentation promises no order at all), so a translated script that takes "the first mode" gets the highest one instead of the lowest. Sort explicitly, and reorder the eigenvectors (the columns of `$vectors`) to match:
+
+```{r}
+lowest_first <- order(modes$values)
+sqrt(modes$values[lowest_first])
+round(modes$vectors[, lowest_first], 3)
+```
+
+The lowest mode, at 3.42 rad/s, has all three masses moving together. In the middle mode, at 6.32 rad/s, the center mass stands still. In the highest, at 8.26 rad/s, neighbors move in opposite directions. The overall sign of each eigenvector is arbitrary in both languages, so a translated script may show some columns flipped.
+
+**Missing elements are `NA`, not zero.** Assigning past the end of a vector extends it in both languages. MATLAB pads with zeros, R pads with `NA`:
+
+```{r}
+counts <- c(12, 15, 9)
+counts[5] <- 11
+counts
+```
+
+A zero count is a measurement. `NA` admits that nothing was recorded, and `sum()` and `mean()` will refuse to ignore it unless you say `na.rm = TRUE`.
+
+**No automatic complex numbers.** For a damped oscillator, the oscillation frequency is $\omega_d = \sqrt{\omega_0^2 - \gamma^2}$. Damp it hard enough that $\gamma > \omega_0$, and MATLAB quietly returns an imaginary number. R returns `NaN` with a warning, unless the input is already complex:
+
+```{r}
+#| warning: true
+gamma_s      <- 9       # damping rate, 1/s
+omega0_rad_s <- 7.75    # rad/s
+
+sqrt(omega0_rad_s^2 - gamma_s^2)
+sqrt(as.complex(omega0_rad_s^2 - gamma_s^2))
+```
+
+The imaginary "frequency" means there is no oscillation: the overdamped motion is a sum of two decaying exponentials, with rates $\gamma \pm 4.58$, that is 4.42 and 13.58 1/s.
+
+**Loops do not print.** MATLAB prints the result of any statement without a semicolon, even inside a loop. R prints automatically only at the top level, so inside a loop or a function nothing appears unless you call `print()`:
+
+```{r}
+for (i in 1:3) i^2
+for (i in 1:3) print(i^2)
+```
+
+**Floating point is the same in both.** Both languages use the same IEEE double-precision numbers, so the advice from @sec-calculator applies equally:
+
+```{r}
+time_s <- seq(0, 1, by = 0.1)
+which(time_s == 0.3)
+which(abs(time_s - 0.3) < 1e-9)
+```
+
+The fourth time is not exactly 0.3, so the first search finds nothing. Compare with a tolerance, or with `isTRUE(all.equal(a, b))`, in either language.
+
+::: {.callout-warning title="Compare before you trust"}
+Every gotcha in this section that gives a wrong number does so without an error. When you translate a script, run both versions on the same input and compare the outputs before you trust the translation.
+:::
+
+## A worked translation: the damped oscillator
+
+Here is a short, typical MATLAB script. It integrates the damped harmonic oscillator $m\ddot{x} + b\dot{x} + kx = 0$ with `ode45`, plots the position and the energy in two panels, and prints how much energy is left after 20 s.
+
+```matlab
+% Damped harmonic oscillator: m x'' + b x' + k x = 0
+m = 0.200;      % kg
+k = 12.0;       % N/m
+b = 0.032;      % kg/s, so gamma = b/(2m) = 0.08 1/s
+
+rhs = @(t, y) [y(2); -(b*y(2) + k*y(1))/m];
+
+tspan = 0:0.02:20;          % output times, s
+y0 = [0.080; 0];            % 8 cm from equilibrium, at rest
+opts = odeset("RelTol", 1e-8, "AbsTol", 1e-10);
+[t, y] = ode45(rhs, tspan, y0, opts);
+
+x = y(:, 1);
+v = y(:, 2);
+E = 0.5*m*v.^2 + 0.5*k*x.^2;
+
+tiledlayout(2, 1)
+nexttile
+plot(t, x)
+xlabel("Time (s)"); ylabel("Position (m)")
+nexttile
+semilogy(t, E)
+xlabel("Time (s)"); ylabel("Energy (J)")
+
+fprintf("E(20 s)/E(0) = %.4f\n", E(end)/E(1))
+```
+
+The R version, with deSolve's `ode()` standing in for `ode45`:
+
+```{r}
+m_kg   <- 0.200     # kg
+k_n_m  <- 12.0      # N/m
+b_kg_s <- 0.032     # kg/s, so gamma = b / 2m = 0.08 1/s
+
+rhs <- function(t, y, parms) {
+  list(c(y[2], -(b_kg_s * y[2] + k_n_m * y[1]) / m_kg))
+}
+
+times_s <- seq(0, 20, by = 0.02)
+y0 <- c(x = 0.080, v = 0)     # 8 cm from equilibrium, at rest
+
+sol <- ode(y0, times_s, rhs, parms = NULL, method = "ode45",
+           rtol = 1e-8, atol = 1e-10)
+
+ringdown <- as.data.frame(sol) |>
+  as_tibble() |>
+  rename(time_s = time, x_m = x, v_m_s = v) |>
+  mutate(energy_j = 0.5 * m_kg * v_m_s^2 + 0.5 * k_n_m * x_m^2)
+
+ringdown
+```
+
+```{r}
+#| label: fig-matlab-ringdown
+#| fig-cap: "The damped oscillator from the translated script: position (top) and total energy on a log scale (bottom)."
+#| fig-alt: "Two stacked panels. Top: position oscillating about zero with an amplitude that shrinks from 0.08 m to about 0.016 m over 20 seconds. Bottom: energy on a log axis falling along a straight line from about 0.04 J to about 0.0016 J."
+#| fig-width: 6
+#| fig-height: 4.5
+p_x <- ggplot(ringdown, aes(time_s, x_m)) +
+  geom_line(linewidth = 0.3) +
+  labs(x = "Time (s)", y = "Position (m)")
+
+p_e <- ggplot(ringdown, aes(time_s, energy_j)) +
+  geom_line() +
+  scale_y_log10() +
+  labs(x = "Time (s)", y = "Energy (J)")
+
+p_x / p_e
+```
+
+```{r}
+cat(sprintf("E(20 s)/E(0) = %.4f\n",
+            last(ringdown$energy_j) / first(ringdown$energy_j)))
+```
+
+@fig-matlab-ringdown is the MATLAB figure, panel for panel. Line by line:
+
+- The anonymous function `@(t, y)` becomes an R function of `(t, y, parms)` that returns a list holding the vector of derivatives. That signature is deSolve's convention, and `parms` is where the constants belong once the script grows into something you reuse (@sec-odes does it that way). Here, as in the MATLAB script, they come from the workspace.
+- `tspan = 0:0.02:20` becomes `seq(0, 20, by = 0.02)`. `ode()` always reports the solution at the times you give it, as `ode45` does when `tspan` has more than two elements.
+- `odeset` becomes the `rtol` and `atol` arguments. `method = "ode45"` selects the same Dormand-Prince 4(5) pair that MATLAB uses. Without it, `ode()` uses `lsoda`, which switches automatically between stiff and nonstiff methods.
+- `y(:, 1)` becomes a named column. Naming the initial state, `c(x = 0.080, v = 0)`, names the output columns, and `rename()` adds the units.
+- `.^` becomes `^`, `tiledlayout` and `nexttile` become patchwork's `/`, `semilogy` becomes `scale_y_log10()`, and `E(end)/E(1)` becomes `last()` over `first()`.
+
+On a log scale the energy falls along a straight line, because on average it decays as $e^{-2\gamma t}$. After 20 s that predicts $e^{-3.2} = 0.0408$, and the script finds 0.0412. The 1% difference is real physics, not numerical error: the damping force drains energy only while the mass is moving, so the decay comes in small steps, two per cycle, and where the run stops within a cycle matters at that level. The exact solution for release from rest is $x(t) = x_0 e^{-\gamma t}\left[\cos\omega_d t + (\gamma/\omega_d)\sin\omega_d t\right]$, which gives a direct check on the numerical one:
+
+```{r}
+gamma_s <- b_kg_s / (2 * m_kg)                  # 1/s
+omega_d_rad_s <- sqrt(k_n_m / m_kg - gamma_s^2)
+
+exact_m <- with(ringdown,
+  0.080 * exp(-gamma_s * time_s) *
+    (cos(omega_d_rad_s * time_s) +
+       gamma_s / omega_d_rad_s * sin(omega_d_rad_s * time_s))
+)
+max(abs(ringdown$x_m - exact_m))
+```
+
+The largest error over the whole run is about 5 × 10⁻⁸ m, a twentieth of a micrometer. The translation is faithful and the integrator is accurate.
+
+## Working together
+
+You do not have to choose. Research groups mix the two all the time, and three tools help.
+
+**MAT files.** The R.matlab package reads and writes MATLAB's `.mat` format. Suppose a MATLAB-using lab partner wants the ringdown and the stiffness matrix. Write them to a file (a temporary one here), then read the file back as you would read one your partner sent:
+
+```{r}
+mat_file <- tempfile(fileext = ".mat")
+
+R.matlab::writeMat(mat_file,
+                   time_s = ringdown$time_s,
+                   x_m    = ringdown$x_m,
+                   stiffness_n_m = stiffness_n_m)
+
+from_mat <- R.matlab::readMat(mat_file)
+names(from_mat)
+```
+
+The names came back with dots: by default, `readMat()` converts every underscore in a MATLAB name to a dot. Turn that off with `fixNames = FALSE`:
+
+```{r}
+from_mat <- R.matlab::readMat(mat_file, fixNames = FALSE)
+names(from_mat)
+dim(from_mat$stiffness_n_m)
+all.equal(as.vector(from_mat$x_m), ringdown$x_m)
+```
+
+The matrix keeps its shape. A vector arrives as an array with one dimension, which `as.vector()` turns into a plain vector, and the values survive the round trip exactly. On the MATLAB side, `S = load("ringdown.mat")` gives a struct with fields `S.time_s`, `S.x_m`, and `S.stiffness_n_m`, and R's vectors arrive as column vectors.
+
+Use `R.matlab::` rather than `library(R.matlab)`: attaching the package masks two base R functions, `getOption()` and `isOpen()`. `writeMat()` writes uncompressed version 5 MAT files, which any recent MATLAB reads. `readMat()` reads versions 4 and 5, including the compressed files MATLAB writes by default. It cannot read files saved with `-v7.3`, which are HDF5 files in disguise. Ask your partner to save with `save("data.mat", "x", "-v7")`, or read the file with an HDF5 package such as hdf5r. For tables, CSV and Parquet (@sec-import) are simpler than either.
+
+**Running MATLAB from R, and R from MATLAB.** If MATLAB is installed, R can run a script non-interactively through the system shell, wait for it, and pick up the files it writes:
+
+```{r}
+#| eval: false
+# Runs oscillator.m from the working directory, then exits MATLAB
+system2("matlab", args = c("-batch", "oscillator"))
+```
+
+The matlabr package wraps the same idea in `run_matlab_script()` and `run_matlab_code()`. In the other direction, MATLAB's `system("Rscript analysis.R")` runs an R script. Either way the pattern is the same: one language writes input files, the other runs and writes output files. It is unglamorous, and it works.
+
+**pracma: MATLAB's names in R.** The pracma package provides hundreds of functions for numerical analysis and linear algebra, using MATLAB's names wherever it can. It is the quickest way to get a translated script running, and it is useful in its own right for functions base R lacks, such as `trapz()`. A cart rolls down an incline, and its speed is logged every 0.25 s:
+
+```{r}
+time_s    <- pracma::linspace(0, 2, 9)
+speed_m_s <- 0.5 + 1.2 * time_s           # v0 = 0.5 m/s, a = 1.2 m/s^2
+
+pracma::trapz(time_s, speed_m_s)          # distance traveled, m
+position_m <- pracma::cumtrapz(time_s, speed_m_s)
+pracma::interp1(time_s, as.vector(position_m), 1.1)
+pracma::fzero(\(t) 0.5 * t + 0.6 * t^2 - 1, 1)$x
+```
+
+The cart covers 3.4 m in 2 s, the trapezoid rule being exact for a speed that rises linearly. Linear interpolation between samples puts it 1.285 m down the slope at 1.1 s, against an exact 1.276 m, and `fzero()`, which accepts a single starting point as MATLAB's does, finds that it passes the 1 m mark at 0.94 s. `cumtrapz()` returns a one-column matrix, which is why `as.vector()` appears.
+
+`pracma::polyfit()` returns coefficients highest power first, as MATLAB's does. `lm()` returns the same numbers in the opposite order:
+
+```{r}
+pracma::polyfit(time_s, as.vector(position_m), 2)
+coef(lm(as.vector(position_m) ~ poly(time_s, 2, raw = TRUE)))
+```
+
+The constant term is zero to rounding error, the linear one is the initial speed, 0.5 m/s, and the quadratic one is $a/2 = 0.6$ m/s², so the acceleration is 1.2 m/s², as it was built to be.
+
+`pracma::meshgrid(x, y)` returns, as a list, the same two matrices `X` and `Y` that MATLAB's `[X, Y] = meshgrid(x, y)` does, so grid code carries over line for line. Here is the potential energy $U = \tfrac12(k_x x^2 + k_y y^2)$ of a mass held by springs of 2 N/m along $x$ and 8 N/m along $y$, on a coarse grid:
+
+```{r}
+grid_m <- pracma::meshgrid(c(-0.1, 0, 0.1), c(-0.05, 0, 0.05))
+0.5 * (2 * grid_m$X^2 + 8 * grid_m$Y^2)    # J; x across, y down
+```
+
+The energy is 0.01 J both at $x = \pm 0.1$ m and at $y = \pm 0.05$ m: the stiffer direction reaches the same energy at half the displacement, so the equipotentials are ellipses twice as long as they are wide. Idiomatic R builds such a matrix with `outer(x, y, f)`, which puts $x$ down the rows: the transpose of MATLAB's layout.
+
+::: {.callout-tip title="Translate the idea, not the syntax"}
+pracma gets old code running quickly, but code written with MATLAB's names stays MATLAB code in R syntax. Once a translated script works, rewrite its hot spots in ordinary R: vectors instead of preallocated loops, a tibble instead of parallel arrays, ggplot2 instead of plot calls. The result is shorter and easier for the next R user to read.
+:::
+
+## When to use which
+
+Use MATLAB when the tool you need lives there: Simulink for block-diagram simulation, the Control System and Signal Processing toolboxes, instrument setups whose vendors ship MATLAB drivers and examples, a research group's decade of existing code, or a course that requires it. Engineers you collaborate with will often speak it.
+
+Use R when the work is statistics and data: fits that report honest uncertainties, data wrangling with dplyr, graphics with ggplot2, and reports with Quarto that rebuild themselves from raw data. It is also the choice when cost and access matter, which after graduation they usually do.
+
+Most physicists who know both use each for what it does best, and pass files between them. Python, the third language you will meet in physics, gets the same treatment in @sec-python. First, @sec-mathematica turns to the tool on the other side of the numerical-symbolic divide.
+
+## Exercises
+
+1. Translate this MATLAB snippet to R and check the peak height against $v_0^2/2g$: `t = linspace(0, 2.5, 251); y = 12*t - 4.9*t.^2; [ymax, i] = max(y); fprintf("%.3f m at %.2f s\n", ymax, t(i))`.
+2. A MATLAB script removes each sensor's offset from a data matrix with one column per sensor using `X = X - mean(X)`. Write two R versions, one with `sweep()` and one with `scale(X, scale = FALSE)`, and check that they agree on `temp_c`. Then explain, element by element, what `temp_c - colMeans(temp_c)` computed instead.
+3. A MATLAB loop over detector hits reads `for k = 1:numel(hits) ... end`. Translate it with `1:length(hits)`, run it on `hits <- numeric(0)`, and explain what goes wrong. Fix it two ways.
+4. Extend the normal-mode example to four 0.5 kg masses and five 10 N/m springs. Translate `[V, D] = eig(K/m); [w2, idx] = sort(diag(D)); V = V(:, idx);` into R, and print the four frequencies in hertz, lowest first, with their mode shapes.
+5. In dimensionless units, the even bound states of a finite square well satisfy $z \tan z = \sqrt{z_0^2 - z^2}$. A MATLAB script finds the ground state for $z_0 = 4$ with `fzero(@(z) z.*tan(z) - sqrt(16 - z.^2), [0.5 1.5])`. Translate it with `uniroot()` and report the energy as a fraction of the well depth, $(z/z_0)^2$.
+6. Write `temp_c` and a vector of the four reading times to a `.mat` file in `tempdir()` with `R.matlab::writeMat()`, read it back, and confirm with `identical()` or `all.equal()` that nothing changed. What do you have to do about the names and the shape of the time vector?
+7. Translate a MATLAB script from one of your own courses: a lab analysis or a homework simulation. If you have MATLAB access, run both versions on the same input and compare the printed results to six significant figures. Then rewrite the R version once more without pracma.

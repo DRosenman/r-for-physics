@@ -1,0 +1,11 @@
+# R and Other Tools {.unnumbered}
+
+Many physics students meet R after another tool: MATLAB in an engineering or lab course, Mathematica in a mathematical methods course, Python in a computational physics course. Most working physicists end up using more than one. These chapters are for readers who already know one of the others and want to get productive in R quickly, without unlearning what they know.
+
+Each chapter explains the difference in philosophy, gives side-by-side tables that translate common tasks, demonstrates the differences that cause bugs, translates a complete short script, and shows how to use the two tools together. Each also says, honestly, when the other tool is the better choice.
+
+- @sec-matlab: for users of MATLAB.
+- @sec-mathematica: for users of Mathematica, including the symbolic algebra R can do.
+- @sec-python: for users of NumPy, SciPy, pandas, and matplotlib.
+
+You can read the chapter for your old tool early, alongside Part I.

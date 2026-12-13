@@ -1,0 +1,534 @@
+# R for Python Users {#sec-python}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Python is the most common programming language in physics. Computational physics courses teach it, astronomers live in it, and particle physicists, cosmologists, and machine-learning researchers increasingly work in it. If Python is your first language, R will look familiar and behave strangely: the same ideas (vectors, data frames, functions, packages) with different defaults, a different way of counting, and a few rules that are the exact opposite of Python's.
+
+This chapter is the translation guide. It compares the two ecosystems honestly, gives Rosetta-stone tables for the language, NumPy and SciPy, pandas, and matplotlib, demonstrates the gotchas that catch Python programmers, translates a complete `curve_fit` script into R, and shows how to use the two languages together. It assumes Part I, especially @sec-vectors, @sec-dplyr, and @sec-fitting.
+
+## Prerequisites
+
+The chapter uses the tidyverse, broom for fit results, and arrow for exchanging data with Python. glue, used once, arrives with the tidyverse. The reticulate package, which runs Python from R, needs Python itself as well, so its examples are shown but not run; install it when you want it.
+
+```{r}
+#| eval: false
+install.packages("arrow")
+```
+
+```{r}
+library(tidyverse)
+library(broom)
+library(arrow)
+```
+
+## Two ecosystems
+
+Python is a general-purpose language that happens to be excellent for science. The same language runs web servers, controls telescopes, and trains neural networks. Its scientific stack is a set of packages: NumPy for arrays, SciPy for numerical methods, pandas for tables, matplotlib for plots, and Jupyter for notebooks. On top of those sit the field-specific libraries that make Python dominant in much of physics: astropy for astronomy, the machine-learning frameworks, and the simulation and analysis codes of many large collaborations.
+
+R is a language for data analysis that happens to be a complete programming language. Vectors, data frames, missing values, and statistical models are built in rather than added on, which is why fitting a model and reading off the standard errors takes one line. The tidyverse gives it a consistent grammar for transforming data, ggplot2 is one of the best plotting systems in any language, and Quarto turns an analysis into a report that rebuilds itself.
+
+The overlap is large and growing. NumPy's arrays do what R's vectors do, pandas was modeled on R's data frame, and Python's plotnine is a port of ggplot2. Many physicists use both: Python for the simulation or the instrument, R for the statistics and the figures. Nothing in this chapter asks you to give up Python.
+
+## The language side by side
+
+The first difference you will hit is counting. Python counts from 0 and its slices leave out the end; R counts from 1 and its ranges include the end. Negative indices count from the end in Python and remove elements in R.
+
+| Task | Python | R |
+|---|---|---|
+| First element | `x[0]` | `x[1]` |
+| Last element | `x[-1]` | `x[length(x)]` or `tail(x, 1)` |
+| Second and third | `x[1:3]` | `x[2:3]` |
+| First three | `x[:3]` | `x[1:3]` or `head(x, 3)` |
+| Drop the first | `x[1:]` | `x[-1]` |
+| Every other element | `x[::2]` | `x[seq(1, length(x), by = 2)]` |
+| Length | `len(x)` | `length(x)` |
+| 0 to n − 1, or 1 to n | `range(n)`, `range(1, n + 1)` | `seq_len(n) - 1`, `seq_len(n)` |
+| List of mixed things | `[1, "Cs-137", 2.5]` | `list(1, "Cs-137", 2.5)` |
+| Array of numbers | `np.array([1.2, 3.4])` | `c(1.2, 3.4)` |
+| Dictionary | `{"mass_kg": 0.2, "k_n_m": 12.0}` | `list(mass_kg = 0.2, k_n_m = 12.0)` |
+| Look up a key | `d["k_n_m"]` | `l$k_n_m` or `l[["k_n_m"]]` |
+| Nothing | `None` | `NULL` |
+| Not a number, missing | `np.nan` | `NaN`, and `NA` for missing |
+| Booleans | `True`, `False`, `and`, `not` | `TRUE`, `FALSE`, `&&`, `!` |
+| Power, floor division, remainder | `x**2`, `a // b`, `a % b` | `x^2`, `a %/% b`, `a %% b` |
+| Comprehension | `[0.5 * m * v**2 for v in speeds]` | `0.5 * m * speeds^2` |
+| Apply a function to each | `[f(v) for v in x]` | `purrr::map_dbl(x, f)` or `sapply(x, f)` |
+| Function | `def f(x): return x**2` | `f <- function(x) x^2` |
+| Lambda | `lambda x: x**2` | `\(x) x^2` |
+| Loop with an index | `for i, v in enumerate(x):` | `for (i in seq_along(x)) { v <- x[i] }` |
+| Check a condition | `assert x > 0` | `stopifnot(x > 0)` |
+| Catch an error | `try: ... except ...:` | `tryCatch(..., error = \(e) ...)` |
+| Use a package | `import numpy as np` | `library(deSolve)`, or `pkg::fun()` without attaching |
+| Format a number | `f"g = {g:.2f} m/s²"` | `sprintf("g = %.2f m/s²", g)` |
+
+Python's `or` is R's `||` for single values, and NumPy's element-by-element `&` and `|` are R's `&` and `|`. `\(x) x^2` is R's short form of `function(x) x^2`, available since R 4.1; it is the closest thing R has to `lambda`.
+
+The comprehension row is the deepest difference. In Python you loop, or write a comprehension, unless you have a NumPy array. In R everything numeric is already an array, so arithmetic on a whole vector is the normal case:
+
+```{r}
+mass_kg <- 0.145                         # a baseball
+speeds_m_s <- c(20, 30, 40)
+0.5 * mass_kg * speeds_m_s^2             # J
+purrr::map_dbl(speeds_m_s, \(v) 0.5 * mass_kg * v^2)
+```
+
+Both lines give the kinetic energies, 29, 65, and 116 J. Use the first. `map_dbl()` is for functions that cannot take a vector, and @sec-iteration covers it.
+
+A Python dictionary becomes a named list, which is also how R functions return several results:
+
+```{r}
+oscillator_params <- list(mass_kg = 0.200, k_n_m = 12.0)
+oscillator_params$k_n_m
+names(oscillator_params)
+sqrt(oscillator_params$k_n_m / oscillator_params$mass_kg)   # rad/s
+```
+
+For f-strings, `sprintf()` uses C-style format codes, the ones Python's `%` operator used before f-strings, and `glue::glue()` substitutes R expressions between braces, as an f-string does:
+
+```{r}
+g_m_s2 <- 9.8196
+sprintf("g = %.2f m/s²", g_m_s2)
+glue::glue("g = {round(g_m_s2, 2)} m/s²")
+```
+
+glue has no format specification after a colon; put a `round()` or `format()` call inside the braces instead. @sec-strings has the details.
+
+## NumPy and SciPy
+
+NumPy's array is R's vector, and most NumPy functions have a base R counterpart under a slightly different name. SciPy's routines map onto base R and a few packages.
+
+| Task | NumPy / SciPy | R |
+|---|---|---|
+| n points from a to b | `np.linspace(0, 1, 5)` | `seq(0, 1, length.out = 5)` |
+| Fixed step | `np.arange(0, 1, 0.1)` (stops before 1) | `seq(0, 0.9, by = 0.1)` |
+| Zeros | `np.zeros(5)`, `np.zeros((2, 3))` | `numeric(5)`, `matrix(0, nrow = 2, ncol = 3)` |
+| Identity | `np.eye(3)` | `diag(3)` |
+| Matrix product | `A @ B` | `A %*% B` |
+| Element-by-element product | `A * B` | `A * B` |
+| Transpose | `A.T` | `t(A)` |
+| Column sums, overall mean | `A.sum(axis=0)`, `A.mean()` | `colSums(A)`, `mean(A)` |
+| Standard deviation | `np.std(x, ddof=1)` | `sd(x)` |
+| Solve A x = b | `np.linalg.solve(A, b)` | `solve(A, b)` |
+| Eigenvalues | `np.linalg.eig(A)` | `eigen(A)` |
+| Symmetric eigenproblem | `np.linalg.eigh(A)` (ascending) | `eigen(A, symmetric = TRUE)` (descending) |
+| Interpolate | `np.interp(xi, x, y)` | `approx(x, y, xout = xi)$y` |
+| Integral of a function | `integrate.quad(f, 0, np.inf)` | `integrate(f, 0, Inf)` |
+| ODE | `integrate.solve_ivp(f, (0, 20), y0, t_eval=t)` | `deSolve::ode(y0, t, func, parms)` |
+| Root in an interval | `optimize.brentq(f, a, b)` | `uniroot(f, c(a, b))$root` |
+| Minimum on an interval | `optimize.minimize_scalar(f, bounds=(a, b), method="bounded")` | `optimize(f, c(a, b))` |
+| Minimum, several variables | `optimize.minimize(f, x0)` | `optim(x0, f, method = "BFGS")` |
+| Nonlinear fit | `popt, pcov = optimize.curve_fit(model, x, y, p0=p0)` | `fit <- nls(y ~ model, start = list(...))` |
+| Fit uncertainties | `np.sqrt(np.diag(pcov))` | `tidy(fit)$std.error` or `sqrt(diag(vcov(fit)))` |
+| FFT | `np.fft.fft(x)` | `fft(x)` |
+| Inverse FFT | `np.fft.ifft(X)` | `fft(X, inverse = TRUE) / length(X)` |
+| Frequencies of the bins | `np.fft.fftfreq(n, d=dt)` | `k <- 0:(n - 1)`, then `ifelse(k < n / 2, k, k - n) / (n * dt)` |
+| Frequencies, one-sided | `np.fft.rfftfreq(n, d=dt)` | `(0:(n %/% 2)) / (n * dt)` |
+| Random generator with a seed | `rng = np.random.default_rng(42)` | `set.seed(42)` |
+| Normal, uniform, Poisson | `rng.normal(0, 1, 100)`, `rng.uniform(0, 1, 100)`, `rng.poisson(5, 100)` | `rnorm(100, mean = 0, sd = 1)`, `runif(100)`, `rpois(100, lambda = 5)` |
+| Grid | `np.meshgrid(x, y)` | `expand_grid(x = x, y = y)`, or `outer(x, y, f)` (transposed) |
+
+The small print:
+
+- `np.interp` takes the new points first; `approx()` takes them last, as `xout`.
+- `optimize.minimize` defaults to BFGS; `optim()` defaults to Nelder-Mead, so ask for BFGS to match.
+- With no `sigma`, `curve_fit` scales its covariance matrix by the residual variance, exactly as `nls()` does, so the uncertainties agree. @sec-least-squares explains when you want the other kind.
+- The forward FFTs agree. NumPy's `ifft` divides by n and R's inverse does not (@sec-fourier).
+- `set.seed(42)` and `default_rng(42)` both make random numbers repeatable, but not the same random numbers. R has one global generator rather than generator objects. @sec-probability covers it.
+
+## pandas and dplyr
+
+dplyr's verbs map onto pandas methods almost one for one. The main difference is style: pandas chains methods with a dot, dplyr chains functions with the pipe, `|>`.
+
+| Task | pandas | dplyr and tidyr |
+|---|---|---|
+| Read a CSV file | `pd.read_csv("data/pendulum.csv")` | `read_csv("data/pendulum.csv")` |
+| Look at it | `df.head()`, `df.info()`, `df.describe()` | print it, `glimpse(df)`, `summary(df)` |
+| One column | `df["length_m"]` | `df$length_m` |
+| Keep rows | `df[df.length_m > 0.5]` or `df.query("length_m > 0.5")` | `filter(df, length_m > 0.5)` |
+| Keep columns | `df[["length_m", "time_10_s"]]` | `select(df, length_m, time_10_s)` |
+| New column | `df.assign(period_s=df.time_10_s / 10)` | `mutate(df, period_s = time_10_s / 10)` |
+| Sort | `df.sort_values("length_m")` | `arrange(df, length_m)` |
+| Group and summarize | `df.groupby("length_m").agg(mean_t=("time_10_s", "mean"))` | `summarise(df, mean_t = mean(time_10_s), .by = length_m)` |
+| Count per group | `df.groupby("trial").size()` | `count(df, trial)` |
+| Join | `pd.merge(a, b, on="length_m", how="left")` | `left_join(a, b, by = "length_m")` |
+| Wide to long | `df.melt(id_vars="length_m")` | `pivot_longer(df, -length_m)` |
+| Long to wide | `df.pivot(index="length_m", columns="trial", values="time_10_s")` | `pivot_wider(df, names_from = trial, values_from = time_10_s)` |
+| Write a CSV file | `df.to_csv("out.csv", index=False)` | `write_csv(df, "out.csv")` |
+
+Here is the pendulum summary from @sec-dplyr as a pandas user would write it:
+
+```python
+import pandas as pd
+
+pendulum_summary = (
+    pd.read_csv("data/pendulum.csv")
+    .assign(period_s=lambda d: d.time_10_s / 10)
+    .groupby("length_m", as_index=False)
+    .agg(period_s=("period_s", "mean"),
+         period_sd=("period_s", "std"),
+         n=("period_s", "count"))
+)
+```
+
+and in dplyr:
+
+```{r}
+pendulum_summary <- read_csv("data/pendulum.csv", show_col_types = FALSE) |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(
+    period_sd = sd(period_s),
+    n         = n(),
+    period_s  = mean(period_s),
+    .by = length_m
+  )
+
+pendulum_summary
+```
+
+The shapes match line for line. Two details differ. pandas' `std` divides by n − 1, like R's `sd()`, so the numbers agree. And each pandas aggregation sees the original column, while each `summarise()` expression sees the ones before it. That is why `period_sd` comes first here: once `period_s` has been replaced by its mean, its standard deviation would be `NA`, the trap @sec-dplyr warns about. @sec-transform and @sec-tidy-data go further.
+
+## matplotlib and ggplot2
+
+matplotlib draws: create axes, plot on them, label them. ggplot2 describes: map columns to aesthetics, add layers. The pieces line up like this.
+
+| Task | matplotlib | ggplot2 |
+|---|---|---|
+| Line | `ax.plot(t, x)` | `ggplot(df, aes(t, x)) + geom_line()` |
+| Points | `ax.plot(t, x, "o")` or `ax.scatter(t, x)` | `geom_point()` |
+| Error bars | `ax.errorbar(x, y, yerr=err, fmt="o")` | `geom_errorbar(aes(ymin = y - err, ymax = y + err))` and `geom_point()` |
+| Histogram | `ax.hist(x, bins=30)` | `geom_histogram(bins = 30)` |
+| Labels | `ax.set_xlabel("Time (s)")` | `labs(x = "Time (s)")` |
+| Log axis | `ax.set_yscale("log")` | `scale_y_log10()` |
+| Axis limits | `ax.set_xlim(0, 4)` | `coord_cartesian(xlim = c(0, 4))` |
+| Legend | `label="fit"` and `ax.legend()` | automatic when `color` is mapped in `aes()` |
+| Panels | `fig, axs = plt.subplots(2, 1)` | `facet_wrap()`, or patchwork's `p1 / p2` |
+| Save | `fig.savefig("fig.pdf")` | `ggsave("fig.pdf", width = 6, height = 4)` |
+
+If you have used plotnine, or seaborn's objects interface, ggplot2 will feel natural: both borrow its grammar. @sec-ggplot2, @sec-visualize, and @sec-figures cover it.
+
+## Tools
+
+| Task | Python | R |
+|---|---|---|
+| Notebook or report | Jupyter notebook (`.ipynb`) | Quarto document (`.qmd`) |
+| Editor | JupyterLab, VS Code, Spyder, PyCharm | RStudio, VS Code, Positron |
+| Install a package | `pip install numpy` or `conda install numpy` | `install.packages("deSolve")` |
+| Per-project environment | venv or conda, with `requirements.txt` | renv: `renv::init()`, `renv::snapshot()`, `renv::restore()` |
+| Run a script | `python analysis.py` | `Rscript analysis.R` |
+| Help | `help(np.linspace)` | `?seq` |
+
+The notebook row hides a real difference. A Jupyter notebook stores code and outputs together, and its cells can be run in any order, so the outputs you see may not come from a top-to-bottom run. A Quarto document is plain text, and every render runs it from the top in a fresh session, so what you see is what the code produces. Jupyter can run R through the IRkernel, and Quarto can render `.ipynb` files, so neither tool locks you in. @sec-workflow covers renv and reproducible projects.
+
+## Gotchas that bite
+
+These are the places where Python habits go wrong in R. The worst of them fail without an error.
+
+**Counting starts at 1, and `x[0]` is not an error.** Here are the first five counts from the Geiger counter in `data/decay.csv`:
+
+```{r}
+decay <- read_csv("data/decay.csv", show_col_types = FALSE)
+counts <- head(decay$counts, 5)
+counts
+counts[1]
+counts[0]
+```
+
+`counts[0]` returns an empty vector, silently. A translated loop that still starts at 0 loses its first element without complaint.
+
+**Negative indices remove.** In Python, `x[-1]` is the last element. In R it is everything except the first:
+
+```{r}
+counts[-1]
+counts[length(counts)]
+tail(counts, 2)
+```
+
+**Ranges include both ends.** `range(1, 5)` stops at 4 and `np.arange(0, 1, 0.25)` stops at 0.75. R's ranges stop where they say:
+
+```{r}
+1:5
+seq(0, 1, by = 0.25)
+```
+
+**`1:0` counts down.** In Python `range(1, 1)` is empty. In R, `1:n` with `n` equal to 0 is the vector `1, 0`, so a loop over it runs twice:
+
+```{r}
+n_peaks <- 0
+1:n_peaks
+seq_len(n_peaks)
+```
+
+Use `seq_len(n)` and `seq_along(x)` for loops, and an empty case stays empty.
+
+**No aliasing.** In Python, `b = a` makes two names for one list or array, and changing an element of `b` changes `a`. R copies on modify: change one and the other is untouched. Here is the energy calibration of the gamma spectrometer in `data/gamma.csv`, an offset in keV and a gain in keV per channel:
+
+```{r}
+calibration <- c(offset_kev = 5, gain_kev = 1.45)
+trial <- calibration
+trial["gain_kev"] <- 1.50
+calibration
+```
+
+Functions work the same way. A function cannot change the caller's vector; it changes a copy and must return it:
+
+```{r}
+zero_offset <- function(cal) {
+  cal["offset_kev"] <- 0
+  cal
+}
+new_calibration <- zero_offset(calibration)
+calibration
+new_calibration
+```
+
+If you want the change, assign the result. This rules out a whole class of Python bugs: an ordinary R object (a vector, a list, a data frame) is never changed behind your back.
+
+**Operators.** R accepts `**` as a synonym for `^`, although R code rarely uses it. Floor division and remainder are `%/%` and `%%`. As with Python's `//` and `%`, the division rounds toward minus infinity and the remainder takes the sign of the divisor:
+
+```{r}
+2**10
+200 %/% 60      # whole minutes in 200 s
+200 %% 60       # seconds left over
+-7 %/% 2
+```
+
+**`TRUE` and `FALSE`, in capitals.** `True` is an error in R. R also accepts `T` and `F` as abbreviations, but they are ordinary variables that can be overwritten, so write the words out.
+
+**`&&` is Python's `and`; `&` is NumPy's `&`.** `&&` and `||` take single `TRUE` or `FALSE` values, for `if` statements. `&` and `|` work element by element, for vectors and for `filter()`. Since R 4.3, giving `&&` a vector is an error, much as Python refuses to take the truth value of a NumPy array:
+
+```{r}
+#| error: true
+high <- counts > 1100
+high & TRUE
+high && TRUE
+```
+
+**`+` does not join strings.** Use `paste0()`, or `paste()` to put spaces in between:
+
+```{r}
+#| error: true
+"Cs-" + "137"
+paste0("Cs-", 137)
+```
+
+**`NA` is not `NaN`, and `NULL` is not `None`.** pandas uses `NaN` to mark missing data. R has a separate `NA` for "not recorded", which spreads through arithmetic, and keeps `NaN` for undefined results like 0/0. `NULL` is the absence of an object, and it vanishes when you combine it with anything:
+
+```{r}
+mean(c(1191, NA, 1065))
+mean(c(1191, NA, 1065), na.rm = TRUE)
+0 / 0
+is.na(NaN)
+c(1191, NULL, 1065)
+```
+
+**`sd()` is not `np.std()`.** NumPy's `std` divides by n by default, R's `sd()` by n − 1, the sample standard deviation every lab report wants:
+
+```{r}
+period_s <- c(2.01, 1.98, 2.05, 1.99, 2.03)
+sd(period_s)                                  # divides by n - 1
+sqrt(mean((period_s - mean(period_s))^2))     # np.std(period_s)
+```
+
+For five readings the two differ by about 11%, a factor of $\sqrt{4/5}$. pandas' `std()` divides by n − 1, like R, so pandas and NumPy disagree with each other.
+
+::: {.callout-warning title="Test the translation"}
+Most of these gotchas give a plausible wrong answer rather than an error. When you port a script, run the Python and R versions on the same input and compare the numbers before you trust the port.
+:::
+
+## A worked translation: fitting a damped oscillation
+
+An ultrasonic motion sensor logged a mass on a spring at 50 Hz for 20 s; the file is `data/oscillator.csv`. The motion should be a damped cosine about an equilibrium position,
+
+$$
+x(t) = x_0 + A\,e^{-\gamma t}\cos(\omega_d t + \phi),
+$$
+
+and a fit gives the damping rate $\gamma$ and the angular frequency $\omega_d$. With the mass known, 0.200 kg, those give the spring constant, $k = m(\omega_d^2 + \gamma^2)$. Here is the analysis as a typical Python script:
+
+```python
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+
+data = pd.read_csv("data/oscillator.csv")
+t = data["time_s"].to_numpy()
+x = data["position_m"].to_numpy()
+
+def damped(t, x0, amp, gamma, omega, phi):
+    return x0 + amp * np.exp(-gamma * t) * np.cos(omega * t + phi)
+
+p0 = [0.51, 0.08, 0.1, 7.7, 1.0]
+popt, pcov = curve_fit(damped, t, x, p0=p0)
+perr = np.sqrt(np.diag(pcov))
+
+for name, value, err in zip(["x0", "amp", "gamma", "omega", "phi"], popt, perr):
+    print(f"{name:>5} = {value:.5f} ± {err:.5f}")
+
+m = 0.200  # kg
+omega0 = np.sqrt(popt[3]**2 + popt[2]**2)
+print(f"k = {m * omega0**2:.3f} N/m")
+
+fig, ax = plt.subplots(figsize=(7, 3.5))
+ax.plot(t, x, ".", ms=2, label="data")
+ax.plot(t, damped(t, *popt), lw=1, label="fit")
+ax.set_xlim(0, 4)
+ax.set_xlabel("Time (s)")
+ax.set_ylabel("Position (m)")
+ax.legend()
+fig.savefig("oscillator_fit.png", dpi=300)
+```
+
+The starting values in `p0` come from looking at the data, which is the same job in either language. The mean position estimates the equilibrium, and the local maxima in the first 3 s (rows higher than both neighbors) give the period and the swing:
+
+```{r}
+oscillator <- read_csv("data/oscillator.csv", show_col_types = FALSE)
+mean(oscillator$position_m)
+
+oscillator |>
+  filter(time_s < 3,
+         position_m > lag(position_m),
+         position_m > lead(position_m))
+```
+
+The equilibrium is near 0.51 m. The peaks, at 0.66, 1.46, and 2.30 s, are about 0.82 s apart, so $\omega_d \approx 2\pi/0.82 \approx 7.7$ rad/s. The first reaches 0.587 m, a swing of about 0.08 m, and each later one is about 5 mm lower, so $\gamma$ is of order 0.1 s⁻¹. The first reading is above equilibrium and falling, which puts the phase near 1 rad. Oscillation fits are sensitive to the starting frequency in both languages: start far enough from the true $\omega_d$ and the fit stops with an error such as `singular gradient`. @sec-likelihood discusses starting values in depth.
+
+The R version of the script:
+
+```{r}
+osc_fit <- nls(
+  position_m ~ x0 + amp * exp(-gamma * time_s) * cos(omega * time_s + phi),
+  data  = oscillator,
+  start = list(x0 = 0.51, amp = 0.08, gamma = 0.1, omega = 7.7, phi = 1)
+)
+
+fit_table <- tidy(osc_fit)
+cat(sprintf("%5s = %.5f ± %.5f\n",
+            fit_table$term, fit_table$estimate, fit_table$std.error),
+    sep = "")
+
+m_kg <- 0.200
+omega0_rad_s <- sqrt(coef(osc_fit)[["omega"]]^2 + coef(osc_fit)[["gamma"]]^2)
+sprintf("k = %.3f N/m", m_kg * omega0_rad_s^2)
+```
+
+```{r}
+#| label: fig-python-oscillator
+#| fig-cap: "The first 4 s of the motion-sensor data with the fitted damped cosine, translated from matplotlib to ggplot2."
+#| fig-alt: "Position against time for the first 4 seconds: about 200 closely spaced data points tracing a slowly decaying cosine between about 0.43 and 0.59 m, roughly five cycles, with the fitted curve passing through all of them."
+#| fig-width: 7
+#| fig-height: 3.5
+augment(osc_fit) |>
+  ggplot(aes(time_s, position_m)) +
+  geom_line(aes(y = .fitted, color = "fit"), linewidth = 0.4) +
+  geom_point(aes(color = "data"), size = 1) +
+  coord_cartesian(xlim = c(0, 4)) +
+  labs(x = "Time (s)", y = "Position (m)", color = NULL)
+```
+
+The damping rate is $\gamma = 0.0800 \pm 0.0001$ s⁻¹ and the angular frequency $\omega_d = 7.7456 \pm 0.0001$ rad/s, so the spring constant is 12.000 N/m. The frequency is so well determined that the uncertainty in $k$ will come almost entirely from the uncertainty in the mass. The data were simulated with $\gamma = 0.080$ s⁻¹ and $k = 12.0$ N/m, and the fit recovers both. The least-squares minimum belongs to the data and the model, not to the software, so `curve_fit` started from the same values should land on the same parameters, and, since it also scales the covariance by the residual variance, on the same uncertainties.
+
+@fig-python-oscillator shows the fitted curve running through the data. Line by line:
+
+- `pd.read_csv` becomes `read_csv`, and the two NumPy arrays become columns of one tibble.
+- The model function `damped()` becomes the right-hand side of the `nls()` formula. The parameters are the names in the formula that are not columns of the data, and `p0` becomes the named list `start`, which cannot get the parameters out of order.
+- `popt` and `perr` become the `estimate` and `std.error` columns of `tidy()`. `curve_fit` returns bare arrays and leaves the bookkeeping to you; `nls()` returns a fit object that `tidy()`, `glance()`, `augment()`, `predict()`, `confint()`, and `vcov()` all understand.
+- The f-string loop becomes one vectorized `sprintf()`: given vectors, it formats every line at once, with no loop. `cat(..., sep = "")` prints the lines as the Python `print` calls do.
+- The two `ax.plot` calls become layers, drawn in the order they are added, so here the points sit on top of the curve. `augment()` adds the fitted values as a `.fitted` column, so the data and the curve come from one table. Mapping `color` to a constant string inside `aes()` is how a layer gets a legend entry, the job of `label=` in matplotlib. `ax.set_xlim` becomes `coord_cartesian()`, which zooms without dropping data.
+- `fig.savefig(...)` becomes `ggsave("oscillator_fit.png", width = 7, height = 3.5, dpi = 300)`.
+
+## Working together
+
+Most physicists who use R also use Python, and the two cooperate well.
+
+**reticulate: Python inside R.** The reticulate package runs a Python interpreter inside your R session. You import Python modules and call them with `$` where Python uses a dot, and values are converted between the languages as they pass. It needs a working Python installation with the modules you import, so this code is shown but not run:
+
+```{r}
+#| eval: false
+install.packages("reticulate")
+library(reticulate)
+
+use_virtualenv("physics")       # or use_condaenv("physics")
+
+np <- import("numpy")
+constants <- import("scipy.constants")
+
+constants$hbar                  # a Python float, returned as an R number
+np$linspace(0, 1, 5L)           # 5L: NumPy insists on an integer here
+
+py_run_string("import math; tau = 2 * math.pi")
+py$tau
+```
+
+Choose the Python environment before the first `import()`, with `use_virtualenv()`, `use_condaenv()`, or `use_python()`; once Python has started in a session, it cannot be switched. Recent versions of reticulate also offer `py_require()`, which declares the Python packages you need and lets reticulate build a suitable environment for you.
+
+The conversions mostly follow the natural correspondences. A single number becomes a Python scalar, a named list becomes a dictionary, a matrix becomes a NumPy array, a data frame becomes a pandas DataFrame, and `NULL`, `TRUE`, and `FALSE` become `None`, `True`, and `False`. Two catch people. A plain R number is a double, so pass `5L` where Python wants an `int`. And an R vector of several numbers becomes a Python list, not a NumPy array; wrap it in `np_array()` when a function needs an array.
+
+**Quarto runs both.** A Quarto document can contain Python chunks as well as R chunks. When a document mixes them, knitr runs the Python chunks through reticulate, and the two languages can read each other's objects: R sees Python's variables as `py$name`, and Python sees R's as `r.name`:
+
+````{.markdown}
+```{{python}}
+import numpy as np
+t = np.linspace(0, 2, 201)
+x = 0.08 * np.exp(-0.08 * t) * np.cos(7.75 * t)
+```
+
+```{{r}}
+ringdown <- tibble(time_s = py$t, x_m = py$x)
+ggplot(ringdown, aes(time_s, x_m)) + geom_line()
+```
+````
+
+A document with only Python chunks renders with Jupyter instead, with no R involved. @sec-quarto-deep covers multi-language documents.
+
+**Parquet files: share data, not sessions.** For anything bigger than a few numbers, the cleanest bridge is a file. CSV works, but it loses column types and is slow and bulky for large tables. Parquet is a compressed, typed, column-oriented format that R (through arrow), pandas, and polars all read and write. Here the three gamma spectra from `data/gamma.csv`, with the energy calibration applied, go to a Python colleague:
+
+```{r}
+spectra <- read_csv("data/gamma.csv", show_col_types = FALSE) |>
+  mutate(energy_kev = 5 + 1.45 * channel)
+
+parquet_file <- tempfile(fileext = ".parquet")
+write_parquet(spectra, parquet_file)
+
+csv_file <- tempfile(fileext = ".csv")
+write_csv(spectra, csv_file)
+round(c(csv_kb = file.size(csv_file), parquet_kb = file.size(parquet_file)) /
+        1000, 1)
+
+read_parquet(parquet_file)
+```
+
+The Parquet file is less than a third the size of the CSV, and it comes back with the same columns and types. On the Python side, pandas reads it in one line (with the pyarrow or fastparquet package installed):
+
+```python
+import pandas as pd
+
+spectra = pd.read_parquet("gamma_spectra.parquet")
+spectra.groupby("source")["counts"].sum()
+spectra.to_parquet("from_python.parquet")
+```
+
+@sec-import covers arrow and Parquet from the R side.
+
+## When to use which
+
+Python is the better choice for general-purpose programming, for large simulations and anything that has to run on a cluster, for controlling instruments, for machine learning, and wherever your field's tools live in Python, as astronomy's do. It is also the language most physics collaborations share, which counts for a lot.
+
+R is the better choice for statistical analysis: fits with honest uncertainties, model comparison, likelihoods, and the rest of Part IV. It is also hard to beat for wrangling tables with dplyr, making publication figures with ggplot2, and writing reports with Quarto that rebuild from raw data.
+
+The choice is rarely exclusive. A common and sensible division is to simulate or acquire in Python and analyze and report in R, with Parquet files in between. Learn the gotchas once, keep this chapter open while you translate, and use each language for what it does best.
+
+This is the last chapter of the book. The appendices follow: @sec-quick-reference collects the R you have learned on a few pages, and @sec-further-reading says where to go next.
+
+## Exercises
+
+1. Translate this Python snippet into R, keeping the meaning: `x = np.arange(0, 2, 0.25); print(x[0], x[-1], x[1:3], len(x))`. Check each printed value against the Python output you expect.
+2. A Python loop computes the period of a pendulum for several lengths: `periods = [2 * np.pi * np.sqrt(L / 9.81) for L in lengths]`. Write it in R without a loop, then with `purrr::map_dbl()`, and confirm that the two agree.
+3. In Python, `a = np.array([5.0, 1.45]); b = a; b[1] = 1.50` changes `a`. Write the R version and show that `a` is unchanged. Then write an R function that sets the offset of a calibration vector to zero and returns it, and use it correctly.
+4. Translate this pandas pipeline on `data/decay.csv` into dplyr: `df.assign(minute=df.start_s // 60).groupby("minute", as_index=False).agg(counts=("counts", "sum"))`. Plot the counts per minute on a log axis and estimate the half-life of Ba-137m from the slope.
+5. Translate `scipy.integrate.solve_ivp` for a projectile with quadratic drag, $\dot{\mathbf v} = -g\hat{\mathbf y} - (c/m)|\mathbf v|\mathbf v$, into `deSolve::ode()`, and find the range for a 0.145 kg ball launched at 40 m/s and 35 degrees with $c = 0.0013$ kg/m.
+6. Compute `np.std()` and pandas' `std()` for the three trials at each length in `data/pendulum.csv` (in R, by hand), and report how much the standard error of the mean changes between the two conventions.
+7. Write the pendulum summary from this chapter to a Parquet file in `tempdir()`, read it back with `read_parquet()`, and confirm with `all.equal()` that nothing changed. If you have Python, read the same file with pandas and compute $g$ from each row there.

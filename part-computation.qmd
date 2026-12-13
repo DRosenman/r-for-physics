@@ -1,0 +1,14 @@
+# Computational Physics {.unnumbered}
+
+Most problems in physics have no solution in closed form. The weekend tour dealt with one of them, the pendulum at large amplitude, by stepping Newton's law forward in a loop. This part is the toolkit of a computational physics course, in R: the standard numerical methods, why they work, how to tell when they do not, and the R functions and packages that already implement them.
+
+- @sec-calculus: derivatives, integrals, roots, minima, and interpolation, including the exact period of the large-amplitude pendulum.
+- @sec-odes: Runge–Kutta methods, the deSolve package, projectiles with air resistance, resonance, chaos, and why some integrators conserve energy over long times and others do not.
+- @sec-linear-algebra: circuits, rotations, the inertia tensor, and the normal modes of coupled oscillators.
+- @sec-quantum: the Schrödinger equation as a matrix eigenvalue problem, and wave packets and spins evolving in time.
+- @sec-fourier: Fourier series, the discrete Fourier transform, spectra of real signals, aliasing, filtering, and diffraction patterns.
+- @sec-pdes: partial differential equations on a grid, from Laplace's equation for electrostatics to the heat and wave equations.
+- @sec-monte-carlo: Monte Carlo integration, random walks and diffusion, and the Metropolis algorithm, which finds the phase transition of the Ising model.
+- @sec-performance: measuring, vectorizing, writing the slow loop in C++ with Rcpp, and running in parallel.
+
+You need the earlier parts only where a chapter says so. The physics is the standard undergraduate curriculum, and each method is explained from the start.
