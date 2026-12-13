@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -37,7 +72,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
-<link href="./01-install.html" rel="next">
+<link href="./part-whole-picture.html" rel="next">
 <link href="./logo.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -134,8 +169,11 @@ ul.task-list li input[type="checkbox"] {
 </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Getting Started</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="./part-whole-picture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The Whole Picture</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: The Whole Picture">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
           <li class="sidebar-item">
@@ -150,14 +188,6 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">R as a Calculator</span></span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Base R</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-vectors.html" class="sidebar-item-text sidebar-link">
@@ -176,14 +206,6 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Data Frames</span></span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">The Tidyverse</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tidyverse.html" class="sidebar-item-text sidebar-link">
@@ -208,14 +230,6 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Fitting Models to Lab Data</span></span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Doing Physics</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-simulation.html" class="sidebar-item-text sidebar-link">
@@ -244,10 +258,262 @@ ul.task-list li input[type="checkbox"] {
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="./part-language.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">The Language</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: The Language">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./numbers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Numbers, Precision, and Units</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./vectors-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Vectors in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./data-structures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Lists, Matrices, and Objects</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./functions-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Functions in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./iteration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Iteration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./debugging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Errors, Debugging, and Getting Help</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./strings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Text, Formatting, and Regular Expressions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Data</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Data">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./import.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Importing Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./tidy-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Tidying and Reshaping Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./transform.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Transforming Data in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./visualize.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Layers: Plotting Physics Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./figures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Publication-Quality Figures</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-measurement.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Measurement and Uncertainty</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Measurement and Uncertainty">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./probability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./uncertainty.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./least-squares.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Least Squares and Goodness of Fit</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./likelihood.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Fits, Likelihood, and the Bootstrap</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-computation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Computational Physics</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false" aria-label="Toggle section: Computational Physics">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./calculus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Derivatives, Integrals, Roots, and Minima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./odes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Ordinary Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./linear-algebra.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Matrices and Linear Algebra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quantum.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Quantum Mechanics with Matrices</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fourier.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Fourier Analysis and Signals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./pdes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Fields and Partial Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./monte-carlo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Monte Carlo Methods</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Making R Fast</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-communicate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Communicate and Collaborate</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false" aria-label="Toggle section: Communicate and Collaborate">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quarto-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Quarto for Papers, Theses, and Talks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Projects, Version Control, and Reproducibility</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-other-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">R and Other Tools</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false" aria-label="Toggle section: R and Other Tools">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./matlab.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">R for MATLAB Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./mathematica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">R for Mathematica Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quick-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Quick Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./further-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Further Reading</span></span></a>
+  </div>
+</li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./about.html" class="sidebar-item-text sidebar-link">
@@ -268,9 +534,10 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#preface" id="toc-preface" class="nav-link active" data-scroll-target="#preface">Preface</a>
   <ul class="collapse">
+  <li><a href="#two-ways-to-read-this-book" id="toc-two-ways-to-read-this-book" class="nav-link" data-scroll-target="#two-ways-to-read-this-book">Two ways to read this book</a></li>
   <li><a href="#who-this-book-is-for" id="toc-who-this-book-is-for" class="nav-link" data-scroll-target="#who-this-book-is-for">Who this book is for</a></li>
-  <li><a href="#what-is-in-this-book" id="toc-what-is-in-this-book" class="nav-link" data-scroll-target="#what-is-in-this-book">What is in this book</a></li>
   <li><a href="#what-you-need" id="toc-what-you-need" class="nav-link" data-scroll-target="#what-you-need">What you need</a></li>
+  <li><a href="#the-data" id="toc-the-data" class="nav-link" data-scroll-target="#the-data">The data</a></li>
   <li><a href="#how-the-code-works" id="toc-how-the-code-works" class="nav-link" data-scroll-target="#how-the-code-works">How the code works</a></li>
   <li><a href="#where-this-book-stops" id="toc-where-this-book-stops" class="nav-link" data-scroll-target="#where-this-book-stops">Where this book stops</a></li>
   </ul></li>
@@ -283,7 +550,7 @@ ul.task-list li input[type="checkbox"] {
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <h1 class="title">R for Physics</h1>
-<p class="subtitle lead">A Whirlwind Tour of R for Physics Students</p>
+<p class="subtitle lead">A Whirlwind Tour and a Deep Dive for Physics Students</p>
 </div>
 
 
@@ -309,10 +576,10 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="preface" class="level1 unnumbered">
 <h1 class="unnumbered">Preface</h1><p><img src="logo.svg" title="R for Physics" class="quarto-cover-image nolightbox img-fluid" alt="R for Physics hex logo: a blue R at the center of three electron orbits"></p>
-<p>This is the R a physics student needs, and not much more. It is meant to be read in an afternoon or two, with RStudio open next to it. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a lab report.</p>
-<p>R suits physics coursework for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.</p>
-<p>Python and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over.</p>
-<p>The format is borrowed, with gratitude, from Jake VanderPlas’s <em>A Whirlwind Tour of Python</em>: short chapters, one idea each, lots of small examples.</p>
+<p>This is a book about using R to do physics: to analyze what you measured, to compute what you cannot solve on paper, and to write up both so that someone else can check your work. It is written for physics students, and every example in it is physics.</p>
+<p>It is two books in one. The first part is a tour of R you can take in a weekend. The rest is a deep dive, for when you want to know R properly.</p>
+<p>R suits physics for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.</p>
+<p>Python and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over, and Part VII is written for readers who already know one of them.</p>
 <div class="callout callout-style-default callout-note no-icon callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -326,36 +593,146 @@ ul.task-list li input[type="checkbox"] {
 <p>This book is free. The text is licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. The code and the data files are MIT-licensed, so use them in your own work however you like. The source is at <a href="https://github.com/DRosenman/r-for-physics" class="uri">https://github.com/DRosenman/r-for-physics</a>.</p>
 </div>
 </div>
+<section id="two-ways-to-read-this-book" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="two-ways-to-read-this-book">Two ways to read this book</h2>
+<p><strong>The weekend tour.</strong> Part I, <em>The Whole Picture</em>, is thirteen short chapters, one idea each, meant to be read in an afternoon or two with RStudio open next to them. They take you from installing R to a finished lab report. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a report. If you need R for a lab course that starts on Monday, read Part I and stop there. You will be able to do the work.</p>
+<p><strong>The deep dive.</strong> Parts II to VII go back over the same ground properly, and then much further. Each chapter takes a topic that Part I touched briefly, or skipped, and treats it the way a physics major needs it, with an eye on what graduate work will ask: how numbers really behave, how to fit data with honest uncertainties, how to solve differential equations and eigenvalue problems, how to write a thesis chapter that rebuilds itself from raw data. The deep-dive chapters end with exercises. Read them in order, or go straight to the one you need: each begins by saying which earlier chapters it builds on.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Part</th>
+<th style="text-align: left;">What it covers</th>
+<th style="text-align: left;">Read it when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">I. The Whole Picture</td>
+<td style="text-align: left;">Installing R, R as a calculator, vectors, functions, data frames, the tidyverse, plots, fits, simulation, orbits, lab reports</td>
+<td style="text-align: left;">First, in a weekend</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">II. The Language</td>
+<td style="text-align: left;">Numbers and floating point, vectors, lists and matrices, functions, iteration, debugging, text</td>
+<td style="text-align: left;">You want to know why R behaves as it does</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">III. Data</td>
+<td style="text-align: left;">Instrument files, tidying, transforming, plotting in depth, publication-quality figures</td>
+<td style="text-align: left;">Your data are messier than a textbook’s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IV. Measurement and Uncertainty</td>
+<td style="text-align: left;">Probability, error propagation, least squares and χ², likelihood and the bootstrap</td>
+<td style="text-align: left;">You have to defend an uncertainty</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">V. Computational Physics</td>
+<td style="text-align: left;">Calculus, differential equations, linear algebra, quantum mechanics, Fourier analysis, fields, Monte Carlo, speed</td>
+<td style="text-align: left;">A course or a project asks you to compute</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">VI. Communicate and Collaborate</td>
+<td style="text-align: left;">Quarto for papers, theses, and talks; projects, git, and reproducibility</td>
+<td style="text-align: left;">You write something other people will read</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">VII. R and Other Tools</td>
+<td style="text-align: left;">R for users of MATLAB, Mathematica, and Python</td>
+<td style="text-align: left;">You already know one of them</td>
+</tr>
+</tbody>
+</table>
+<p>The plan is borrowed, with gratitude, from two books. The weekend tour follows the format of Jake VanderPlas’s <em>A Whirlwind Tour of Python</em>: short chapters, lots of small examples. The book as a whole follows <em>R for Data Science</em> by Hadley Wickham, Mine Çetinkaya-Rundel, and Garrett Grolemund, which plays the whole game first and then takes it apart.</p>
+</section>
 <section id="who-this-book-is-for" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="who-this-book-is-for">Who this book is for</h2>
-<p>Physics undergraduates who have never used R. You do not need to have programmed before. You do need first-year mechanics and calculus, and it helps to have written a lab report by hand or in a spreadsheet, because then you already know the problem this book solves.</p>
-<p>If you program in another language, you can read it faster. Skim the early chapters and slow down at <a href="06-tidyverse.html" class="quarto-xref"><span>6&nbsp; Meet the Tidyverse</span></a>.</p>
-</section>
-<section id="what-is-in-this-book" class="level2 unnumbered">
-<h2 class="unnumbered anchored" data-anchor-id="what-is-in-this-book">What is in this book</h2>
-<p><strong>Getting Started</strong> installs R and RStudio (<a href="01-install.html" class="quarto-xref"><span>1&nbsp; Installing R and RStudio</span></a>) and uses R as a calculator for constants, units, and formulas (<a href="02-calculator.html" class="quarto-xref"><span>2&nbsp; R as a Calculator</span></a>).</p>
-<p><strong>Base R</strong> covers the language itself: vectors, which hold a set of measurements (<a href="03-vectors.html" class="quarto-xref"><span>3&nbsp; Vectors</span></a>), writing your own functions, decisions, and loops (<a href="04-functions.html" class="quarto-xref"><span>4&nbsp; Functions, Decisions, and Loops</span></a>), and data frames, R’s tables (<a href="05-data-frames.html" class="quarto-xref"><span>5&nbsp; Data Frames</span></a>).</p>
-<p><strong>The Tidyverse</strong> is the set of packages most R users reach for first. <a href="06-tidyverse.html" class="quarto-xref"><span>6&nbsp; Meet the Tidyverse</span></a> introduces it, <a href="07-dplyr.html" class="quarto-xref"><span>7&nbsp; Transforming Data with dplyr</span></a> transforms and summarizes tables, <a href="08-ggplot2.html" class="quarto-xref"><span>8&nbsp; Plotting with ggplot2</span></a> plots them, and <a href="09-fitting.html" class="quarto-xref"><span>9&nbsp; Fitting Models to Lab Data</span></a> fits straight lines and curves to lab data and reads off the uncertainties.</p>
-<p><strong>Doing Physics</strong> puts it to work. <a href="10-simulation.html" class="quarto-xref"><span>10&nbsp; Simulating Motion</span></a> steps equations of motion forward in time, <a href="11-orbitr.html" class="quarto-xref"><span>11&nbsp; Orbits with orbitr</span></a> simulates orbits with my orbitr package, <a href="12-lab-reports.html" class="quarto-xref"><span>12&nbsp; Lab Reports with Quarto</span></a> writes a lab report in Quarto, and <a href="13-where-next.html" class="quarto-xref"><span>13&nbsp; Where to Go Next</span></a> says what to read after this.</p>
+<p>Physics undergraduates, from the first lab course on. You do not need to have programmed before. You do need first-year mechanics and calculus, and it helps to have written a lab report by hand or in a spreadsheet, because then you already know the problem this book solves. The later parts use the physics of a typical undergraduate curriculum as it comes up, from oscillators and electrostatics to quantum mechanics and statistical mechanics, and explain the numerical methods from scratch.</p>
+<p>Graduate students will find the deep dive useful for the parts of research that are R-shaped: reducing data, fitting models, simulating, making figures, and writing reproducible papers and theses. Notes titled <em>Going further</em> point to the methods and packages that research work needs.</p>
+<p>If you already program in another language, read Part I quickly, slow down at <a href="06-tidyverse.html" class="quarto-xref"><span>6&nbsp; Meet the Tidyverse</span></a>, and read the chapter on your old language in Part VII early.</p>
 </section>
 <section id="what-you-need" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="what-you-need">What you need</h2>
 <ul>
 <li>A computer running Windows, macOS, or Linux.</li>
-<li>R, version 4.1 or later, and RStudio. Both are free.</li>
-<li>The tidyverse, broom, and orbitr packages.</li>
-<li>Two small data files, <code>pendulum.csv</code> and <code>cooling.csv</code>, which are simulated lab measurements. They live at <a href="https://rforphysics.daverosenman.com/data/pendulum.csv" class="uri">https://rforphysics.daverosenman.com/data/pendulum.csv</a> and <a href="https://rforphysics.daverosenman.com/data/cooling.csv" class="uri">https://rforphysics.daverosenman.com/data/cooling.csv</a>.</li>
+<li>R, version 4.3 or later, and RStudio. Both are free. This book was built with R 4.6.</li>
+<li>For Part I, the tidyverse, broom, and orbitr packages, which you install in <a href="01-install.html" class="quarto-xref"><span>1&nbsp; Installing R and RStudio</span></a>.</li>
+<li>For the deep dive, a few more packages, installed as each chapter asks for them: deSolve for differential equations, errors, units, and constants for uncertainties, units, and physical constants, and patchwork for multi-panel figures, among others. Every deep-dive chapter opens with a <em>Prerequisites</em> section that lists what it uses.</li>
+<li>The book’s data files, described next.</li>
 </ul>
-<p><a href="01-install.html" class="quarto-xref"><span>1&nbsp; Installing R and RStudio</span></a> walks through installing the software and downloading the files.</p>
+</section>
+<section id="the-data" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="the-data">The data</h2>
+<p>Every data set in the book is small and realistic: what an undergraduate lab measures, with the noise a real instrument adds. They are simulated, by the script <code>data-raw/make_data.R</code> in the book’s source, so the true values behind them are known and you can check what your analysis recovers.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">File</th>
+<th style="text-align: left;">What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>pendulum.csv</code></td>
+<td style="text-align: left;">Time for ten swings of a pendulum, three trials at each of nine lengths</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>cooling.csv</code></td>
+<td style="text-align: left;">The temperature of a cup of hot water, read every two minutes</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>decay.csv</code></td>
+<td style="text-align: left;">Geiger counts in 10 s intervals from a Ba-137m source, over 20 minutes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>background.csv</code></td>
+<td style="text-align: left;">The same counter with the source removed</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>oscillator.csv</code></td>
+<td style="text-align: left;">A damped mass on a spring, logged by a motion sensor at 50 samples per second</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>gamma.csv</code></td>
+<td style="text-align: left;">Gamma-ray spectra of Cs-137, Co-60, and the room background from a NaI detector</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>diode/iv_*.csv</code></td>
+<td style="text-align: left;">Current–voltage sweeps of a transistor junction at four temperatures, as the instrument saved them</td>
+</tr>
+</tbody>
+</table>
+<p>Part I uses the first two, and <a href="01-install.html" class="quarto-xref"><span>1&nbsp; Installing R and RStudio</span></a> shows how to download them. To download all of them at once into the <code>data</code> folder of your project, run this once:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>files <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"pendulum.csv"</span>, <span class="st">"cooling.csv"</span>, <span class="st">"decay.csv"</span>, <span class="st">"background.csv"</span>,</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>           <span class="st">"oscillator.csv"</span>, <span class="st">"gamma.csv"</span>, <span class="st">"diode/iv_273K.csv"</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>           <span class="st">"diode/iv_296K.csv"</span>, <span class="st">"diode/iv_323K.csv"</span>, <span class="st">"diode/iv_348K.csv"</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"data/diode"</span>, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (file <span class="cf">in</span> files) {</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(<span class="fu">paste0</span>(<span class="st">"https://rforphysics.daverosenman.com/data/"</span>, file),</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>                <span class="fu">file.path</span>(<span class="st">"data"</span>, file))</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 </section>
 <section id="how-the-code-works" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="how-the-code-works">How the code works</h2>
-<p>Code appears in shaded blocks, with its output directly below. Every number and every figure in this book was produced by the code next to it when the book was built, so if you run the same code you should get the same result.</p>
+<p>Code appears in shaded blocks, with its output directly below. Every number and every figure in this book was produced by the code next to it when the book was built, so if you run the same code you should get the same result. Where random numbers are involved, the code sets a seed so that the results repeat.</p>
 <p>Type the code rather than copying it. You will make typos, and reading the error messages they produce is part of learning the language. Then change something, a length, a mass, a time step, and see what happens.</p>
+<p>Notes in boxes come in a few kinds. <em>Tips</em> and <em>warnings</em> are what they sound like. In the deep dive, <em>Going further</em> notes point to methods for graduate work, and <em>Coming from MATLAB or Python</em> notes translate an idea for readers who know those languages.</p>
 </section>
 <section id="where-this-book-stops" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="where-this-book-stops">Where this book stops</h2>
-<p>This is a tour, and it leaves a great deal out. For the rest of the tidyverse, read <em>R for Data Science</em> (<a href="https://r4ds.hadley.nz" class="uri">https://r4ds.hadley.nz</a>), which is free online. For the physics and numerical methods behind orbit simulation, my longer book <em>Orbital Mechanics with R</em> (<a href="https://book.orbit-r.com" class="uri">https://book.orbit-r.com</a>) picks up where <a href="11-orbitr.html" class="quarto-xref"><span>11&nbsp; Orbits with orbitr</span></a> ends. <a href="13-where-next.html" class="quarto-xref"><span>13&nbsp; Where to Go Next</span></a> has the fuller list.</p>
+<p>No book covers all of R, and this one stays close to physics. For the rest of the tidyverse, read <em>R for Data Science</em> (<a href="https://r4ds.hadley.nz" class="uri">https://r4ds.hadley.nz</a>), which is free online. For the physics and numerical methods of orbits, my longer book <em>Orbital Mechanics with R</em> (<a href="https://book.orbit-r.com" class="uri">https://book.orbit-r.com</a>) picks up where <a href="11-orbitr.html" class="quarto-xref"><span>11&nbsp; Orbits with orbitr</span></a> ends. <a href="further-reading.html" class="quarto-xref"><span>Appendix B — Further Reading</span></a> lists more books, on R, on computational physics, and on data analysis and uncertainty.</p>
 
 
 </section>
@@ -866,8 +1243,8 @@ ul.task-list li input[type="checkbox"] {
   <div class="nav-page nav-page-previous">
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./01-install.html" class="pagination-link" aria-label="Installing R and RStudio">
-        <span class="nav-page-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Installing R and RStudio</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./part-whole-picture.html" class="pagination-link" aria-label="The Whole Picture">
+        <span class="nav-page-text">The Whole Picture</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

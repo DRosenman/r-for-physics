@@ -2,62 +2,214 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://rforphysics.daverosenman.com/index.html</loc>
-    <lastmod>2026-12-05T11:23:17.371Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-whole-picture.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/01-install.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/02-calculator.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/03-vectors.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/04-functions.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/05-data-frames.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/06-tidyverse.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/07-dplyr.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/08-ggplot2.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/09-fitting.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/10-simulation.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/11-orbitr.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/12-lab-reports.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/13-where-next.html</loc>
-    <lastmod>2026-12-05T11:23:17.367Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.322Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-language.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/numbers.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/vectors-in-depth.html</loc>
+    <lastmod>2026-12-13T20:35:50.359Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/data-structures.html</loc>
+    <lastmod>2026-12-13T20:35:50.353Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/functions-in-depth.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/iteration.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/debugging.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/strings.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-data.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/import.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/tidy-data.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/transform.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/visualize.html</loc>
+    <lastmod>2026-12-13T20:35:50.359Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/figures.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-measurement.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/probability.html</loc>
+    <lastmod>2026-12-13T20:35:50.357Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/uncertainty.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/least-squares.html</loc>
+    <lastmod>2026-12-13T20:35:50.355Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/likelihood.html</loc>
+    <lastmod>2026-12-13T20:35:50.355Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-computation.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/calculus.html</loc>
+    <lastmod>2026-12-13T20:35:50.353Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/odes.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/linear-algebra.html</loc>
+    <lastmod>2026-12-13T20:35:50.355Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/quantum.html</loc>
+    <lastmod>2026-12-13T20:35:50.357Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/fourier.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/pdes.html</loc>
+    <lastmod>2026-12-13T20:35:50.357Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/monte-carlo.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/performance.html</loc>
+    <lastmod>2026-12-13T20:35:50.357Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-communicate.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/quarto-in-depth.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/workflow.html</loc>
+    <lastmod>2026-12-13T20:35:50.359Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/part-other-tools.html</loc>
+    <lastmod>2026-12-13T20:35:50.356Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/matlab.html</loc>
+    <lastmod>2026-12-13T20:35:50.355Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/mathematica.html</loc>
+    <lastmod>2026-12-13T20:35:50.355Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/python.html</loc>
+    <lastmod>2026-12-13T20:35:50.357Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/quick-reference.html</loc>
+    <lastmod>2026-12-13T20:35:50.358Z</lastmod>
+  </url>
+  <url>
+    <loc>https://rforphysics.daverosenman.com/further-reading.html</loc>
+    <lastmod>2026-12-13T20:35:50.354Z</lastmod>
   </url>
   <url>
     <loc>https://rforphysics.daverosenman.com/about.html</loc>
-    <lastmod>2026-12-05T11:23:17.371Z</lastmod>
+    <lastmod>2026-12-13T20:35:50.353Z</lastmod>
   </url>
 </urlset>

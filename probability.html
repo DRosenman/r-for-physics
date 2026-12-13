@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>26&nbsp; Probability and Random Numbers – R for Physics</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./uncertainty.html" rel="next">
+<link href="./part-measurement.html" rel="prev">
+<link href="./logo.svg" rel="icon" type="image/svg+xml">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-d3e175f3088456071d3d79c04597c6fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-measurement.html">Measurement and Uncertainty</a></li><li class="breadcrumb-item"><a href="./probability.html"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="./index.html" class="sidebar-logo-link">
+      <img src="./logo.svg" alt="" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./logo.svg" alt="" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">R for Physics</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/DRosenman" title="GitHub" class="quarto-navigation-tool px-1" aria-label="GitHub"><i class="bi bi-github"></i></a>
+    <a href="https://orbit-r.com" title="orbitr documentation" class="quarto-navigation-tool px-1" aria-label="orbitr documentation"><i class="bi bi-book"></i></a>
+    <a href="https://daverosenman.com" title="About the author" class="quarto-navigation-tool px-1" aria-label="About the author"><i class="bi bi-person-circle"></i></a>
+    <a href="https://github.com/DRosenman/r-for-physics" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-whole-picture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The Whole Picture</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: The Whole Picture">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-install.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Installing R and RStudio</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-calculator.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">R as a Calculator</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-vectors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Vectors</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Functions, Decisions, and Loops</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-data-frames.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Data Frames</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tidyverse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Meet the Tidyverse</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-dplyr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Transforming Data with dplyr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-ggplot2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Plotting with ggplot2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-fitting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Fitting Models to Lab Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-simulation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Simulating Motion</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-orbitr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Orbits with orbitr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-lab-reports.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Lab Reports with Quarto</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-where-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-language.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">The Language</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: The Language">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./numbers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Numbers, Precision, and Units</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./vectors-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Vectors in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./data-structures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Lists, Matrices, and Objects</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./functions-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Functions in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./iteration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Iteration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./debugging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Errors, Debugging, and Getting Help</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./strings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Text, Formatting, and Regular Expressions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Data</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Data">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./import.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Importing Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./tidy-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Tidying and Reshaping Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./transform.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Transforming Data in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./visualize.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Layers: Plotting Physics Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./figures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Publication-Quality Figures</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-measurement.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Measurement and Uncertainty</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true" aria-label="Toggle section: Measurement and Uncertainty">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./probability.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./uncertainty.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./least-squares.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Least Squares and Goodness of Fit</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./likelihood.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Fits, Likelihood, and the Bootstrap</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-computation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Computational Physics</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false" aria-label="Toggle section: Computational Physics">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./calculus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Derivatives, Integrals, Roots, and Minima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./odes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Ordinary Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./linear-algebra.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Matrices and Linear Algebra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quantum.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Quantum Mechanics with Matrices</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fourier.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Fourier Analysis and Signals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./pdes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Fields and Partial Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./monte-carlo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Monte Carlo Methods</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Making R Fast</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-communicate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Communicate and Collaborate</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false" aria-label="Toggle section: Communicate and Collaborate">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quarto-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Quarto for Papers, Theses, and Talks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Projects, Version Control, and Reproducibility</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-other-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">R and Other Tools</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false" aria-label="Toggle section: R and Other Tools">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./matlab.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">R for MATLAB Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./mathematica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">R for Mathematica Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quick-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Quick Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./further-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Further Reading</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./about.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About the Author</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#prerequisites" id="toc-prerequisites" class="nav-link active" data-scroll-target="#prerequisites"><span class="header-section-number">26.1</span> Prerequisites</a></li>
+  <li><a href="#random-numbers" id="toc-random-numbers" class="nav-link" data-scroll-target="#random-numbers"><span class="header-section-number">26.2</span> Random numbers</a></li>
+  <li><a href="#four-functions-for-every-distribution" id="toc-four-functions-for-every-distribution" class="nav-link" data-scroll-target="#four-functions-for-every-distribution"><span class="header-section-number">26.3</span> Four functions for every distribution</a></li>
+  <li><a href="#the-normal-distribution" id="toc-the-normal-distribution" class="nav-link" data-scroll-target="#the-normal-distribution"><span class="header-section-number">26.4</span> The normal distribution</a></li>
+  <li><a href="#counting-statistics" id="toc-counting-statistics" class="nav-link" data-scroll-target="#counting-statistics"><span class="header-section-number">26.5</span> Counting statistics</a>
+  <ul class="collapse">
+  <li><a href="#the-square-root-rule" id="toc-the-square-root-rule" class="nav-link" data-scroll-target="#the-square-root-rule">The square-root rule</a></li>
+  <li><a href="#subtracting-a-background" id="toc-subtracting-a-background" class="nav-link" data-scroll-target="#subtracting-a-background">Subtracting a background</a></li>
+  <li><a href="#when-poisson-looks-normal" id="toc-when-poisson-looks-normal" class="nav-link" data-scroll-target="#when-poisson-looks-normal">When Poisson looks normal</a></li>
+  </ul></li>
+  <li><a href="#waiting-times" id="toc-waiting-times" class="nav-link" data-scroll-target="#waiting-times"><span class="header-section-number">26.6</span> Waiting times</a></li>
+  <li><a href="#sec-probability-binomial" id="toc-sec-probability-binomial" class="nav-link" data-scroll-target="#sec-probability-binomial"><span class="header-section-number">26.7</span> Efficiency and the binomial distribution</a></li>
+  <li><a href="#the-central-limit-theorem" id="toc-the-central-limit-theorem" class="nav-link" data-scroll-target="#the-central-limit-theorem"><span class="header-section-number">26.8</span> The central limit theorem</a></li>
+  <li><a href="#small-samples-and-students-t" id="toc-small-samples-and-students-t" class="nav-link" data-scroll-target="#small-samples-and-students-t"><span class="header-section-number">26.9</span> Small samples and Student’s t</a></li>
+  <li><a href="#comparing-measurements" id="toc-comparing-measurements" class="nav-link" data-scroll-target="#comparing-measurements"><span class="header-section-number">26.10</span> Comparing measurements</a></li>
+  <li><a href="#sec-probability-chisq" id="toc-sec-probability-chisq" class="nav-link" data-scroll-target="#sec-probability-chisq"><span class="header-section-number">26.11</span> The chi-squared distribution</a></li>
+  <li><a href="#from-scatter-to-uncertainty" id="toc-from-scatter-to-uncertainty" class="nav-link" data-scroll-target="#from-scatter-to-uncertainty"><span class="header-section-number">26.12</span> From scatter to uncertainty</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">26.13</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/probability.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-measurement.html">Measurement and Uncertainty</a></li><li class="breadcrumb-item"><a href="./probability.html"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-probability" class="quarto-section-identifier"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> ended with <span class="math inline">\(g = 9.82 \pm 0.01\)</span> m/s² and called the number after the <span class="math inline">\(\pm\)</span> a standard error. <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> got <span class="math inline">\(9.84 \pm 0.02\)</span> m/s² from a slope, found the accepted 9.81 m/s² just under two standard uncertainties away, and called the two consistent. Both chapters used probability without saying so. A standard error is a statement about how far a result like yours typically lands from the truth, and “consistent” is a judgment about how often a discrepancy of that size happens by chance.</p>
+<p>This chapter supplies the probability: R’s random numbers, its functions for the distributions physicists meet (normal, Poisson, binomial, exponential, and a few more), and the results behind the rules of thumb in a lab manual. It leans on simulation as much as on formulas. A claim such as “the mean of three trials, plus or minus 1.96 standard errors, contains the true value 95% of the time” can be tested by running ten thousand imaginary experiments, which takes R a fraction of a second. That particular claim turns out to be false. Whenever you are unsure what a statistical rule promises, generate data where you know the answer and look.</p>
+<section id="prerequisites" class="level2" data-number="26.1">
+<h2 data-number="26.1" class="anchored" data-anchor-id="prerequisites"><span class="header-section-number">26.1</span> Prerequisites</h2>
+<p>The distribution functions live in base R’s stats package, which is always loaded, and the tidyverse handles tables and plots. The data are the pendulum timings from <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> and a new file, <code>background.csv</code>: sixty consecutive 10 s counts from a Geiger counter with no source nearby.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>pendulum   <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/pendulum.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>background <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/background.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="random-numbers" class="level2" data-number="26.2">
+<h2 data-number="26.2" class="anchored" data-anchor-id="random-numbers"><span class="header-section-number">26.2</span> Random numbers</h2>
+<p><code>runif()</code> draws numbers uniformly between 0 and 1. Call it twice and you get different numbers:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">runif</span>(<span class="dv">3</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.6986735 0.5565305 0.1401400</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">runif</span>(<span class="dv">3</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.28572331 0.55536901 0.02513115</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>They are not truly random. They come from a <strong>pseudo-random number generator</strong>, an algorithm that turns an internal state into a long sequence of numbers that passes every statistical test for randomness you are likely to apply. R’s default generator, the Mersenne Twister, repeats itself only after <span class="math inline">\(2^{19937} - 1\)</span> draws. Because the sequence is fixed by the state, it can be replayed. <code>set.seed()</code> sets the state from an integer, and the same seed always gives the same numbers:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">runif</span>(<span class="dv">3</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.9148060 0.9370754 0.2861395</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">runif</span>(<span class="dv">3</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.9148060 0.9370754 0.2861395</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>That is what makes a simulation reproducible: your lab partner, your instructor, and you next month all get identical results. Every chunk in this book that draws random numbers calls <code>set.seed()</code> first. Any integer will do. Do not shop around for a seed that gives a pleasing answer, which is fudging data with extra steps.</p>
+<p>Each distribution has its own generator. <code>rnorm()</code> draws from a normal distribution with the <code>mean</code> and <code>sd</code> you give it. Here are five simulated stopwatch readings for ten swings of a 0.5 m pendulum, whose true value is about 14.19 s, with a scatter of 0.06 s, rounded to the hundredths a stopwatch displays:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rnorm</span>(<span class="dv">5</span>, <span class="at">mean =</span> <span class="fl">14.19</span>, <span class="at">sd =</span> <span class="fl">0.06</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">round</span>(<span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 14.15 14.20 14.14 14.29 14.21</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>sample()</code> draws from a vector you supply. Without replacement, the default, it returns the elements in a random order. That has a use in the lab: measure the nine pendulum lengths in a shuffled order rather than shortest to longest, so that anything drifting during the session (the room temperature, the stretch of the string, your reaction time as you tire) cannot masquerade as a dependence on length.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">7</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sample</span>(<span class="fu">seq</span>(<span class="fl">0.2</span>, <span class="fl">1.0</span>, <span class="at">by =</span> <span class="fl">0.1</span>))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.4 0.8 0.5 0.3 0.7 0.6 1.0 0.9 0.2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With <code>replace = TRUE</code> an element can come up more than once, and <code>prob</code> sets the chance of each. A photon polarized at 30° to the axis of a polarizer gets through with probability <span class="math inline">\(\cos^2 30° = 0.75\)</span>, which is Malus’s law applied one photon at a time. Send a thousand:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">3</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>photons <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">c</span>(<span class="st">"transmitted"</span>, <span class="st">"absorbed"</span>), <span class="at">size =</span> <span class="dv">1000</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                  <span class="at">replace =</span> <span class="cn">TRUE</span>, <span class="at">prob =</span> <span class="fu">c</span>(<span class="fl">0.75</span>, <span class="fl">0.25</span>))</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(photons <span class="sc">==</span> <span class="st">"transmitted"</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.734</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Close to 0.75 but not equal to it. How close you should expect it to be is worked out in <a href="#sec-probability-binomial" class="quarto-xref"><span>Section 26.7</span></a>.</p>
+</section>
+<section id="four-functions-for-every-distribution" class="level2" data-number="26.3">
+<h2 data-number="26.3" class="anchored" data-anchor-id="four-functions-for-every-distribution"><span class="header-section-number">26.3</span> Four functions for every distribution</h2>
+<p>R names its distribution functions with a one-letter prefix and a stem. For the normal distribution the stem is <code>norm</code>, and the four functions are:</p>
+<ul>
+<li><code>dnorm(x)</code>, the probability <strong>density</strong> at <code>x</code>;</li>
+<li><code>pnorm(q)</code>, the cumulative <strong>probability</strong> of a value at or below <code>q</code>;</li>
+<li><code>qnorm(p)</code>, the <strong>quantile</strong>, the value below which a fraction <code>p</code> of the distribution lies, so <code>qnorm()</code> undoes <code>pnorm()</code>;</li>
+<li><code>rnorm(n)</code>, <code>n</code> <strong>random</strong> draws.</li>
+</ul>
+<p>For the stopwatch readings above, with mean 14.19 s and standard deviation 0.06 s:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dnorm</span>(<span class="fl">14.19</span>, <span class="at">mean =</span> <span class="fl">14.19</span>, <span class="at">sd =</span> <span class="fl">0.06</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 6.649038</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">pnorm</span>(<span class="fl">14.25</span>, <span class="at">mean =</span> <span class="fl">14.19</span>, <span class="at">sd =</span> <span class="fl">0.06</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.8413447</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">qnorm</span>(<span class="fl">0.975</span>, <span class="at">mean =</span> <span class="fl">14.19</span>, <span class="at">sd =</span> <span class="fl">0.06</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 14.3076</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The density at the peak is 6.6 per second. A density is not a probability. It has units of one over the variable, and you multiply it by a small interval to get a probability, so a reading lands within a given 0.01 s window at the peak about 6.6% of the time. <code>pnorm()</code> says that 84% of readings fall below 14.25 s, one standard deviation above the mean, and <code>qnorm()</code> says that 97.5% fall below 14.31 s.</p>
+<p>Every other distribution follows the same pattern with a different stem and its own parameters. These are the ones a physicist uses most:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Distribution</th>
+<th style="text-align: left;">Stem</th>
+<th style="text-align: left;">Parameters</th>
+<th style="text-align: left;">Where it turns up</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Normal (Gaussian)</td>
+<td style="text-align: left;"><code>norm</code></td>
+<td style="text-align: left;"><code>mean</code>, <code>sd</code></td>
+<td style="text-align: left;">measurement noise; any sum of many small effects</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Poisson</td>
+<td style="text-align: left;"><code>pois</code></td>
+<td style="text-align: left;"><code>lambda</code>, the mean</td>
+<td style="text-align: left;">counts of independent events in a fixed time: decays, photons</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Binomial</td>
+<td style="text-align: left;"><code>binom</code></td>
+<td style="text-align: left;"><code>size</code>, <code>prob</code></td>
+<td style="text-align: left;"><span class="math inline">\(k\)</span> successes in <span class="math inline">\(n\)</span> tries: detector efficiency, photons through a polarizer</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exponential</td>
+<td style="text-align: left;"><code>exp</code></td>
+<td style="text-align: left;"><code>rate</code></td>
+<td style="text-align: left;">waiting times between random events; lifetimes</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Uniform</td>
+<td style="text-align: left;"><code>unif</code></td>
+<td style="text-align: left;"><code>min</code>, <code>max</code></td>
+<td style="text-align: left;">rounding to an instrument’s resolution; random phases</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Gamma</td>
+<td style="text-align: left;"><code>gamma</code></td>
+<td style="text-align: left;"><code>shape</code>, <code>rate</code></td>
+<td style="text-align: left;">waiting time until the <span class="math inline">\(k\)</span>th event</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Chi-squared</td>
+<td style="text-align: left;"><code>chisq</code></td>
+<td style="text-align: left;"><code>df</code></td>
+<td style="text-align: left;">sums of squared normal deviations; goodness of fit</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Student’s t</td>
+<td style="text-align: left;"><code>t</code></td>
+<td style="text-align: left;"><code>df</code></td>
+<td style="text-align: left;">the mean of a small sample, in units of its standard error</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Cauchy (Lorentzian)</td>
+<td style="text-align: left;"><code>cauchy</code></td>
+<td style="text-align: left;"><code>location</code>, <code>scale</code></td>
+<td style="text-align: left;">spectral lines and resonances (Breit-Wigner), with <code>scale</code> <span class="math inline">\(= \Gamma/2\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Log-normal</td>
+<td style="text-align: left;"><code>lnorm</code></td>
+<td style="text-align: left;"><code>meanlog</code>, <code>sdlog</code></td>
+<td style="text-align: left;">positive quantities built from many multiplicative factors, such as aerosol particle sizes</td>
+</tr>
+</tbody>
+</table>
+<p>So <code>dpois(3, lambda = 5)</code> is the probability of exactly 3 counts when 5 are expected, <code>pexp(10, rate = 0.5)</code> is the probability of waiting less than 10 s for an event that happens on average every 2 s, and <code>rt(5, df = 2)</code> draws five values from Student’s t with 2 degrees of freedom. The help page for each, such as <code>?dpois</code>, gives the formula, and <code>?Distributions</code> lists them all.</p>
+<p>The Cauchy distribution deserves a picture. It is the shape of a spectral line broadened by the finite lifetime of the excited state, and of a resonance near its peak, and its <code>scale</code> is the half width at half maximum: <span class="math inline">\(\Gamma/2\)</span> for a line of full width <span class="math inline">\(\Gamma\)</span>. A line broadened by the Doppler shifts of a hot gas is Gaussian instead. <code>geom_function()</code> from <a href="08-ggplot2.html" class="quarto-xref"><span>Chapter 8</span></a> draws any density, with <code>args</code> passing its parameters. <a href="#fig-probability-lines" class="quarto-xref">Figure&nbsp;<span>26.1</span></a> shows the two shapes with the same full width at half maximum, 10 MHz. For a Gaussian that width is <span class="math inline">\(2\sqrt{2 \ln 2}\,\sigma \approx 2.355\,\sigma\)</span>.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>fwhm_mhz <span class="ot">&lt;-</span> <span class="dv">10</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>gauss_sd_mhz <span class="ot">&lt;-</span> fwhm_mhz <span class="sc">/</span> (<span class="dv">2</span> <span class="sc">*</span> <span class="fu">sqrt</span>(<span class="dv">2</span> <span class="sc">*</span> <span class="fu">log</span>(<span class="dv">2</span>)))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_function</span>(<span class="fu">aes</span>(<span class="at">color =</span> <span class="st">"Gaussian"</span>), <span class="at">fun =</span> dnorm, <span class="at">n =</span> <span class="dv">301</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>                <span class="at">args =</span> <span class="fu">list</span>(<span class="at">sd =</span> gauss_sd_mhz)) <span class="sc">+</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_function</span>(<span class="fu">aes</span>(<span class="at">color =</span> <span class="st">"Lorentzian"</span>), <span class="at">fun =</span> dcauchy, <span class="at">n =</span> <span class="dv">301</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>                <span class="at">args =</span> <span class="fu">list</span>(<span class="at">scale =</span> fwhm_mhz <span class="sc">/</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">xlim</span>(<span class="sc">-</span><span class="dv">30</span>, <span class="dv">30</span>) <span class="sc">+</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Detuning from line center (MHz)"</span>,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="st">"Probability density (1/MHz)"</span>, <span class="at">color =</span> <span class="cn">NULL</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div id="fig-probability-lines" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Two bell-shaped probability densities centered on zero detuning. The Gaussian peaks higher, at about 0.094 per MHz, and falls to zero by 15 MHz; the Lorentzian peaks at about 0.064 per MHz and still has visible wings at 30 MHz." data-fig-align="center">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-probability-lines-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="probability_files/figure-html/fig-probability-lines-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Two bell-shaped probability densities centered on zero detuning. The Gaussian peaks higher, at about 0.094 per MHz, and falls to zero by 15 MHz; the Lorentzian peaks at about 0.064 per MHz and still has visible wings at 30 MHz.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-probability-lines-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;26.1: A Gaussian and a Lorentzian line shape with the same 10 MHz full width at half maximum.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p><a href="08-ggplot2.html" class="quarto-xref"><span>Chapter 8</span></a> warned that <code>aes(color = "blue")</code> is a classic slip. Here the same move is deliberate: a fixed string such as <code>"Gaussian"</code> inside <code>aes()</code> gives a layer with no data column to map its own entry in the legend. The shapes agree at half height and disagree badly in the wings. The probability of landing more than two full widths from the center is</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span><span class="dv">2</span> <span class="sc">*</span> fwhm_mhz, <span class="at">sd =</span> gauss_sd_mhz)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 2.481546e-06</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="dv">2</span> <span class="sc">*</span> <span class="fu">pcauchy</span>(<span class="sc">-</span><span class="dv">2</span> <span class="sc">*</span> fwhm_mhz, <span class="at">scale =</span> fwhm_mhz <span class="sc">/</span> <span class="dv">2</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.1559583</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>2.5 parts per million for the Gaussian and 16% for the Lorentzian. Fit a line with the wrong one of these shapes and the wings will tell you.</p>
+</section>
+<section id="the-normal-distribution" class="level2" data-number="26.4">
+<h2 data-number="26.4" class="anchored" data-anchor-id="the-normal-distribution"><span class="header-section-number">26.4</span> The normal distribution</h2>
+<p>The normal distribution is the one you know from the 68-95-99.7 rule, and <code>pnorm()</code> reproduces it. Called without <code>mean</code> and <code>sd</code>, it uses the <strong>standard normal</strong>, with mean 0 and standard deviation 1:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">pnorm</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>) <span class="sc">-</span> <span class="fu">pnorm</span>(<span class="sc">-</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>))</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.6826895 0.9544997 0.9973002</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A normal quantity lands within one standard deviation of its mean 68.3% of the time, within two 95.4%, and within three 99.7%. To use these numbers for any normal quantity, convert it to a <strong>z-score</strong>, its distance from the mean in units of the standard deviation:</p>
+<p><span class="math display">\[
+z = \frac{x - \mu}{\sigma} .
+\]</span></p>
+<p>“How many sigma” is a z-score. Rebuild the slope result of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> and ask how many sigma it sits from the accepted value. <code>summary(fit)$coefficients</code> is the coefficient table that <code>summary()</code> prints, as a matrix you can index by row and column name.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>pendulum_summary <span class="ot">&lt;-</span> pendulum <span class="sc">|&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">period_s =</span> time_10_s <span class="sc">/</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">period_s =</span> <span class="fu">mean</span>(period_s), <span class="at">.by =</span> length_m)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(period_s<span class="sc">^</span><span class="dv">2</span> <span class="sc">~</span> length_m, <span class="at">data =</span> pendulum_summary)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>slope    <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"length_m"</span>]]</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>slope_se <span class="ot">&lt;-</span> <span class="fu">summary</span>(fit)<span class="sc">$</span>coefficients[<span class="st">"length_m"</span>, <span class="st">"Std. Error"</span>]</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>g_fit    <span class="ot">&lt;-</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> slope</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>g_fit_se <span class="ot">&lt;-</span> g_fit <span class="sc">*</span> slope_se <span class="sc">/</span> slope</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> (g_fit <span class="sc">-</span> <span class="fl">9.81</span>) <span class="sc">/</span> g_fit_se</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>z</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.947036</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>(z))</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.05153046</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The fit is 1.95 standard uncertainties above 9.81 m/s². The second number is the <strong>two-sided p-value</strong>: if <span class="math inline">\(g\)</span> really were 9.81 m/s², a result at least this far away, in either direction, would turn up 5.2% of the time. The <code>abs()</code> and the factor of 2 make it two-sided, because a result too low would have been just as surprising as one too high. A 1-in-20 coincidence is not rare, which is why <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> called the result consistent.</p>
+<p>Particle physicists use the same scale with stricter thresholds. A bump in a mass spectrum counts as “evidence” for a new particle at <span class="math inline">\(3\sigma\)</span> and as a “discovery” at <span class="math inline">\(5\sigma\)</span>, with one-sided probabilities, because only an excess of events can signal a particle:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">pnorm</span>(<span class="sc">-</span><span class="dv">3</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.001349898</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="fu">pnorm</span>(<span class="sc">-</span><span class="dv">5</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 2.866516e-07</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>That is 1.3 in a thousand and <span class="math inline">\(2.9 \times 10^{-7}\)</span>, about 1 in 3.5 million. The Higgs boson was announced at the <span class="math inline">\(5\sigma\)</span> level in 2012. The bar is high for good reasons. A search scans many masses at once, so a <span class="math inline">\(3\sigma\)</span> fluctuation somewhere is likely (the “look-elsewhere effect”), and systematic uncertainties, the subject of <a href="uncertainty.html" class="quarto-xref"><span>Chapter 27</span></a>, are never known as well as one would like.</p>
+<p><code>qnorm()</code> runs the conversion the other way, from a probability to a number of standard deviations:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">qnorm</span>(<span class="fl">0.975</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.959964</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">qnorm</span>(<span class="fl">1e-6</span>, <span class="at">lower.tail =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 4.753424</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The first is the 1.96 behind every 95% interval: 2.5% of a normal distribution lies above <span class="math inline">\(+1.96\sigma\)</span> and 2.5% below <span class="math inline">\(-1.96\sigma\)</span>. The second says that a one-sided p-value of one in a million is a <span class="math inline">\(4.75\sigma\)</span> effect. <code>lower.tail = FALSE</code>, accepted by every <code>p</code> and <code>q</code> function, works with the upper tail directly.</p>
+</section>
+<section id="counting-statistics" class="level2" data-number="26.5">
+<h2 data-number="26.5" class="anchored" data-anchor-id="counting-statistics"><span class="header-section-number">26.5</span> Counting statistics</h2>
+<p>Radioactive decay is the standard example of randomness in physics. Every nucleus decays independently, at a time nothing can predict. Count the decays in a fixed interval and the count follows a <strong>Poisson distribution</strong>,</p>
+<p><span class="math display">\[
+P(k) = \frac{\lambda^k e^{-\lambda}}{k!} ,
+\]</span></p>
+<p>where <span class="math inline">\(\lambda\)</span> is the expected count. Its variance is also <span class="math inline">\(\lambda\)</span>, so its standard deviation is <span class="math inline">\(\sqrt{\lambda}\)</span>. The same holds for anything that arrives independently at a steady average rate: photons at a detector, cosmic-ray muons, raindrops on a skylight.</p>
+<p>The background file is what a Geiger counter records with the source taken away, from cosmic rays and the natural radioactivity of the room:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>background <span class="sc">|&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">mean_counts =</span> <span class="fu">mean</span>(counts), <span class="at">var_counts =</span> <span class="fu">var</span>(counts), <span class="at">n =</span> <span class="fu">n</span>())</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 3</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   mean_counts var_counts     n</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;         &lt;dbl&gt;      &lt;dbl&gt; &lt;int&gt;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1        5.15       3.72    60</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For Poisson counts the mean and variance should be equal. Here they are 5.15 and 3.7. Whether that is close enough is a question simulation can answer: generate many background runs of 60 intervals from a true Poisson distribution with the same mean, and count how often the variance comes out this low. <code>replicate()</code> evaluates an expression the number of times you ask and collects the results (<a href="iteration.html" class="quarto-xref"><span>Chapter 18</span></a> has more).</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>simulated_var <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">10000</span>, <span class="fu">var</span>(<span class="fu">rpois</span>(<span class="dv">60</span>, <span class="at">lambda =</span> <span class="fl">5.15</span>)))</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(simulated_var <span class="sc">&lt;=</span> <span class="fu">var</span>(background<span class="sc">$</span>counts))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.0595</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>About 6% of genuinely Poisson runs have a variance this low or lower. That is unusual, not alarming, and a single 1-in-17 coincidence is no reason to distrust a Geiger counter. <a href="#sec-probability-chisq" class="quarto-xref"><span>Section 26.11</span></a> gets nearly the same answer from a formula.</p>
+<p>Compare the shape too. Multiply the Poisson probabilities by the 60 intervals to get the number of intervals expected to show each count, and draw them over a bar chart of the data. <code>geom_bar()</code> counts how many rows have each value:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>poisson_expected <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">counts =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">12</span>) <span class="sc">|&gt;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">intervals =</span> <span class="dv">60</span> <span class="sc">*</span> <span class="fu">dpois</span>(counts, <span class="at">lambda =</span> <span class="fu">mean</span>(background<span class="sc">$</span>counts)))</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(background, <span class="fu">aes</span>(<span class="at">x =</span> counts)) <span class="sc">+</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_bar</span>(<span class="at">fill =</span> <span class="st">"gray75"</span>) <span class="sc">+</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">data =</span> poisson_expected, <span class="fu">aes</span>(<span class="at">y =</span> intervals), <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">data =</span> poisson_expected, <span class="fu">aes</span>(<span class="at">y =</span> intervals), <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">12</span>) <span class="sc">+</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Counts in a 10 s interval"</span>, <span class="at">y =</span> <span class="st">"Number of intervals"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="probability_files/figure-html/unnamed-chunk-17-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Bar chart of how many of the 60 background intervals had each count, from 1 to 10, peaking at 6 counts with 15 intervals. Red points joined by a line show the Poisson expectation, peaking at about 10 intervals for 5 counts; the bars roughly follow the points."></p>
+</figure>
+</div>
+</div>
+</div>
+<p>With only 60 intervals, the bars wander around the expectation by a few intervals each, as they should: the height of each bar is itself a count, with the scatter of a count.</p>
+<section id="the-square-root-rule" class="level3">
+<h3 class="anchored" data-anchor-id="the-square-root-rule">The square-root rule</h3>
+<p>Because the variance of a Poisson count equals its mean, a single count <span class="math inline">\(N\)</span> carries its own uncertainty, <span class="math inline">\(\sqrt{N}\)</span>. No repeats are needed. That makes counting experiments unusual: one number tells you both the result and how well you know it. The background run recorded 309 counts in 600 s:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>bg_counts <span class="ot">&lt;-</span> <span class="fu">sum</span>(background<span class="sc">$</span>counts)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>bg_time_s <span class="ot">&lt;-</span> <span class="dv">10</span> <span class="sc">*</span> <span class="fu">nrow</span>(background)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>bg_rate    <span class="ot">&lt;-</span> bg_counts <span class="sc">/</span> bg_time_s</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>bg_rate_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(bg_counts) <span class="sc">/</span> bg_time_s</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">rate =</span> bg_rate, <span class="at">se =</span> bg_rate_se)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       rate         se </span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0.51500000 0.02929733</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The background rate is <span class="math inline">\(0.515 \pm 0.029\)</span> counts/s. The uncertainty depends only on the total number of counts, so one 600 s count would have done as well as sixty 10 s ones.</p>
+<p>The relative uncertainty of a count is <span class="math inline">\(\sqrt{N}/N = 1/\sqrt{N}\)</span>: 309 counts give 5.7%. A 1% measurement needs <span class="math inline">\(1/0.01^2 = 10\,000\)</span> counts, and at this rate that takes</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="dv">1</span> <span class="sc">/</span> <span class="fl">0.01</span><span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> bg_rate <span class="sc">/</span> <span class="dv">3600</span>   <span class="co"># hours</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 5.393743</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>about 5.4 hours. Precision improves only as the square root of the counting time, so halving an uncertainty costs four times the time.</p>
+</section>
+<section id="subtracting-a-background" class="level3">
+<h3 class="anchored" data-anchor-id="subtracting-a-background">Subtracting a background</h3>
+<p>The file <code>decay.csv</code> holds a second Geiger-counter run, 10 s counts for 20 minutes beside a sample of barium-137m freshly separated from its parent. Its half-life is 2.55 minutes, so by the end of the run nearly eight half-lives have passed. Whether any source signal is left in the last two minutes is a background-subtraction problem. The rate of a difference of independent counts has an uncertainty that adds in quadrature, <span class="math inline">\(\sigma^2 = \sigma_1^2 + \sigma_2^2\)</span>, a rule <a href="uncertainty.html" class="quarto-xref"><span>Chapter 27</span></a> derives.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>decay <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/decay.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>late <span class="ot">&lt;-</span> decay <span class="sc">|&gt;</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(start_s <span class="sc">&gt;=</span> <span class="dv">1080</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>late_counts <span class="ot">&lt;-</span> <span class="fu">sum</span>(late<span class="sc">$</span>counts)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>late_time_s <span class="ot">&lt;-</span> <span class="dv">10</span> <span class="sc">*</span> <span class="fu">nrow</span>(late)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>late_rate    <span class="ot">&lt;-</span> late_counts <span class="sc">/</span> late_time_s</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>late_rate_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(late_counts) <span class="sc">/</span> late_time_s</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">counts =</span> late_counts, <span class="at">rate =</span> late_rate)</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     counts       rate </span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 133.000000   1.108333</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>net_rate    <span class="ot">&lt;-</span> late_rate <span class="sc">-</span> bg_rate</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>net_rate_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(late_rate_se<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span> bg_rate_se<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">net =</span> net_rate, <span class="at">se =</span> net_rate_se, <span class="at">z =</span> net_rate <span class="sc">/</span> net_rate_se)</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       net        se         z </span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0.5933333 0.1004711 5.9055117</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>In the last two minutes the counter records 133 counts, a rate of 1.11 counts/s, against a background of 0.515 counts/s. The net rate from the source is <span class="math inline">\(0.59 \pm 0.10\)</span> counts/s, about <span class="math inline">\(6\sigma\)</span> above zero: the source is still detectable. The uncertainty of the net rate is almost all from the 133 counts of the short run. The long background run contributes little, which is how you should plan one.</p>
+</section>
+<section id="when-poisson-looks-normal" class="level3">
+<h3 class="anchored" data-anchor-id="when-poisson-looks-normal">When Poisson looks normal</h3>
+<p>For a large expected count, the Poisson distribution is close to a normal distribution with mean <span class="math inline">\(\lambda\)</span> and standard deviation <span class="math inline">\(\sqrt{\lambda}\)</span>. <code>expand_grid()</code> from tidyr makes every combination of its arguments, here three values of <span class="math inline">\(\lambda\)</span> with a range of counts:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>poisson_normal <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">lambda =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">10</span>, <span class="dv">50</span>), <span class="at">k =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">80</span>) <span class="sc">|&gt;</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="fu">abs</span>(k <span class="sc">-</span> lambda) <span class="sc">&lt;=</span> <span class="dv">4</span> <span class="sc">*</span> <span class="fu">sqrt</span>(lambda) <span class="sc">+</span> <span class="dv">2</span>) <span class="sc">|&gt;</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">poisson =</span> <span class="fu">dpois</span>(k, lambda),</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">normal  =</span> <span class="fu">dnorm</span>(k, <span class="at">mean =</span> lambda, <span class="at">sd =</span> <span class="fu">sqrt</span>(lambda))</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(poisson_normal, <span class="fu">aes</span>(<span class="at">x =</span> k)) <span class="sc">+</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="fu">aes</span>(<span class="at">y =</span> poisson), <span class="at">fill =</span> <span class="st">"gray75"</span>) <span class="sc">+</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="fu">aes</span>(<span class="at">y =</span> normal), <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="fu">vars</span>(lambda), <span class="at">scales =</span> <span class="st">"free"</span>, <span class="at">labeller =</span> label_both) <span class="sc">+</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Count"</span>, <span class="at">y =</span> <span class="st">"Probability"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="probability_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Three panels, for lambda equal to 2, 10, and 50, each with gray bars for the Poisson probabilities and a red normal curve with the same mean and variance. At lambda 2 the bars are skewed and the curve follows them only roughly; at 10 the match is close; at 50 the curve runs through the tops of the bars."></p>
+</figure>
+</div>
+</div>
+</div>
+<p>At <span class="math inline">\(\lambda = 2\)</span> the Poisson is lopsided, since a count cannot go below zero, and the normal curve is a poor description. By <span class="math inline">\(\lambda = 50\)</span> the two are hard to tell apart. Once a count is in the tens, treating <span class="math inline">\(N \pm \sqrt{N}\)</span> like a normal measurement is safe. For a handful of counts, work with the Poisson distribution itself.</p>
+</section>
+</section>
+<section id="waiting-times" class="level2" data-number="26.6">
+<h2 data-number="26.6" class="anchored" data-anchor-id="waiting-times"><span class="header-section-number">26.6</span> Waiting times</h2>
+<p>If events arrive at random at an average rate <span class="math inline">\(r\)</span>, the time between one event and the next follows the <strong>exponential distribution</strong>, with density <span class="math inline">\(r e^{-rt}\)</span> and mean <span class="math inline">\(1/r\)</span>. <code>rexp(n, rate = r)</code> draws waiting times. The exponential distribution has a peculiar property: it has no memory. However long you have already waited, the expected wait from now on is the same as it was at the start. Check it with the background rate:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">4</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>wait_s <span class="ot">&lt;-</span> <span class="fu">rexp</span>(<span class="dv">100000</span>, <span class="at">rate =</span> bg_rate)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(wait_s)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.951485</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(wait_s[wait_s <span class="sc">&gt;</span> <span class="dv">5</span>] <span class="sc">-</span> <span class="dv">5</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.973391</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The mean wait is 1.95 s, close to <span class="math inline">\(1/0.515 = 1.94\)</span> s. Among the waits that had already lasted 5 s, the time still to go averages 1.97 s, the same within the noise of the simulation. A nucleus does not age, and a Geiger counter that has been silent for a while is not “due” a click.</p>
+<p>Waiting times and counts are two descriptions of one process. Add up exponential waits with <code>cumsum()</code> and you have the arrival times of a random process; cut the timeline into 10 s bins and the counts per bin should be Poisson. Here is a simulated background run ten times as long as the real one:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">5</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>arrival_s <span class="ot">&lt;-</span> <span class="fu">cumsum</span>(<span class="fu">rexp</span>(<span class="dv">4000</span>, <span class="at">rate =</span> bg_rate))</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>arrival_s <span class="ot">&lt;-</span> arrival_s[arrival_s <span class="sc">&lt;</span> <span class="dv">6000</span>]</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>bin_counts <span class="ot">&lt;-</span> <span class="fu">tabulate</span>(<span class="fu">floor</span>(arrival_s <span class="sc">/</span> <span class="dv">10</span>) <span class="sc">+</span> <span class="dv">1</span>, <span class="at">nbins =</span> <span class="dv">600</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">mean =</span> <span class="fu">mean</span>(bin_counts), <span class="at">var =</span> <span class="fu">var</span>(bin_counts))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     mean      var </span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5.225000 5.293197</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>floor(arrival_s / 10) + 1</code> is the number of the 10 s bin each arrival falls in, and <code>tabulate()</code> counts the arrivals in each of the 600 bins, empty bins included. The 4000 waits are more than enough to reach 6000 s. The mean and variance agree, as Poisson counts should, and the fraction of bins with each count matches <code>dpois()</code> to within the noise of 600 bins:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">k =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">12</span>) <span class="sc">|&gt;</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">simulated =</span> <span class="fu">round</span>(<span class="fu">tabulate</span>(bin_counts <span class="sc">+</span> <span class="dv">1</span>, <span class="at">nbins =</span> <span class="dv">13</span>) <span class="sc">/</span> <span class="dv">600</span>, <span class="at">digits =</span> <span class="dv">3</span>),</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">poisson   =</span> <span class="fu">round</span>(<span class="fu">dpois</span>(k, <span class="at">lambda =</span> <span class="dv">10</span> <span class="sc">*</span> bg_rate), <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 13 × 3</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        k simulated poisson</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;int&gt;     &lt;dbl&gt;   &lt;dbl&gt;</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1     0     0.012   0.006</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2     1     0.025   0.03 </span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3     2     0.067   0.077</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4     3     0.132   0.132</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5     4     0.16    0.17 </span></span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6     5     0.182   0.175</span></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7     6     0.155   0.15 </span></span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8     7     0.118   0.111</span></span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9     8     0.063   0.071</span></span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10     9     0.037   0.041</span></span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11    10     0.027   0.021</span></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12    11     0.018   0.01 </span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13    12     0.005   0.004</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Lifetimes are waiting times too. A nucleus of barium-137m, with a half-life of 153.1 s, has a mean lifetime <span class="math inline">\(\tau = t_{1/2}/\ln 2\)</span>, and the lifetime of each nucleus is an exponential draw with rate <span class="math inline">\(1/\tau\)</span>. Give 500 nuclei their lifetimes and sort them: the <span class="math inline">\(i\)</span>th decay leaves <span class="math inline">\(500 - i\)</span> nuclei. The dashed curve is the smooth law <span class="math inline">\(N_0 e^{-t/\tau}\)</span>. It is written with <code>\(t)</code>, R’s shorthand for <code>function(t)</code> (available since R 4.1), which is handy for a one-line function you need only once.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">6</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>tau_s <span class="ot">&lt;-</span> <span class="fl">153.1</span> <span class="sc">/</span> <span class="fu">log</span>(<span class="dv">2</span>)</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>lifetime_s <span class="ot">&lt;-</span> <span class="fu">rexp</span>(<span class="dv">500</span>, <span class="at">rate =</span> <span class="dv">1</span> <span class="sc">/</span> tau_s)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>decays <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_s =</span> <span class="fu">sort</span>(lifetime_s),</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_left =</span> <span class="dv">500</span> <span class="sc">-</span> <span class="fu">seq_along</span>(time_s)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(decays, <span class="fu">aes</span>(<span class="at">x =</span> time_s, <span class="at">y =</span> n_left)) <span class="sc">+</span></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_step</span>() <span class="sc">+</span></span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_function</span>(<span class="at">fun =</span> \(t) <span class="dv">500</span> <span class="sc">*</span> <span class="fu">exp</span>(<span class="sc">-</span>t <span class="sc">/</span> tau_s),</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>                <span class="at">color =</span> <span class="st">"firebrick"</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>) <span class="sc">+</span></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Time (s)"</span>, <span class="at">y =</span> <span class="st">"Nuclei remaining"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="probability_files/figure-html/unnamed-chunk-25-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="A staircase falling from 500 nuclei at time zero to a handful by 800 seconds, with the last decay near 1450 seconds. It follows a dashed exponential curve closely, wandering a few nuclei above and below it."></p>
+</figure>
+</div>
+</div>
+</div>
+<p><code>geom_step()</code> joins points with horizontal and vertical segments, which is what a count that changes one at a time looks like. Each nucleus survives to time <span class="math inline">\(t\)</span> with probability <span class="math inline">\(p = e^{-t/\tau}\)</span>, so the number left is binomial (<a href="#sec-probability-binomial" class="quarto-xref"><span>Section 26.7</span></a>) with standard deviation <span class="math inline">\(\sqrt{N_0\,p(1-p)}\)</span>. After one mean lifetime, <span class="math inline">\(p = e^{-1}\)</span>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>p_survive <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="dv">1</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">expected =</span> <span class="dv">500</span> <span class="sc">*</span> p_survive, <span class="at">sd =</span> <span class="fu">sqrt</span>(<span class="dv">500</span> <span class="sc">*</span> p_survive <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> p_survive)))</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  expected        sd </span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 183.93972  10.78295</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>About 184 nuclei should be left, give or take 11, somewhat less than <span class="math inline">\(\sqrt{184}\)</span>. That is the size of the wandering about the curve. <a href="monte-carlo.html" class="quarto-xref"><span>Chapter 36</span></a> treats decay as a stochastic process in more depth.</p>
+</section>
+<section id="sec-probability-binomial" class="level2" data-number="26.7">
+<h2 data-number="26.7" class="anchored" data-anchor-id="sec-probability-binomial"><span class="header-section-number">26.7</span> Efficiency and the binomial distribution</h2>
+<p>A detector’s efficiency is the fraction of particles that pass through it that it actually registers. To measure it, sandwich the detector between two scintillator paddles and count cosmic-ray muons: whenever both paddles fire together, a muon has gone through the middle. Suppose there were 500 such coincidences and the detector under test fired on 463 of them.</p>
+<p>The number detected out of <span class="math inline">\(n\)</span> tries, each with probability <span class="math inline">\(p\)</span>, follows the <strong>binomial distribution</strong>, with standard deviation <span class="math inline">\(\sqrt{np(1-p)}\)</span>. Divide by <span class="math inline">\(n\)</span> for the uncertainty of the fraction, <span class="math inline">\(\sqrt{p(1-p)/n}\)</span>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>n_triggers <span class="ot">&lt;-</span> <span class="dv">500</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>n_detected <span class="ot">&lt;-</span> <span class="dv">463</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>efficiency    <span class="ot">&lt;-</span> n_detected <span class="sc">/</span> n_triggers</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>efficiency_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(efficiency <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> efficiency) <span class="sc">/</span> n_triggers)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">efficiency =</span> efficiency, <span class="at">se =</span> efficiency_se)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; efficiency         se </span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0.92600000 0.01170675</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The efficiency is <span class="math inline">\(0.926 \pm 0.012\)</span>. The same formula answers the question left open by the polarizer:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(<span class="fl">0.75</span> <span class="sc">*</span> <span class="fl">0.25</span> <span class="sc">/</span> <span class="dv">1000</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.01369306</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A transmitted fraction measured with 1000 photons should scatter by about 0.014 around 0.75, so the 0.734 seen earlier, about one standard error low, is an ordinary fluctuation.</p>
+<p>The formula fails at the edges. If the detector fired on all 50 of 50 triggers, it would report an efficiency of <span class="math inline">\(1 \pm 0\)</span>, which claims a certainty that 50 trials cannot give. <code>binom.test()</code> computes an exact interval that behaves properly at 0 and 1:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">binom.test</span>(<span class="dv">50</span>, <span class="at">n =</span> <span class="dv">50</span>)<span class="sc">$</span>conf.int</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.9288783 1.0000000</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; attr(,"conf.level")</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.95</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Fifty out of fifty puts the efficiency between 0.93 and 1, with 95% confidence. For the 463 of 500, the exact interval and the simple formula’s <span class="math inline">\(\pm 1.96\)</span> standard errors nearly agree, because there the counts on both sides are large:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">binom.test</span>(<span class="dv">463</span>, <span class="at">n =</span> <span class="dv">500</span>)<span class="sc">$</span>conf.int</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.8994411 0.9473649</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; attr(,"conf.level")</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.95</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>efficiency <span class="sc">+</span> <span class="fu">c</span>(<span class="sc">-</span><span class="fl">1.96</span>, <span class="fl">1.96</span>) <span class="sc">*</span> efficiency_se</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.9030548 0.9489452</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The binomial distribution connects to the other two. With many tries and a small probability each, it becomes the Poisson distribution with <span class="math inline">\(\lambda = np\)</span>. That is why decay counts are Poisson: a cesium-137 source of the kind used in teaching labs holds trillions of nuclei, each with a minute chance of decaying in the next ten seconds. A million tries with five expected successes is already indistinguishable from Poisson:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">max</span>(<span class="fu">abs</span>(<span class="fu">dbinom</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">20</span>, <span class="at">size =</span> <span class="fl">1e6</span>, <span class="at">prob =</span> <span class="fl">5.15e-6</span>) <span class="sc">-</span> <span class="fu">dpois</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">20</span>, <span class="at">lambda =</span> <span class="fl">5.15</span>)))</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 4.357337e-07</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The largest difference in any probability is 4 in ten million. And when <span class="math inline">\(np\)</span> and <span class="math inline">\(n(1-p)\)</span> are both large, the binomial is close to a normal distribution with mean <span class="math inline">\(np\)</span> and standard deviation <span class="math inline">\(\sqrt{np(1-p)}\)</span>, which is what licenses treating <span class="math inline">\(0.926 \pm 0.012\)</span> as an ordinary 68% interval.</p>
+</section>
+<section id="the-central-limit-theorem" class="level2" data-number="26.8">
+<h2 data-number="26.8" class="anchored" data-anchor-id="the-central-limit-theorem"><span class="header-section-number">26.8</span> The central limit theorem</h2>
+<p>The normal distribution turns up everywhere because of the <strong>central limit theorem</strong>: the sum, or the mean, of many independent random quantities is approximately normal, whatever their individual distributions, provided each has a finite variance. The approximation improves as more quantities are added.</p>
+<p>Watch it happen with a distribution that looks nothing like a normal one: exponential waiting times with a mean of 2 s, whose density is highest at zero and has a long tail. Average <span class="math inline">\(n\)</span> of them, repeat 10,000 times, and plot the averages for several <span class="math inline">\(n\)</span>. <code>map_dbl()</code> from purrr calls a function once for each element of a vector and returns the results as a numeric vector (<a href="iteration.html" class="quarto-xref"><span>Chapter 18</span></a> covers the map family):</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">8</span>)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>clt <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">n =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">5</span>, <span class="dv">30</span>), <span class="at">rep =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10000</span>) <span class="sc">|&gt;</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">mean_wait_s =</span> <span class="fu">map_dbl</span>(n, \(n) <span class="fu">mean</span>(<span class="fu">rexp</span>(n, <span class="at">rate =</span> <span class="fl">0.5</span>))))</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>normal_curves <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">n =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">5</span>, <span class="dv">30</span>),</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>                             <span class="at">mean_wait_s =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">8</span>, <span class="at">by =</span> <span class="fl">0.02</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">density =</span> <span class="fu">dnorm</span>(mean_wait_s, <span class="at">mean =</span> <span class="dv">2</span>, <span class="at">sd =</span> <span class="dv">2</span> <span class="sc">/</span> <span class="fu">sqrt</span>(n)))</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(clt, <span class="fu">aes</span>(<span class="at">x =</span> mean_wait_s)) <span class="sc">+</span></span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="fu">aes</span>(<span class="at">y =</span> <span class="fu">after_stat</span>(density)), <span class="at">binwidth =</span> <span class="fl">0.1</span>,</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>                 <span class="at">fill =</span> <span class="st">"gray75"</span>) <span class="sc">+</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">data =</span> normal_curves, <span class="fu">aes</span>(<span class="at">y =</span> density), <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="fu">vars</span>(n), <span class="at">labeller =</span> label_both, <span class="at">scales =</span> <span class="st">"free_y"</span>) <span class="sc">+</span></span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_cartesian</span>(<span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">8</span>)) <span class="sc">+</span></span>
+<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Mean of n waiting times (s)"</span>, <span class="at">y =</span> <span class="st">"Density (1/s)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div id="fig-probability-clt" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Four panels of histograms. For n equal to 1 the histogram is a decaying exponential, highest at zero, and the normal curve misses it badly; for n equal to 2 and 5 the histograms become humped but skewed to the right; for n equal to 30 the histogram is a narrow, nearly symmetric bell centered on 2 seconds that matches the red normal curve." data-fig-align="center">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-probability-clt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="probability_files/figure-html/fig-probability-clt-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Four panels of histograms. For n equal to 1 the histogram is a decaying exponential, highest at zero, and the normal curve misses it badly; for n equal to 2 and 5 the histograms become humped but skewed to the right; for n equal to 30 the histogram is a narrow, nearly symmetric bell centered on 2 seconds that matches the red normal curve.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-probability-clt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;26.2: Means of n exponential waiting times (histograms) and the normal distribution with mean 2 s and standard deviation 2 s divided by the square root of n (red curves).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p><code>after_stat(density)</code> scales each histogram to unit area so that it can be compared with a probability density. In <a href="#fig-probability-clt" class="quarto-xref">Figure&nbsp;<span>26.2</span></a> the normal curve is hopeless for a single wait, but by <span class="math inline">\(n = 30\)</span> the means form a nearly symmetric bell centered on 2 s, just as the curve predicts.</p>
+<p>This is why measurement noise is so often Gaussian. The error in a single reading is the sum of many small, independent disturbances: thermal noise in a resistor, vibration of the bench, the variation in your reaction time. Their sum is normal whatever their individual shapes. When one source of error dominates all the others, though, the error takes that source’s shape, such as the flat distribution of rounding to the last digit of a display.</p>
+<p>The theorem also says how fast an average settles down. The mean of <span class="math inline">\(n\)</span> independent values with standard deviation <span class="math inline">\(\sigma\)</span> has standard deviation <span class="math inline">\(\sigma/\sqrt{n}\)</span>, which is the standard error of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>. Check it by simulation for the waiting times, whose <span class="math inline">\(\sigma\)</span> is 2 s:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">9</span>)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>spread_of_means <span class="ot">&lt;-</span> <span class="cf">function</span>(n) {</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sd</span>(<span class="fu">replicate</span>(<span class="dv">10000</span>, <span class="fu">mean</span>(<span class="fu">rexp</span>(n, <span class="at">rate =</span> <span class="fl">0.5</span>))))</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">n =</span> <span class="fu">c</span>(<span class="dv">3</span>, <span class="dv">10</span>, <span class="dv">30</span>, <span class="dv">100</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">sd_of_means =</span> <span class="fu">map_dbl</span>(n, spread_of_means),</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">sigma_over_root_n =</span> <span class="dv">2</span> <span class="sc">/</span> <span class="fu">sqrt</span>(n)</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 4 × 3</span></span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       n sd_of_means sigma_over_root_n</span></span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;dbl&gt;       &lt;dbl&gt;             &lt;dbl&gt;</span></span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1     3       1.17              1.15 </span></span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2    10       0.634             0.632</span></span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3    30       0.370             0.365</span></span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   100       0.201             0.2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The spread of the means follows <span class="math inline">\(\sigma/\sqrt{n}\)</span> closely, from about 1.2 s for three values down to 0.2 s for a hundred. Every factor of 10 in precision costs a factor of 100 in data.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>The Lorentzian breaks the theorem
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The central limit theorem needs a finite variance, and the Cauchy distribution has no variance, or even a mean: its wings fall off too slowly for the integrals to converge. Averaging does not help at all. Measure the spread of the means of <span class="math inline">\(n\)</span> draws by their interquartile range (<code>IQR()</code>, the width of the middle half), since a standard deviation is meaningless here:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">10</span>)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="fu">map_dbl</span>(<span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">10</span>, <span class="dv">100</span>), \(n) <span class="fu">IQR</span>(<span class="fu">replicate</span>(<span class="dv">10000</span>, <span class="fu">mean</span>(<span class="fu">rcauchy</span>(n)))))</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.973467 1.964807 1.949664</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The mean of 100 draws is no more precise than one draw: the width stays at about 2. The median does converge. If you need the center of a Lorentzian line from individual photon energies, use the median or a maximum-likelihood fit (<a href="likelihood.html" class="quarto-xref"><span>Chapter 29</span></a>), never the plain mean.</p>
+</div>
+</div>
+</section>
+<section id="small-samples-and-students-t" class="level2" data-number="26.9">
+<h2 data-number="26.9" class="anchored" data-anchor-id="small-samples-and-students-t"><span class="header-section-number">26.9</span> Small samples and Student’s t</h2>
+<p>Each row of <code>pendulum_summary</code> in <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> came from three trials. The rule “the true value lies within 1.96 standard errors of the mean 95% of the time” assumes the standard deviation is known exactly. With three trials it is a rough estimate. Sometimes the three readings agree by luck, the standard error comes out too small, and the interval misses.</p>
+<p>Test the rule on 10,000 simulated three-trial experiments at <span class="math inline">\(L = 0.5\)</span> m, with the period scattering by 0.006 s about its true value. Each experiment computes its mean and standard error, and then asks whether the interval covers the truth:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">11</span>)</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>true_period_s <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">*</span> pi <span class="sc">*</span> <span class="fu">sqrt</span>(<span class="fl">0.5</span> <span class="sc">/</span> <span class="fl">9.81</span>)</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>experiments <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">experiment =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">10000</span>, <span class="at">each =</span> <span class="dv">3</span>),</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">period_s   =</span> <span class="fu">rnorm</span>(<span class="dv">30000</span>, <span class="at">mean =</span> true_period_s, <span class="at">sd =</span> <span class="fl">0.006</span>)</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_s =</span> <span class="fu">mean</span>(period_s),</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">se_s   =</span> <span class="fu">sd</span>(period_s) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()),</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> experiment</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>experiments <span class="sc">|&gt;</span></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">within_1_se    =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(mean_s <span class="sc">-</span> true_period_s) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">*</span> se_s),</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">within_1.96_se =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(mean_s <span class="sc">-</span> true_period_s) <span class="sc">&lt;</span> <span class="fl">1.96</span> <span class="sc">*</span> se_s),</span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">within_4.30_se =</span> <span class="fu">mean</span>(<span class="fu">abs</span>(mean_s <span class="sc">-</span> true_period_s) <span class="sc">&lt;</span> <span class="fl">4.30</span> <span class="sc">*</span> se_s)</span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 3</span></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   within_1_se within_1.96_se within_4.30_se</span></span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;         &lt;dbl&gt;          &lt;dbl&gt;          &lt;dbl&gt;</span></span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1       0.584          0.813          0.948</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The “95%” interval of <span class="math inline">\(\pm 1.96\)</span> standard errors covers the true period only 81% of the time. Error bars of <span class="math inline">\(\pm 1\)</span> standard error, nominally 68%, cover it 58% of the time. To reach 95% with three trials you need <span class="math inline">\(\pm 4.30\)</span> standard errors, and the simulation confirms it, at 94.8%.</p>
+<p>The right multiplier comes from <strong>Student’s t distribution</strong>, which describes <span class="math inline">\((\bar{x} - \mu)/(s/\sqrt{n})\)</span> when <span class="math inline">\(s\)</span> is estimated from the same <span class="math inline">\(n\)</span> values. It was published in 1908 by William Gosset, who worked for the Guinness brewery in Dublin and signed himself “Student”. It has <span class="math inline">\(n - 1\)</span> degrees of freedom, and its tails are heavier than the normal’s when <span class="math inline">\(n\)</span> is small:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">qt</span>(<span class="fl">0.975</span>, <span class="at">df =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">5</span>, <span class="dv">8</span>, <span class="dv">30</span>, <span class="dv">100</span>))</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 4.302653 2.570582 2.306004 2.042272 1.983972</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The 95% multiplier is 4.30 for three trials (<span class="math inline">\(\mathrm{df} = 2\)</span>), 2.57 for six, 2.31 for nine, and 2.04 for thirty-one, close to the normal’s 1.96. The underlying problem is that a standard deviation from three readings is a poor estimate of <span class="math inline">\(\sigma\)</span>. Simulate many sets of three standard normal readings and see how much their standard deviations vary:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">13</span>)</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>sd_of_three <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">10000</span>, <span class="fu">sd</span>(<span class="fu">rnorm</span>(<span class="dv">3</span>)))</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(sd_of_three) <span class="sc">/</span> <span class="fu">mean</span>(sd_of_three)</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.5206631</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>An error bar from three trials is itself uncertain by about 50%. The lesson is not that three trials are useless; it is that their error bars are rough. The nine standard errors in <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> run from about 1 ms to 4 ms although the same stopwatch and the same hands timed every length, and a spread like that is what three-trial estimates do.</p>
+<p><code>t.test()</code> packages the calculation. Give it the nine values of <span class="math inline">\(g\)</span>, one per length, and the accepted value as <code>mu</code>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>g_by_length <span class="ot">&lt;-</span> pendulum_summary <span class="sc">|&gt;</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">g_m_s2 =</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> length_m <span class="sc">/</span> period_s<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="fu">t.test</span>(g_by_length<span class="sc">$</span>g_m_s2, <span class="at">mu =</span> <span class="fl">9.81</span>)</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  One Sample t-test</span></span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; data:  g_by_length$g_m_s2</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; t = 1.3539, df = 8, p-value = 0.2128</span></span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; alternative hypothesis: true mean is not equal to 9.81</span></span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 95 percent confidence interval:</span></span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9.804458 9.831304</span></span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; sample estimates:</span></span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; mean of x </span></span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9.817881</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Read it from the top. <code>t = 1.3539</code> is the distance of the mean, 9.8179 m/s², from 9.81 in units of its standard error, the 0.006 m/s² of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>. <code>df = 8</code> is <span class="math inline">\(n - 1\)</span>. The p-value, 0.21, says that if the true value were 9.81 m/s², nine estimates would average at least this far from it about one time in five. The 95% confidence interval, 9.804 to 9.831 m/s², is the mean plus or minus 2.31 standard errors, the multiplier for <span class="math inline">\(\mathrm{df} = 8\)</span>. It contains 9.81, so the result is consistent with the accepted value. Note that <code>t.test()</code> treats the nine estimates as equally good; <a href="uncertainty.html" class="quarto-xref"><span>Chapter 27</span></a> weights each by its own uncertainty.</p>
+</section>
+<section id="comparing-measurements" class="level2" data-number="26.10">
+<h2 data-number="26.10" class="anchored" data-anchor-id="comparing-measurements"><span class="header-section-number">26.10</span> Comparing measurements</h2>
+<p>Two independent measurements of the same quantity, <span class="math inline">\(a \pm \sigma_a\)</span> and <span class="math inline">\(b \pm \sigma_b\)</span>, are compared through their difference. Its uncertainty is <span class="math inline">\(\sqrt{\sigma_a^2 + \sigma_b^2}\)</span>, so the discrepancy in standard deviations is</p>
+<p><span class="math display">\[
+\frac{|a - b|}{\sqrt{\sigma_a^2 + \sigma_b^2}} .
+\]</span></p>
+<p>Suppose another lab group measured <span class="math inline">\(g\)</span> by dropping a picket fence through a photogate and got <span class="math inline">\(9.807 \pm 0.012\)</span> m/s². Compare it with the pendulum fit:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>photogate    <span class="ot">&lt;-</span> <span class="fl">9.807</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>photogate_se <span class="ot">&lt;-</span> <span class="fl">0.012</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>discrepancy <span class="ot">&lt;-</span> <span class="fu">abs</span>(g_fit <span class="sc">-</span> photogate) <span class="sc">/</span> <span class="fu">sqrt</span>(g_fit_se<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span> photogate_se<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>discrepancy</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.700871</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a><span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span>discrepancy)</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.08896718</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The two differ by 1.7 combined standard deviations, and a difference at least that large would happen by chance 9% of the time. The results are consistent within their uncertainties. The usual reading of the scale: under about <span class="math inline">\(2\sigma\)</span>, consistent; between 2 and <span class="math inline">\(3\sigma\)</span>, in tension, worth a second look; beyond <span class="math inline">\(3\sigma\)</span>, a real disagreement, and most often a mistake or an unrecognized systematic effect in one of the measurements. Comparing with an accepted value is the special case <span class="math inline">\(\sigma_b \approx 0\)</span>, which is the z-score of the previous sections.</p>
+<p>The formula needs the two measurements to be independent. The averaged <span class="math inline">\(g\)</span> of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> and the fitted <span class="math inline">\(g\)</span> of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> come from the same 27 timings, so their errors are correlated, and putting them into this formula would be meaningless. <a href="uncertainty.html" class="quarto-xref"><span>Chapter 27</span></a> shows how correlations enter.</p>
+<p>When you have the raw values of two sets of measurements rather than two summaries, <code>t.test()</code> compares their means. A useful check on the pendulum is whether the short and long strings give different values of <span class="math inline">\(g\)</span>, which is how an error that depends on length, such as measuring every length to the wrong point on the bob, would show up. The formula <code>g_m_s2 ~ group</code> means “<code>g_m_s2</code> split by <code>group</code>”:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>g_by_length <span class="ot">&lt;-</span> g_by_length <span class="sc">|&gt;</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">group =</span> <span class="fu">if_else</span>(length_m <span class="sc">&lt;=</span> <span class="fl">0.5</span>, <span class="st">"short"</span>, <span class="st">"long"</span>))</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="fu">t.test</span>(g_m_s2 <span class="sc">~</span> group, <span class="at">data =</span> g_by_length)</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  Welch Two Sample t-test</span></span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; data:  g_m_s2 by group</span></span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; t = 1.0904, df = 7, p-value = 0.3117</span></span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; alternative hypothesis: true difference in means between group long and group short is not equal to 0</span></span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 95 percent confidence interval:</span></span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  -0.01435641  0.03892616</span></span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; sample estimates:</span></span>
+<span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  mean in group long mean in group short </span></span>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;            9.823341            9.811056</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The long strings average 9.823 m/s² and the short ones 9.811, a difference of 0.012 m/s² with a p-value of 0.31 and a confidence interval for the difference that comfortably includes zero. By default <code>t.test()</code> does the Welch version, which does not assume the two groups have the same scatter. The right conclusion is “no significant difference between short and long strings”, or “the data are consistent with no length dependence”. It is not “the data prove <span class="math inline">\(g\)</span> does not depend on length”. A test that finds nothing has failed to find a difference larger than its sensitivity, here a few hundredths of a m/s², and that is all.</p>
+</section>
+<section id="sec-probability-chisq" class="level2" data-number="26.11">
+<h2 data-number="26.11" class="anchored" data-anchor-id="sec-probability-chisq"><span class="header-section-number">26.11</span> The chi-squared distribution</h2>
+<p>Square <span class="math inline">\(k\)</span> independent standard normal numbers and add them up. The sum follows the <strong>chi-squared distribution</strong> with <span class="math inline">\(k\)</span> degrees of freedom, which has mean <span class="math inline">\(k\)</span> and standard deviation <span class="math inline">\(\sqrt{2k}\)</span>. Check it by simulation against <code>dchisq()</code>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">12</span>)</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>chi_sq <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">k =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">9</span>), <span class="at">rep =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10000</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">chi_sq =</span> <span class="fu">map_dbl</span>(k, \(k) <span class="fu">sum</span>(<span class="fu">rnorm</span>(k)<span class="sc">^</span><span class="dv">2</span>)))</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>chi_sq_curves <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">k =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">9</span>),</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>                             <span class="at">chi_sq =</span> <span class="fu">seq</span>(<span class="fl">0.05</span>, <span class="dv">25</span>, <span class="at">by =</span> <span class="fl">0.05</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">density =</span> <span class="fu">dchisq</span>(chi_sq, <span class="at">df =</span> k))</span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(chi_sq, <span class="fu">aes</span>(<span class="at">x =</span> chi_sq)) <span class="sc">+</span></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="fu">aes</span>(<span class="at">y =</span> <span class="fu">after_stat</span>(density)), <span class="at">binwidth =</span> <span class="fl">0.5</span>,</span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>                 <span class="at">boundary =</span> <span class="dv">0</span>, <span class="at">fill =</span> <span class="st">"gray75"</span>) <span class="sc">+</span></span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">data =</span> chi_sq_curves, <span class="fu">aes</span>(<span class="at">y =</span> density), <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="fu">vars</span>(k), <span class="at">labeller =</span> label_both, <span class="at">scales =</span> <span class="st">"free_y"</span>) <span class="sc">+</span></span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_cartesian</span>(<span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">25</span>)) <span class="sc">+</span></span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Sum of k squared standard normals"</span>, <span class="at">y =</span> <span class="st">"Density"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="probability_files/figure-html/unnamed-chunk-40-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Three histogram panels, for k equal to 1, 3, and 9, each overlaid with a red chi-squared density curve that matches it. For k equal to 1 the histogram piles up at zero; for 3 it peaks near 1; for 9 it is a skewed hump peaking near 7."></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Chi-squared is the distribution of a sum of squared deviations, each measured in units of its own standard deviation, which makes it the natural yardstick for “do these data scatter as much as they should?” The background counts give an example. If they are Poisson with mean <span class="math inline">\(\lambda\)</span>, each <span class="math inline">\((n_i - \lambda)/\sqrt{\lambda}\)</span> is roughly a standard normal number, so</p>
+<p><span class="math display">\[
+\sum_{i=1}^{60} \frac{(n_i - \bar{n})^2}{\bar{n}}
+\]</span></p>
+<p>should follow a chi-squared distribution. It has 59 degrees of freedom rather than 60, because estimating <span class="math inline">\(\lambda\)</span> by the mean <span class="math inline">\(\bar{n}\)</span> uses one up: the deviations from the mean must add to zero.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>dispersion <span class="ot">&lt;-</span> <span class="fu">sum</span>((background<span class="sc">$</span>counts <span class="sc">-</span> <span class="fu">mean</span>(background<span class="sc">$</span>counts))<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>(background<span class="sc">$</span>counts)</span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>dispersion</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 42.65049</span></span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a><span class="fu">pchisq</span>(dispersion, <span class="at">df =</span> <span class="dv">59</span>)</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.05379426</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The statistic is 42.7 against an expected 59, and the probability of a value this low is 0.054, close to the 6% the simulation gave earlier, now from a formula. <a href="least-squares.html" class="quarto-xref"><span>Chapter 28</span></a> uses exactly this kind of sum, with the residuals of a fit in place of the counts, to judge whether a model describes the data.</p>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Going further
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Small counts need care. <code>poisson.test()</code> gives an exact confidence interval for a Poisson mean, the counting counterpart of <code>binom.test()</code>. Upper limits on a signal near a physical boundary, such as a rate that cannot be negative after background subtraction, are a field of their own: particle physicists use the Feldman-Cousins construction and the CLs method, both described in the statistics review of the Particle Data Group’s <em>Review of Particle Physics</em>. On the computing side, <code>?RNGkind</code> lists R’s other generators, including one designed to give independent random streams to simulations running in parallel (<a href="performance.html" class="quarto-xref"><span>Chapter 37</span></a>).</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Coming from MATLAB or Python
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><code>set.seed(42)</code> is MATLAB’s <code>rng(42)</code> and NumPy’s <code>np.random.default_rng(42)</code>. <code>pnorm</code>, <code>qnorm</code>, and <code>dnorm</code> are MATLAB’s <code>normcdf</code>, <code>norminv</code>, and <code>normpdf</code>, and SciPy’s <code>norm.cdf</code>, <code>norm.ppf</code>, and <code>norm.pdf</code>.</p>
+</div>
+</div>
+</section>
+<section id="from-scatter-to-uncertainty" class="level2" data-number="26.12">
+<h2 data-number="26.12" class="anchored" data-anchor-id="from-scatter-to-uncertainty"><span class="header-section-number">26.12</span> From scatter to uncertainty</h2>
+<p>Every distribution in this chapter described how measurements scatter about the truth: Poisson for counts, binomial for fractions, normal for sums of many small effects, t for small samples. <a href="uncertainty.html" class="quarto-xref"><span>Chapter 27</span></a> turns the question around. Given the uncertainties of the inputs, it asks how uncertain a result computed from them is, and it uses the random numbers of this chapter to answer that even when the calculus gets hard.</p>
+</section>
+<section id="exercises" class="level2" data-number="26.13">
+<h2 data-number="26.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">26.13</span> Exercises</h2>
+<ol type="1">
+<li><p>A spin-1/2 particle prepared spin-up along <span class="math inline">\(z\)</span> and measured along an axis tilted by <span class="math inline">\(\theta\)</span> is found spin-up with probability <span class="math inline">\(\cos^2(\theta/2)\)</span>. Use <code>sample()</code> to simulate 2000 measurements at <span class="math inline">\(\theta = 60°\)</span>. Compare the fraction found spin-up with the expected value, using the binomial standard error to say whether they agree.</p></li>
+<li><p>A Geiger counter records 25 counts in 60 s near a weak source, and 70 counts in 300 s with the source removed. Find the net source rate and its uncertainty. How long would each run have to be for the net rate to be known to 5%? For a fixed total counting time, try a few splits between the two runs and find the one that gives the smallest uncertainty.</p></li>
+<li><p>In 2022 the CDF collaboration reported a W boson mass of <span class="math inline">\(80\,433.5 \pm 9.4\)</span> MeV/c², while the Standard Model predicts <span class="math inline">\(80\,357 \pm 6\)</span> MeV/c². How many standard deviations apart are they, and what is the two-sided p-value? Write one sentence describing the result in the language of this chapter.</p></li>
+<li><p>The time until the <span class="math inline">\(k\)</span>th count of a Poisson process with rate <span class="math inline">\(r\)</span> follows a gamma distribution with <code>shape = k</code> and <code>rate = r</code>. Simulate the time to the 5th background count by summing five exponential waits, 10,000 times, and overlay <code>dgamma()</code> on a histogram of the result. What is the probability of waiting more than 20 s for five counts?</p></li>
+<li><p>Repeat the coverage simulation of the Student’s t section with 5 and with 10 trials per experiment instead of 3. How often does the mean <span class="math inline">\(\pm\)</span> 1.96 standard errors cover the truth in each case, and what does <code>qt()</code> predict?</p></li>
+<li><p>The sum of 12 independent uniform numbers on <span class="math inline">\([0, 1]\)</span>, minus 6, was once a popular way to generate standard normal numbers. Simulate 100,000 of them. Compare their standard deviation with 1 and the fraction beyond <span class="math inline">\(3\sigma\)</span> with <code>2 * pnorm(-3)</code>. Which values can this method never produce?</p></li>
+<li><p>Show by simulation that <span class="math inline">\(\sum_i (x_i - \bar{x})^2/\sigma^2\)</span>, for <span class="math inline">\(n = 5\)</span> normal values with known <span class="math inline">\(\sigma\)</span>, follows a chi-squared distribution with 4 degrees of freedom and not 5. Compare the mean of the simulated values with both.</p></li>
+</ol>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/rforphysics\.daverosenman\.com");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./part-measurement.html" class="pagination-link" aria-label="Measurement and Uncertainty">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Measurement and Uncertainty</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./uncertainty.html" class="pagination-link" aria-label="Uncertainty and Error Propagation">
+        <span class="nav-page-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Copyright 2026 <a href="./about.html">Dave Rosenman</a>. Free to read under CC BY-NC-ND 4.0.</p>
+</div>   
+    <div class="nav-footer-center">
+<p><a href="https://orbit-r.com">orbit-r.com</a> · <a href="https://book.orbit-r.com">book.orbit-r.com</a> · <a href="https://daverosenman.com">daverosenman.com</a></p>
+<div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/probability.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a>.</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

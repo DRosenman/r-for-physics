@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>27&nbsp; Uncertainty and Error Propagation – R for Physics</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./least-squares.html" rel="next">
+<link href="./probability.html" rel="prev">
+<link href="./logo.svg" rel="icon" type="image/svg+xml">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-d3e175f3088456071d3d79c04597c6fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-measurement.html">Measurement and Uncertainty</a></li><li class="breadcrumb-item"><a href="./uncertainty.html"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="./index.html" class="sidebar-logo-link">
+      <img src="./logo.svg" alt="" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./logo.svg" alt="" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">R for Physics</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/DRosenman" title="GitHub" class="quarto-navigation-tool px-1" aria-label="GitHub"><i class="bi bi-github"></i></a>
+    <a href="https://orbit-r.com" title="orbitr documentation" class="quarto-navigation-tool px-1" aria-label="orbitr documentation"><i class="bi bi-book"></i></a>
+    <a href="https://daverosenman.com" title="About the author" class="quarto-navigation-tool px-1" aria-label="About the author"><i class="bi bi-person-circle"></i></a>
+    <a href="https://github.com/DRosenman/r-for-physics" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-whole-picture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The Whole Picture</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: The Whole Picture">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-install.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Installing R and RStudio</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-calculator.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">R as a Calculator</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-vectors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Vectors</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Functions, Decisions, and Loops</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-data-frames.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Data Frames</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tidyverse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Meet the Tidyverse</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-dplyr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Transforming Data with dplyr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-ggplot2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Plotting with ggplot2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-fitting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Fitting Models to Lab Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-simulation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Simulating Motion</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-orbitr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Orbits with orbitr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-lab-reports.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Lab Reports with Quarto</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-where-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-language.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">The Language</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: The Language">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./numbers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Numbers, Precision, and Units</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./vectors-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Vectors in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./data-structures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Lists, Matrices, and Objects</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./functions-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Functions in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./iteration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Iteration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./debugging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Errors, Debugging, and Getting Help</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./strings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Text, Formatting, and Regular Expressions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Data</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Data">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./import.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Importing Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./tidy-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Tidying and Reshaping Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./transform.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Transforming Data in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./visualize.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Layers: Plotting Physics Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./figures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Publication-Quality Figures</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-measurement.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Measurement and Uncertainty</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true" aria-label="Toggle section: Measurement and Uncertainty">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./probability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./uncertainty.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./least-squares.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Least Squares and Goodness of Fit</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./likelihood.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Fits, Likelihood, and the Bootstrap</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-computation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Computational Physics</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false" aria-label="Toggle section: Computational Physics">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./calculus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Derivatives, Integrals, Roots, and Minima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./odes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Ordinary Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./linear-algebra.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Matrices and Linear Algebra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quantum.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Quantum Mechanics with Matrices</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fourier.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Fourier Analysis and Signals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./pdes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Fields and Partial Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./monte-carlo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Monte Carlo Methods</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Making R Fast</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-communicate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Communicate and Collaborate</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false" aria-label="Toggle section: Communicate and Collaborate">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quarto-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Quarto for Papers, Theses, and Talks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Projects, Version Control, and Reproducibility</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-other-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">R and Other Tools</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false" aria-label="Toggle section: R and Other Tools">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./matlab.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">R for MATLAB Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./mathematica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">R for Mathematica Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quick-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Quick Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./further-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Further Reading</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./about.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About the Author</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#prerequisites" id="toc-prerequisites" class="nav-link active" data-scroll-target="#prerequisites"><span class="header-section-number">27.1</span> Prerequisites</a></li>
+  <li><a href="#what-an-uncertainty-is" id="toc-what-an-uncertainty-is" class="nav-link" data-scroll-target="#what-an-uncertainty-is"><span class="header-section-number">27.2</span> What an uncertainty is</a></li>
+  <li><a href="#reporting-a-result" id="toc-reporting-a-result" class="nav-link" data-scroll-target="#reporting-a-result"><span class="header-section-number">27.3</span> Reporting a result</a></li>
+  <li><a href="#combining-measurements" id="toc-combining-measurements" class="nav-link" data-scroll-target="#combining-measurements"><span class="header-section-number">27.4</span> Combining measurements</a></li>
+  <li><a href="#sec-uncertainty-linear" id="toc-sec-uncertainty-linear" class="nav-link" data-scroll-target="#sec-uncertainty-linear"><span class="header-section-number">27.5</span> Propagation by derivatives</a></li>
+  <li><a href="#sec-uncertainty-correlated" id="toc-sec-uncertainty-correlated" class="nav-link" data-scroll-target="#sec-uncertainty-correlated"><span class="header-section-number">27.6</span> Correlated inputs</a></li>
+  <li><a href="#monte-carlo-propagation" id="toc-monte-carlo-propagation" class="nav-link" data-scroll-target="#monte-carlo-propagation"><span class="header-section-number">27.7</span> Monte Carlo propagation</a></li>
+  <li><a href="#automatic-propagation-with-errors" id="toc-automatic-propagation-with-errors" class="nav-link" data-scroll-target="#automatic-propagation-with-errors"><span class="header-section-number">27.8</span> Automatic propagation with errors</a></li>
+  <li><a href="#constants-with-uncertainties" id="toc-constants-with-uncertainties" class="nav-link" data-scroll-target="#constants-with-uncertainties"><span class="header-section-number">27.9</span> Constants with uncertainties</a></li>
+  <li><a href="#systematic-uncertainties" id="toc-systematic-uncertainties" class="nav-link" data-scroll-target="#systematic-uncertainties"><span class="header-section-number">27.10</span> Systematic uncertainties</a></li>
+  <li><a href="#an-uncertainty-budget-for-the-pendulum" id="toc-an-uncertainty-budget-for-the-pendulum" class="nav-link" data-scroll-target="#an-uncertainty-budget-for-the-pendulum"><span class="header-section-number">27.11</span> An uncertainty budget for the pendulum</a></li>
+  <li><a href="#from-uncertainties-to-fits" id="toc-from-uncertainties-to-fits" class="nav-link" data-scroll-target="#from-uncertainties-to-fits"><span class="header-section-number">27.12</span> From uncertainties to fits</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">27.13</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/uncertainty.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-measurement.html">Measurement and Uncertainty</a></li><li class="breadcrumb-item"><a href="./uncertainty.html"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-uncertainty" class="quarto-section-identifier"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Every result in this book has come with a <span class="math inline">\(\pm\)</span> attached. <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> computed standard errors from repeated trials. <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> took the uncertainty of a slope from <code>lm()</code>, pushed it through <span class="math inline">\(g = 4\pi^2/\text{slope}\)</span>, and in a callout combined the uncertainties of a length and a period in quadrature. <a href="probability.html" class="quarto-xref"><span>Chapter 26</span></a> explained where standard errors come from and how to compare two results. This chapter is the general toolkit.</p>
+<p>It covers what an uncertainty is when it does not come from repeated readings, how to report one, how to combine several measurements of the same quantity, and how to carry uncertainties through a formula in four ways: by calculus, with R taking the derivatives; by matrix algebra, when the inputs are correlated; by simulation, when the calculus fails; and with the errors package, which does the bookkeeping for you. It ends where every real experiment ends, with systematic uncertainties and a budget that says which ones matter.</p>
+<section id="prerequisites" class="level2" data-number="27.1">
+<h2 data-number="27.1" class="anchored" data-anchor-id="prerequisites"><span class="header-section-number">27.1</span> Prerequisites</h2>
+<p>Three new packages handle uncertainties, physical constants, and units: errors, constants, and quantities. Install them once:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"errors"</span>, <span class="st">"constants"</span>, <span class="st">"quantities"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>library(quantities)</code> also attaches the units package, which it builds on. Tibbles normally print three significant figures, too few for a chapter that cares about the fourth digit, so the <code>pillar.sigfig</code> option raises that to five. The examples use the pendulum data, summarized as in <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>, and the straight-line fit of <span class="math inline">\(T^2\)</span> against <span class="math inline">\(L\)</span> from <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(errors)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(constants)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(quantities)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(<span class="at">pillar.sigfig =</span> <span class="dv">5</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>pendulum <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/pendulum.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>pendulum_summary <span class="ot">&lt;-</span> pendulum <span class="sc">|&gt;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">period_s =</span> time_10_s <span class="sc">/</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_sd =</span> <span class="fu">sd</span>(period_s),</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">n         =</span> <span class="fu">n</span>(),</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_s  =</span> <span class="fu">mean</span>(period_s),</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_se =</span> period_sd <span class="sc">/</span> <span class="fu">sqrt</span>(n),</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> length_m</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(length_m, period_s, period_se, n)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(period_s<span class="sc">^</span><span class="dv">2</span> <span class="sc">~</span> length_m, <span class="at">data =</span> pendulum_summary)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="what-an-uncertainty-is" class="level2" data-number="27.2">
+<h2 data-number="27.2" class="anchored" data-anchor-id="what-an-uncertainty-is"><span class="header-section-number">27.2</span> What an uncertainty is</h2>
+<p>A measured value is never exactly the true value, and its <strong>uncertainty</strong> says how far off it might be. The convention in physics, written down in the international <em>Guide to the Expression of Uncertainty in Measurement</em> (the GUM) that standards laboratories follow, is to express it as a standard deviation. The <strong>standard uncertainty</strong> <span class="math inline">\(u\)</span> of a measured quantity is the standard deviation of the values it could reasonably have, given everything you know. When this book writes <span class="math inline">\(9.84 \pm 0.02\)</span> m/s², the 0.02 is a standard uncertainty.</p>
+<p>Errors come in two kinds. A <strong>random</strong> error differs from one reading to the next: your reaction time on the stopwatch, a draft on the pendulum, electronic noise. It shows up as scatter, and averaging <span class="math inline">\(n\)</span> readings shrinks it by <span class="math inline">\(\sqrt{n}\)</span>. A <strong>systematic</strong> error is the same every time: a meter stick worn at the end, a stopwatch that runs fast, every length measured to the wrong point. It produces no scatter, so repeating the measurement cannot reveal it, and averaging does nothing to it.</p>
+<p>The GUM also sorts uncertainties by how they are evaluated. A <strong>Type A</strong> evaluation is a statistical analysis of repeated readings, such as the standard error <span class="math inline">\(s/\sqrt{n}\)</span> of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>. A <strong>Type B</strong> evaluation uses anything else: an instrument’s resolution, a manufacturer’s specification, a calibration certificate, a published constant, your judgment of how well you can line up a ruler. The labels describe the method, not the quality. A Type B uncertainty is a standard deviation like any other and combines with Type A ones in exactly the same way.</p>
+<p>The commonest Type B evaluation is for resolution. A meter stick with millimeter marks, read to the nearest mark, says the length lies somewhere within <span class="math inline">\(\pm 0.5\)</span> mm of the reading, with no reason to prefer any point in that range. That is a uniform distribution of half-width <span class="math inline">\(a = 0.5\)</span> mm, and a uniform distribution has standard deviation <span class="math inline">\(a/\sqrt{3}\)</span>. Check it with the random numbers of <a href="probability.html" class="quarto-xref"><span>Chapter 26</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>reading_error_mm <span class="ot">&lt;-</span> <span class="fu">runif</span>(<span class="dv">100000</span>, <span class="at">min =</span> <span class="sc">-</span><span class="fl">0.5</span>, <span class="at">max =</span> <span class="fl">0.5</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(reading_error_mm)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.2894407</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fl">0.5</span> <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="dv">3</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.2886751</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>So reading to the nearest millimeter contributes 0.29 mm, not 0.5 mm. The same rule turns any statement of the form “within <span class="math inline">\(\pm a\)</span>” into a standard uncertainty.</p>
+<p>Calibration certificates and data sheets usually quote an <strong>expanded uncertainty</strong> <span class="math inline">\(U = k\,u\)</span>: a standard uncertainty multiplied by a <strong>coverage factor</strong> <span class="math inline">\(k\)</span>, usually <span class="math inline">\(k = 2\)</span>, which for a normal distribution covers about 95% of the probability. A certificate that says “<span class="math inline">\(\pm 0.05\)</span> mm (<span class="math inline">\(k = 2\)</span>)” means <span class="math inline">\(u = 0.025\)</span> mm. Divide before you combine.</p>
+<p>Independent contributions combine in quadrature, for reasons <a href="#sec-uncertainty-linear" class="quarto-xref"><span>Section 27.5</span></a> explains, into the <strong>combined standard uncertainty</strong> <span class="math inline">\(u_c\)</span>. Here is a Type B budget for a single pendulum length, measured with a meter stick from the pivot to the center of the bob. <code>tribble()</code> builds a small tibble row by row, which reads well for a table typed by hand:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>length_budget <span class="ot">&lt;-</span> <span class="fu">tribble</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="sc">~</span>source,                     <span class="sc">~</span>half_width_mm,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"meter stick resolution"</span>,    <span class="fl">0.5</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"locating the pivot"</span>,        <span class="fl">1.0</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"locating the bob's center"</span>, <span class="fl">3.0</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">u_mm =</span> half_width_mm <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="dv">3</span>))</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>length_budget</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 3</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   source                    half_width_mm    u_mm</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;                             &lt;dbl&gt;   &lt;dbl&gt;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 meter stick resolution              0.5 0.28868</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 locating the pivot                  1   0.57735</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 locating the bob's center           3   1.7321</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>length_budget <span class="sc">|&gt;</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">u_c_mm =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(u_mm<span class="sc">^</span><span class="dv">2</span>)))</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 1</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   u_c_mm</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt;</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 1.8484</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The combined standard uncertainty is 1.8 mm, about the 2 mm <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> assumed for a single length. Finding the center of the bob by eye dominates, and the meter stick’s markings hardly matter. The expanded uncertainty with <span class="math inline">\(k = 2\)</span> would be 3.7 mm. Physics papers usually quote standard uncertainties and calibration certificates expanded ones, so always say which you mean.</p>
+</section>
+<section id="reporting-a-result" class="level2" data-number="27.3">
+<h2 data-number="27.3" class="anchored" data-anchor-id="reporting-a-result"><span class="header-section-number">27.3</span> Reporting a result</h2>
+<p>An uncertainty is itself an estimate, and <a href="probability.html" class="quarto-xref"><span>Chapter 26</span></a> showed that one based on a few readings is uncertain by tens of percent. Quoting it to more digits than that claims a precision nobody has. The conventions:</p>
+<ul>
+<li>Round the uncertainty to one or two significant figures. A common rule is to keep two when the leading digit is 1 or 2, because rounding 0.15 to one figure changes it by a third. The Particle Data Group keeps two when the first three digits of the uncertainty lie between 100 and 354 and one when they lie between 355 and 949.</li>
+<li>Round the value to the same decimal place as the uncertainty.</li>
+<li>Keep full precision during the calculation and round only what you report.</li>
+<li>Give the units, and for an expanded uncertainty the coverage factor.</li>
+</ul>
+<p>Take the slope result of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>slope    <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"length_m"</span>]]</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>slope_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">vcov</span>(fit)[<span class="st">"length_m"</span>, <span class="st">"length_m"</span>])</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>g_fit    <span class="ot">&lt;-</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> slope</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>g_fit_se <span class="ot">&lt;-</span> g_fit <span class="sc">*</span> slope_se <span class="sc">/</span> slope</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">g =</span> g_fit, <span class="at">se =</span> g_fit_se, <span class="at">relative =</span> g_fit_se <span class="sc">/</span> g_fit)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;           g          se    relative </span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9.840706483 0.015770889 0.001602618</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>(<code>vcov()</code> is explained in <a href="#sec-uncertainty-correlated" class="quarto-xref"><span>Section 27.6</span></a>; the square root of its diagonal holds the standard errors.) The raw numbers are 9.840706 and 0.015771. Reported, that is <span class="math inline">\(g = 9.84 \pm 0.02\)</span> m/s² with one significant figure, or <span class="math inline">\(9.841 \pm 0.016\)</span> m/s² with two. The <strong>relative uncertainty</strong>, <span class="math inline">\(u/|x|\)</span>, is 0.16%; it is the number to compare when asking which of two measurements is more precise. Physicists also use a compact <strong>parenthesis notation</strong>, in which the digits in parentheses are the uncertainty in units of the last digit of the value: 9.84(2) m/s² or 9.841(16) m/s².</p>
+<p>A short helper does the rounding. <code>floor(log10(sigma))</code> is the power of ten of the uncertainty’s leading digit, and the number of decimal places follows from it; a negative number of decimals makes <code>round()</code> round to tens, hundreds, and so on. <code>formatC(x, format = "f", digits = d)</code> prints <code>x</code> with exactly <code>d</code> decimals, keeping trailing zeros.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>format_measurement <span class="ot">&lt;-</span> <span class="cf">function</span>(value, sigma, <span class="at">sig_figs =</span> <span class="dv">1</span>) {</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  decimals <span class="ot">&lt;-</span> sig_figs <span class="sc">-</span> <span class="dv">1</span> <span class="sc">-</span> <span class="fu">floor</span>(<span class="fu">log10</span>(sigma))</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  value <span class="ot">&lt;-</span> <span class="fu">round</span>(value, <span class="at">digits =</span> decimals)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  sigma <span class="ot">&lt;-</span> <span class="fu">round</span>(sigma, <span class="at">digits =</span> decimals)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  decimals <span class="ot">&lt;-</span> <span class="fu">max</span>(decimals, <span class="dv">0</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste</span>(<span class="fu">formatC</span>(value, <span class="at">format =</span> <span class="st">"f"</span>, <span class="at">digits =</span> decimals), <span class="st">"±"</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        <span class="fu">formatC</span>(sigma, <span class="at">format =</span> <span class="st">"f"</span>, <span class="at">digits =</span> decimals))</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="fu">format_measurement</span>(g_fit, g_fit_se)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "9.84 ± 0.02"</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="fu">format_measurement</span>(g_fit, g_fit_se, <span class="at">sig_figs =</span> <span class="dv">2</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "9.841 ± 0.016"</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="fu">format_measurement</span>(<span class="fl">1234.5</span>, <span class="dv">56</span>)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "1230 ± 60"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><a href="strings.html" class="quarto-xref"><span>Chapter 20</span></a> builds a fuller version, and the errors package later in this chapter formats results automatically. The mistakes these conventions prevent are worth listing, because every grader has seen all of them:</p>
+<ul>
+<li>Too many digits: “<span class="math inline">\(g = 9.840706 \pm 0.015771\)</span> m/s²”.</li>
+<li>Mismatched places: “<span class="math inline">\(9.8 \pm 0.016\)</span>” hides digits you measured; “<span class="math inline">\(9.8407 \pm 0.02\)</span>” claims digits you did not.</li>
+<li>An uncertainty rounded to zero, as in “<span class="math inline">\(9.84 \pm 0.0\)</span>”.</li>
+<li>Quoting the standard deviation of the trials when you mean the standard error of their mean, or the reverse, without saying which.</li>
+<li>Calling the difference from a textbook value “the error”. It is a discrepancy, to be judged against your uncertainty as in <a href="probability.html" class="quarto-xref"><span>Chapter 26</span></a>.</li>
+</ul>
+</section>
+<section id="combining-measurements" class="level2" data-number="27.4">
+<h2 data-number="27.4" class="anchored" data-anchor-id="combining-measurements"><span class="header-section-number">27.4</span> Combining measurements</h2>
+<p>When you repeat a measurement <span class="math inline">\(n\)</span> times under the same conditions, the mean with its standard error <span class="math inline">\(s/\sqrt{n}\)</span> is the best you can do. It treats every reading as equally good. Results with different uncertainties should not count equally, and the way to combine them is the <strong>weighted mean</strong>.</p>
+<p>The nine estimates of <span class="math inline">\(g\)</span>, one per length, are an example. Each period is known to its own standard error, and <span class="math inline">\(g = 4\pi^2 L/T^2\)</span> turns that into an uncertainty in <span class="math inline">\(g\)</span> of <span class="math inline">\(\sigma_g = 2g\,\sigma_T/T\)</span>, the 2 coming from the power of <span class="math inline">\(T\)</span> as in the callout of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>g_estimates <span class="ot">&lt;-</span> pendulum_summary <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">g_m_s2 =</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> length_m <span class="sc">/</span> period_s<span class="sc">^</span><span class="dv">2</span>,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">g_se   =</span> <span class="dv">2</span> <span class="sc">*</span> g_m_s2 <span class="sc">*</span> period_se <span class="sc">/</span> period_s,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">weight_share =</span> (<span class="dv">1</span> <span class="sc">/</span> g_se<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span> <span class="fu">sum</span>(<span class="dv">1</span> <span class="sc">/</span> g_se<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(length_m, g_m_s2, g_se, weight_share)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>g_estimates</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 9 × 4</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   length_m g_m_s2      g_se weight_share</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;dbl&gt;  &lt;dbl&gt;     &lt;dbl&gt;        &lt;dbl&gt;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1      0.2 9.8058 0.026267     0.050997 </span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2      0.3 9.8118 0.074600     0.0063223</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3      0.4 9.7958 0.050658     0.013711 </span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4      0.5 9.8308 0.024033     0.060917 </span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5      0.6 9.8129 0.023444     0.064019 </span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6      0.7 9.8146 0.011698     0.25712  </span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7      0.8 9.8094 0.0096427    0.37841  </span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8      0.9 9.8561 0.021051     0.079402 </span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9      1   9.8237 0.019872     0.089100</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The weighted mean gives each result a weight <span class="math inline">\(w_i = 1/\sigma_i^2\)</span>:</p>
+<p><span class="math display">\[
+\bar{x} = \frac{\sum_i w_i x_i}{\sum_i w_i}, \qquad
+\sigma_{\bar{x}} = \frac{1}{\sqrt{\sum_i w_i}} .
+\]</span></p>
+<p>It is the value that minimizes <span class="math inline">\(\chi^2 = \sum_i (x_i - \bar{x})^2/\sigma_i^2\)</span>, and with equal uncertainties it reduces to the ordinary mean with standard error <span class="math inline">\(\sigma/\sqrt{n}\)</span>. The column <code>weight_share</code> above is each estimate’s fraction of the total weight. A function that returns the weighted mean together with a check of consistency:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>weighted_average <span class="ot">&lt;-</span> <span class="cf">function</span>(x, sigma) {</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  w <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> sigma<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  x_mean <span class="ot">&lt;-</span> <span class="fu">sum</span>(w <span class="sc">*</span> x) <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  chi_sq <span class="ot">&lt;-</span> <span class="fu">sum</span>(w <span class="sc">*</span> (x <span class="sc">-</span> x_mean)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  dof <span class="ot">&lt;-</span> <span class="fu">length</span>(x) <span class="sc">-</span> <span class="dv">1</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean    =</span> x_mean,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">se      =</span> <span class="dv">1</span> <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(w)),</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">chi_sq  =</span> chi_sq,</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">dof     =</span> dof,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">birge   =</span> <span class="fu">sqrt</span>(chi_sq <span class="sc">/</span> dof),</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">p_value =</span> <span class="fu">pchisq</span>(chi_sq, <span class="at">df =</span> dof, <span class="at">lower.tail =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="fu">weighted_average</span>(g_estimates<span class="sc">$</span>g_m_s2, g_estimates<span class="sc">$</span>g_se)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 6</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     mean        se chi_sq   dof   birge p_value</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt;     &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt;   &lt;dbl&gt;   &lt;dbl&gt;</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 9.8169 0.0059317 4.9455     8 0.78625 0.76338</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The weighted mean is <span class="math inline">\(9.817 \pm 0.006\)</span> m/s², almost the same as the plain average of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>. The other columns ask whether the nine estimates agree with one another as well as their uncertainties say they should. If they do, each <span class="math inline">\((x_i - \bar{x})/\sigma_i\)</span> is roughly a standard normal number, and <span class="math inline">\(\chi^2\)</span> follows the chi-squared distribution of <a href="probability.html#sec-probability-chisq" class="quarto-xref"><span>Section 26.11</span></a> with <span class="math inline">\(N - 1 = 8\)</span> degrees of freedom: it should come out near 8, give or take 4. The <strong>Birge ratio</strong> <span class="math inline">\(\sqrt{\chi^2/(N-1)}\)</span> should then be near 1. Here <span class="math inline">\(\chi^2\)</span> is 4.9 and the ratio 0.79, and a <span class="math inline">\(\chi^2\)</span> at least this large would occur 76% of the time. The estimates are consistent.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Weights from three trials
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Inverse-variance weights are only as good as the uncertainties they come from, and these come from three trials each. The 0.7 m and 0.8 m estimates carry almost two-thirds of the total weight, not because they were measured more carefully but because their three trials happened to agree. The same roughness makes the <span class="math inline">\(\chi^2\)</span> check only approximate. When every point was measured the same way, as here, with one stopwatch and one pair of hands, a sturdier choice is to pool the scatter of all 27 trials into one timing uncertainty and give it to every length. Exercise 3 does that.</p>
+</div>
+</div>
+<p>When results disagree by more than their uncertainties allow, the Birge ratio comes out well above 1. Here are five values of <span class="math inline">\(g\)</span> measured in the same building by five lab groups with different apparatus (the numbers are invented for the example):</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>lab_groups <span class="ot">&lt;-</span> <span class="fu">tribble</span>(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="sc">~</span>apparatus,   <span class="sc">~</span>g_m_s2, <span class="sc">~</span>g_se,</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"pendulum"</span>,   <span class="fl">9.817</span>,   <span class="fl">0.006</span>,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"photogate"</span>,  <span class="fl">9.842</span>,   <span class="fl">0.016</span>,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"air track"</span>,  <span class="fl">9.779</span>,   <span class="fl">0.011</span>,</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"drop tower"</span>, <span class="fl">9.808</span>,   <span class="fl">0.009</span>,</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Kater"</span>,      <span class="fl">9.836</span>,   <span class="fl">0.008</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>combined <span class="ot">&lt;-</span> <span class="fu">weighted_average</span>(lab_groups<span class="sc">$</span>g_m_s2, lab_groups<span class="sc">$</span>g_se)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>combined</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 6</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     mean        se chi_sq   dof  birge    p_value</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt;     &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;      &lt;dbl&gt;</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 9.8165 0.0038371 21.002     4 2.2914 0.00031637</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A <span class="math inline">\(\chi^2\)</span> of 21 for 4 degrees of freedom has a p-value of 0.0003. These results do not agree, and the 0.004 m/s² uncertainty of their average is too small to believe. The <strong>pull</strong> of each result, its distance from the average in its own standard deviations, shows where the trouble is:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>lab_groups <span class="sc">|&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pull =</span> (g_m_s2 <span class="sc">-</span> combined<span class="sc">$</span>mean) <span class="sc">/</span> g_se)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 5 × 4</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   apparatus  g_m_s2  g_se      pull</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;       &lt;dbl&gt; &lt;dbl&gt;     &lt;dbl&gt;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 pendulum    9.817 0.006  0.075162</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 photogate   9.842 0.016  1.5907  </span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 air track   9.779 0.011 -3.4135  </span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4 drop tower  9.808 0.009 -0.94989 </span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 Kater       9.836 0.008  2.4314</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The air-track result is 3.4 of its standard deviations below the average, and the Kater pendulum is 2.4 above it. The right response is to look for a mistake, and the air track, which gives <span class="math inline">\(g\)</span> from a small acceleration down a gentle slope, is a natural suspect. If none can be found, the uncertainty of the average must still admit the disagreement. The Particle Data Group, which averages measurements of particle properties for its <em>Review of Particle Physics</em>, faces this all the time. When the Birge ratio, which it calls the scale factor <span class="math inline">\(S\)</span>, exceeds 1, it multiplies the uncertainty of the average by <span class="math inline">\(S\)</span>, on the reasoning that some of the uncertainties were underestimated and it cannot tell which. When <span class="math inline">\(S\)</span> is very large it may decline to quote an average at all.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>combined <span class="sc">|&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">se_scaled =</span> se <span class="sc">*</span> <span class="fu">max</span>(<span class="dv">1</span>, birge)) <span class="sc">|&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(mean, se, birge, se_scaled)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 4</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     mean        se  birge se_scaled</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt;     &lt;dbl&gt;  &lt;dbl&gt;     &lt;dbl&gt;</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 9.8165 0.0038371 2.2914 0.0087924</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The average becomes <span class="math inline">\(9.817 \pm 0.009\)</span> m/s². Scaling does not move the average; it only admits how poorly the inputs agree. (The PDG’s procedure has refinements, such as leaving very imprecise measurements out of the calculation of <span class="math inline">\(S\)</span>.)</p>
+</section>
+<section id="sec-uncertainty-linear" class="level2" data-number="27.5">
+<h2 data-number="27.5" class="anchored" data-anchor-id="sec-uncertainty-linear"><span class="header-section-number">27.5</span> Propagation by derivatives</h2>
+<p>Suppose a result <span class="math inline">\(f(x_1, \ldots, x_n)\)</span> is computed from independent inputs with standard uncertainties <span class="math inline">\(\sigma_i\)</span>. Expand <span class="math inline">\(f\)</span> to first order about the measured values: a small error <span class="math inline">\(\delta_i\)</span> in input <span class="math inline">\(i\)</span> shifts the result by <span class="math inline">\((\partial f/\partial x_i)\,\delta_i\)</span>. The variance of a sum of independent terms is the sum of their variances, so</p>
+<p><span class="math display">\[
+\sigma_f^2 = \sum_i \left(\frac{\partial f}{\partial x_i}\right)^2 \sigma_i^2 .
+\]</span></p>
+<p>The derivative <span class="math inline">\(\partial f/\partial x_i\)</span> is the <strong>sensitivity</strong> of the result to input <span class="math inline">\(i\)</span>, and <span class="math inline">\(|\partial f/\partial x_i|\,\sigma_i\)</span> is that input’s <strong>contribution</strong> to the uncertainty. The formula is exact for a linear function and a good approximation whenever the uncertainties are small enough that <span class="math inline">\(f\)</span> is nearly linear over a range of <span class="math inline">\(\pm\sigma_i\)</span> around each input. Three special cases cover most hand calculations:</p>
+<ul>
+<li><strong>Sums and differences</strong>, <span class="math inline">\(f = x \pm y\)</span>: <span class="math inline">\(\sigma_f^2 = \sigma_x^2 + \sigma_y^2\)</span>. Absolute uncertainties add in quadrature. This is why a small difference of two large numbers, such as a weak signal minus a large background, can be very uncertain.</li>
+<li><strong>Products and quotients</strong>, <span class="math inline">\(f = xy\)</span> or <span class="math inline">\(f = x/y\)</span>: <span class="math inline">\((\sigma_f/f)^2 = (\sigma_x/x)^2 + (\sigma_y/y)^2\)</span>. Relative uncertainties add in quadrature.</li>
+<li><strong>Powers</strong>, <span class="math inline">\(f = x^n\)</span>: <span class="math inline">\(\sigma_f/|f| = |n|\,\sigma_x/|x|\)</span>. A power multiplies the relative uncertainty.</li>
+</ul>
+<p>Together they give the callout of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>: for <span class="math inline">\(g = 4\pi^2 L/T^2\)</span>, <span class="math inline">\((\sigma_g/g)^2 = (\sigma_L/L)^2 + (2\sigma_T/T)^2\)</span>.</p>
+<p>For anything less tidy, let R take the derivatives. <code>D()</code> differentiates an expression symbolically. The expression is captured unevaluated with <code>quote()</code>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>g_expr <span class="ot">&lt;-</span> <span class="fu">quote</span>(<span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> L <span class="sc">/</span> T<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">D</span>(g_expr, <span class="st">"L"</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4 * pi^2/T^2</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="fu">D</span>(g_expr, <span class="st">"T"</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; -(4 * pi^2 * L * (2 * T)/(T^2)^2)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The results are themselves unevaluated expressions, correct but not simplified. <code>eval()</code> computes one with the values you give it in a list:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">eval</span>(<span class="fu">D</span>(g_expr, <span class="st">"T"</span>), <span class="fu">list</span>(<span class="at">L =</span> <span class="fl">0.500</span>, <span class="at">T =</span> <span class="fl">1.42</span>))</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] -13.78779</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>deriv()</code> handles several variables at once. It returns an expression that computes the value of <span class="math inline">\(f\)</span> with the gradient attached as an attribute:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>g_grad <span class="ot">&lt;-</span> <span class="fu">deriv</span>(g_expr, <span class="fu">c</span>(<span class="st">"L"</span>, <span class="st">"T"</span>))</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">eval</span>(g_grad, <span class="fu">list</span>(<span class="at">L =</span> <span class="fl">0.500</span>, <span class="at">T =</span> <span class="fl">1.42</span>))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 9.789332</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; attr(,"gradient")</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;             L         T</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1,] 19.57866 -13.78779</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For a length of 0.500 m and a period of 1.42 s, <span class="math inline">\(g\)</span> is 9.79 m/s², and the sensitivities are 19.6 m/s² per meter of length and <span class="math inline">\(-13.8\)</span> m/s² per second of period. That is everything the propagation formula needs. Wrap it in a function that takes an expression and named vectors of values and uncertainties, and returns the result, its uncertainty, and an <strong>uncertainty budget</strong> listing each input’s contribution:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>propagate <span class="ot">&lt;-</span> <span class="cf">function</span>(expr, values, sigmas) {</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  sigmas <span class="ot">&lt;-</span> sigmas[<span class="fu">names</span>(values)]</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  result <span class="ot">&lt;-</span> <span class="fu">eval</span>(<span class="fu">deriv</span>(expr, <span class="fu">names</span>(values)), <span class="fu">as.list</span>(values))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  sensitivity  <span class="ot">&lt;-</span> <span class="fu">attr</span>(result, <span class="st">"gradient"</span>)[<span class="dv">1</span>, ]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  contribution <span class="ot">&lt;-</span> sensitivity <span class="sc">*</span> sigmas</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">value  =</span> <span class="fu">as.numeric</span>(result),</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">sigma  =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(contribution<span class="sc">^</span><span class="dv">2</span>)),</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">budget =</span> <span class="fu">tibble</span>(</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>      <span class="at">input        =</span> <span class="fu">names</span>(values),</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>      <span class="at">value        =</span> values,</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>      <span class="at">sigma        =</span> sigmas,</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>      <span class="at">sensitivity  =</span> sensitivity,</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>      <span class="at">contribution =</span> <span class="fu">abs</span>(contribution),</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>      <span class="at">share        =</span> contribution<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> <span class="fu">sum</span>(contribution<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>sigmas[names(values)]</code> puts the uncertainties in the same order as the values, whatever order you typed them in, and <code>as.numeric()</code> strips the gradient attribute from the result. The <code>share</code> column is each input’s fraction of the total variance. Here is the single pendulum reading of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>’s callout:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>g_single <span class="ot">&lt;-</span> <span class="fu">propagate</span>(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  g_expr,</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">values =</span> <span class="fu">c</span>(<span class="at">L =</span> <span class="fl">0.500</span>, <span class="at">T =</span> <span class="fl">1.42</span>),</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigmas =</span> <span class="fu">c</span>(<span class="at">L =</span> <span class="fl">0.002</span>, <span class="at">T =</span> <span class="fl">0.01</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>g_single</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $value</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 9.789332</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $sigma</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.1433304</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $budget</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 6</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   input value sigma sensitivity contribution    share</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt; &lt;dbl&gt; &lt;dbl&gt;       &lt;dbl&gt;        &lt;dbl&gt;    &lt;dbl&gt;</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 L      0.5  0.002      19.579     0.039157 0.074636</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 T      1.42 0.01      -13.788     0.13788  0.92536</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The result is <span class="math inline">\(g = 9.79 \pm 0.14\)</span> m/s², the 1.5% of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>. The budget says where it comes from: the stopwatch contributes 0.138 m/s² and 93% of the variance, the meter stick 0.039 m/s² and 7%. Because contributions add in quadrature, the smaller one barely matters. Removing the length uncertainty entirely would shrink the total only from 0.143 to 0.138 m/s². To improve this measurement, time more swings; a better ruler would be wasted money.</p>
+<p>A second example. Light passing from air into a transparent block bends according to Snell’s law, <span class="math inline">\(\sin\theta_1 = n \sin\theta_2\)</span>, taking the refractive index of air as 1. With angles read from a protractor to half a degree, <span class="math inline">\(\theta_1 = 40.0 \pm 0.5°\)</span> and <span class="math inline">\(\theta_2 = 25.5 \pm 0.5°\)</span>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>snell <span class="ot">&lt;-</span> <span class="fu">propagate</span>(</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">quote</span>(<span class="fu">sin</span>(theta1 <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">/</span> <span class="fu">sin</span>(theta2 <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>)),</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">values =</span> <span class="fu">c</span>(<span class="at">theta1 =</span> <span class="fl">40.0</span>, <span class="at">theta2 =</span> <span class="fl">25.5</span>),</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigmas =</span> <span class="fu">c</span>(<span class="at">theta1 =</span> <span class="fl">0.5</span>, <span class="at">theta2 =</span> <span class="fl">0.5</span>)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>snell<span class="sc">$</span>value</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1.49308</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>snell<span class="sc">$</span>sigma</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.03142203</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>snell<span class="sc">$</span>budget</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 6</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   input  value sigma sensitivity contribution   share</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;  &lt;dbl&gt; &lt;dbl&gt;       &lt;dbl&gt;        &lt;dbl&gt;   &lt;dbl&gt;</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 theta1  40     0.5    0.031056     0.015528 0.24421</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 theta2  25.5   0.5   -0.054634     0.027317 0.75579</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The refractive index is <span class="math inline">\(n = 1.49 \pm 0.03\)</span>, about right for a block of acrylic or glass, and the refracted angle accounts for three quarters of the variance. The relative sensitivity of <span class="math inline">\(\sin\theta\)</span> to <span class="math inline">\(\theta\)</span> is <span class="math inline">\(\cot\theta\)</span>, which is larger for the smaller angle, so the smaller angle is the one to measure carefully. Note how the angles went in: in degrees, as they were measured, with the conversion to radians inside the formula. The derivative then includes the factor <span class="math inline">\(\pi/180\)</span> that turns a 0.5° uncertainty into radians. Propagate “0.5” through a formula written in radians and the uncertainty comes out 57 times too large.</p>
+</section>
+<section id="sec-uncertainty-correlated" class="level2" data-number="27.6">
+<h2 data-number="27.6" class="anchored" data-anchor-id="sec-uncertainty-correlated"><span class="header-section-number">27.6</span> Correlated inputs</h2>
+<p>The formula above assumes independent inputs. Quantities that come out of the same fit are usually not independent. <code>vcov()</code> returns the <strong>covariance matrix</strong> of a fit’s parameters, with the variances (the squared standard errors) on the diagonal and the covariances off it, and <code>cov2cor()</code> converts it into a matrix of correlation coefficients:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>Sigma <span class="ot">&lt;-</span> <span class="fu">vcov</span>(fit)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>Sigma</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;               (Intercept)      length_m</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; (Intercept)  1.763662e-05 -2.480150e-05</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; length_m    -2.480150e-05  4.133583e-05</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="fu">cov2cor</span>(Sigma)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;             (Intercept)   length_m</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; (Intercept)   1.0000000 -0.9185587</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; length_m     -0.9185587  1.0000000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The intercept and slope of the pendulum fit have a correlation of <span class="math inline">\(-0.92\)</span>. The reason is geometric. The lengths run from 0.2 to 1.0 m, and a line fitted through them pivots about their middle; if it comes out a little steeper, it must cross the axis a little lower.</p>
+<p>With correlated inputs, the propagation formula gains cross terms. It is neatest in matrix form,</p>
+<p><span class="math display">\[
+\sigma_f^2 = \sum_{i,j} \frac{\partial f}{\partial x_i}\frac{\partial f}{\partial x_j}\,\Sigma_{ij} = J\,\Sigma\,J^{\mathsf{T}} ,
+\]</span></p>
+<p>where <span class="math inline">\(J\)</span> is the row of partial derivatives, the Jacobian. Without correlations <span class="math inline">\(\Sigma\)</span> is diagonal and this reduces to the earlier formula. Take the value of <span class="math inline">\(T^2\)</span> the fit predicts at <span class="math inline">\(L = 0.6\)</span> m, <span class="math inline">\(a + bL\)</span>, whose derivatives with respect to the intercept <span class="math inline">\(a\)</span> and the slope <span class="math inline">\(b\)</span> are 1 and 0.6. In R, <code>%*%</code> is matrix multiplication and <code>t()</code> the transpose, and a plain vector counts as a column (<a href="linear-algebra.html" class="quarto-xref"><span>Chapter 32</span></a> has the details):</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>J <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fl">0.6</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(<span class="fu">t</span>(J) <span class="sc">%*%</span> Sigma <span class="sc">%*%</span> J)        <span class="co"># with the covariance</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;             [,1]</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1,] 0.001660037</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(<span class="fu">sum</span>(J<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">diag</span>(Sigma)))      <span class="co"># pretending the two are independent</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.005702414</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With the covariance, the predicted <span class="math inline">\(T^2\)</span> is uncertain by 0.0017 s². Ignoring it gives 0.0057 s², more than three times too large, because the negative correlation makes errors in the slope and intercept partly cancel in the middle of the data. Ignoring a correlation can err in either direction; which one depends on its sign and on the signs of the derivatives. <code>predict()</code> does this calculation internally and agrees:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">predict</span>(fit, <span class="at">newdata =</span> <span class="fu">tibble</span>(<span class="at">length_m =</span> <span class="fl">0.6</span>), <span class="at">se.fit =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>se.fit</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.001660037</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="monte-carlo-propagation" class="level2" data-number="27.7">
+<h2 data-number="27.7" class="anchored" data-anchor-id="monte-carlo-propagation"><span class="header-section-number">27.7</span> Monte Carlo propagation</h2>
+<p>Linear propagation needs derivatives and assumes the function is nearly linear across the uncertainties. <strong>Monte Carlo propagation</strong> needs neither. Draw many sets of inputs from their distributions, compute the result for each set, and summarize the spread of the results. The GUM has a supplement devoted to the method. For the single pendulum reading:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>n_draws <span class="ot">&lt;-</span> <span class="dv">100000</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>L_draws <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_draws, <span class="at">mean =</span> <span class="fl">0.500</span>, <span class="at">sd =</span> <span class="fl">0.002</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>T_draws <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_draws, <span class="at">mean =</span> <span class="fl">1.42</span>, <span class="at">sd =</span> <span class="fl">0.01</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>g_draws <span class="ot">&lt;-</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> L_draws <span class="sc">/</span> T_draws<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(g_draws)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.1430364</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a><span class="fu">quantile</span>(g_draws, <span class="at">probs =</span> <span class="fu">c</span>(<span class="fl">0.16</span>, <span class="fl">0.50</span>, <span class="fl">0.84</span>))</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      16%      50%      84% </span></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9.649235 9.789038 9.933317</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The standard deviation of the draws is 0.143 m/s², the same as the linear result, and the 16th and 84th percentiles, which bracket the central 68% of the draws, sit about 0.14 m/s² either side of the median. When the two methods agree, the linear approximation was good enough.</p>
+<p>Inputs need not be normal. Replace the length’s normal distribution with the three uniform contributions of the length budget earlier in the chapter, drawn separately and added:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>L_draws <span class="ot">&lt;-</span> <span class="fl">0.500</span> <span class="sc">+</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">runif</span>(n_draws, <span class="sc">-</span><span class="fl">0.0005</span>, <span class="fl">0.0005</span>) <span class="sc">+</span>   <span class="co"># meter stick resolution</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">runif</span>(n_draws, <span class="sc">-</span><span class="fl">0.001</span>, <span class="fl">0.001</span>) <span class="sc">+</span>     <span class="co"># locating the pivot</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">runif</span>(n_draws, <span class="sc">-</span><span class="fl">0.003</span>, <span class="fl">0.003</span>)       <span class="co"># locating the bob's center</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>g_draws <span class="ot">&lt;-</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> L_draws <span class="sc">/</span> T_draws<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(g_draws)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.1421696</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The answer hardly changes, because the stopwatch dominates.</p>
+<p>Linear propagation fails when an uncertainty is large enough that the function curves noticeably across it. Astronomers meet this with parallax. A star’s distance in parsecs is the reciprocal of its parallax in arcseconds, so with the parallax in milliarcseconds (mas), <span class="math inline">\(d = 1000/p\)</span>. For a faint star with <span class="math inline">\(p = 10 \pm 4\)</span> mas, a 40% uncertainty, linear propagation gives <span class="math inline">\(d = 100 \pm 40\)</span> pc. Simulate instead:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">3</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>parallax_mas <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_draws, <span class="at">mean =</span> <span class="dv">10</span>, <span class="at">sd =</span> <span class="dv">4</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>distance_pc  <span class="ot">&lt;-</span> <span class="dv">1000</span> <span class="sc">/</span> parallax_mas</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="fu">quantile</span>(distance_pc, <span class="at">probs =</span> <span class="fu">c</span>(<span class="fl">0.16</span>, <span class="fl">0.50</span>, <span class="fl">0.84</span>))</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       16%       50%       84% </span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  70.93901  99.28083 164.08744</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(distance_pc <span class="sc">&lt;</span> <span class="dv">0</span>)</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.00594</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(distance_pc)</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 3535.832</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The median is 99 pc, but the central 68% runs from 71 to 164 pc. The distance is <span class="math inline">\(99^{+65}_{-28}\)</span> pc, strongly lopsided. Six draws in a thousand have a negative parallax and so a negative distance, which is meaningless, and the standard deviation of the draws, over 3500 pc, is set by the few draws with a parallax close to zero. For a result like this, quote percentiles and never the standard deviation. <a href="#fig-uncertainty-parallax" class="quarto-xref">Figure&nbsp;<span>27.1</span></a> shows the shape:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(distance_pc) <span class="sc">|&gt;</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(distance_pc <span class="sc">&gt;</span> <span class="dv">0</span>, distance_pc <span class="sc">&lt;</span> <span class="dv">400</span>) <span class="sc">|&gt;</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> distance_pc)) <span class="sc">+</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="fu">aes</span>(<span class="at">y =</span> <span class="fu">after_stat</span>(density)), <span class="at">binwidth =</span> <span class="dv">5</span>, <span class="at">boundary =</span> <span class="dv">0</span>,</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>                 <span class="at">fill =</span> <span class="st">"gray75"</span>) <span class="sc">+</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_function</span>(<span class="at">fun =</span> dnorm, <span class="at">args =</span> <span class="fu">list</span>(<span class="at">mean =</span> <span class="dv">100</span>, <span class="at">sd =</span> <span class="dv">40</span>),</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                <span class="at">color =</span> <span class="st">"firebrick"</span>) <span class="sc">+</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Distance (pc)"</span>, <span class="at">y =</span> <span class="st">"Density (1/pc)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div id="fig-uncertainty-parallax" class="quarto-float quarto-figure quarto-figure-center anchored" alt="A histogram of simulated distances that is empty below about 40 parsecs, rises steeply to a peak near 80 parsecs, and falls slowly, with a long tail still visible at 400 parsecs. A red symmetric bell curve centered on 100 parsecs is too high on the left, too low at the peak, and drops to nearly zero by 220 parsecs, where the histogram is still above zero." data-fig-align="center">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-uncertainty-parallax-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="uncertainty_files/figure-html/fig-uncertainty-parallax-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="A histogram of simulated distances that is empty below about 40 parsecs, rises steeply to a peak near 80 parsecs, and falls slowly, with a long tail still visible at 400 parsecs. A red symmetric bell curve centered on 100 parsecs is too high on the left, too low at the peak, and drops to nearly zero by 220 parsecs, where the histogram is still above zero.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-uncertainty-parallax-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;27.1: Monte Carlo distances for a parallax of 10 ± 4 mas (histogram of the draws between 0 and 400 pc) and the normal distribution of 100 ± 40 pc that linear propagation predicts (red).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The simulated distances peak below 100 pc and trail off slowly to large distances, while the normal curve predicts a symmetric spread and nothing beyond about 220 pc. The cure is to keep working with the quantity you measured, whose uncertainty is normal, for as long as possible, and when you must convert, to report percentiles.</p>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>When to simulate
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Check a linear result with a Monte Carlo whenever a relative uncertainty reaches 10% or so, whenever the function has a maximum, a minimum, or a singularity near the measured values, or whenever an input’s distribution is far from normal. It costs three lines. If the two agree, report the linear result with more confidence; if they disagree, report the Monte Carlo percentiles.</p>
+</div>
+</div>
+<p>Monte Carlo handles correlated inputs too, once you can draw correlated random numbers. The Cholesky decomposition, <code>chol()</code>, factors a covariance matrix as <span class="math inline">\(\Sigma = R^{\mathsf{T}} R\)</span> with <span class="math inline">\(R\)</span> upper triangular. If the rows of a matrix <span class="math inline">\(Z\)</span> are independent pairs of standard normal numbers, the rows of <span class="math inline">\(Z R\)</span> have covariance <span class="math inline">\(R^{\mathsf{T}} R = \Sigma\)</span>. Add the fitted values and you have draws of the intercept and slope with the right correlation:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">4</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(<span class="dv">2</span> <span class="sc">*</span> n_draws), <span class="at">ncol =</span> <span class="dv">2</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>param_draws <span class="ot">&lt;-</span> z <span class="sc">%*%</span> <span class="fu">chol</span>(Sigma)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>intercept_draws <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"(Intercept)"</span>]] <span class="sc">+</span> param_draws[, <span class="dv">1</span>]</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>slope_draws     <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"length_m"</span>]] <span class="sc">+</span> param_draws[, <span class="dv">2</span>]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cor</span>(intercept_draws, slope_draws)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] -0.9178498</span></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(intercept_draws <span class="sc">+</span> slope_draws <span class="sc">*</span> <span class="fl">0.6</span>)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.001664157</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The draws have the fit’s correlation of <span class="math inline">\(-0.92\)</span>, and the predicted <span class="math inline">\(T^2\)</span> at 0.6 m scatters by 0.0017 s², as <span class="math inline">\(J\Sigma J^{\mathsf{T}}\)</span> said. <code>MASS::mvrnorm(n_draws, mu = coef(fit), Sigma = Sigma)</code> does the same job in one line. The MASS package comes with R; call it with <code>MASS::</code> rather than attaching it with <code>library(MASS)</code>, which would mask dplyr’s <code>select()</code>.</p>
+</section>
+<section id="automatic-propagation-with-errors" class="level2" data-number="27.8">
+<h2 data-number="27.8" class="anchored" data-anchor-id="automatic-propagation-with-errors"><span class="header-section-number">27.8</span> Automatic propagation with errors</h2>
+<p>Writing out derivatives for every calculation gets old. The errors package attaches an uncertainty to a number and propagates it automatically, to first order, through arithmetic and the standard mathematical functions. <code>set_errors()</code> creates such a number:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>L_m <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fl">0.500</span>, <span class="fl">0.002</span>)</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>T_s <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fl">1.42</span>, <span class="fl">0.01</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>g_single_m_s2 <span class="ot">&lt;-</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> L_m <span class="sc">/</span> T_s<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>g_single_m_s2</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9.8(1)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The result prints in parenthesis notation with one significant figure of uncertainty: 9.8(1) means <span class="math inline">\(9.8 \pm 0.1\)</span>. <code>format()</code> gives other styles. Its <code>digits</code> argument sets the number of significant figures in the uncertainty, and <code>digits = "pdg"</code> applies the Particle Data Group’s rule. <code>errors()</code> extracts the uncertainty and <code>drop_errors()</code> the bare value:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">format</span>(g_single_m_s2, <span class="at">notation =</span> <span class="st">"plus-minus"</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "9.79 ± 0.14"</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="fu">format</span>(g_single_m_s2, <span class="at">digits =</span> <span class="st">"pdg"</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "9.79(14)"</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="fu">errors</span>(g_single_m_s2)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.1433304</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a><span class="fu">drop_errors</span>(g_single_m_s2)</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 9.789332</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>These are the 9.789 and 0.143 that <code>propagate()</code> found, with no derivatives in sight. <code>options(errors.notation = "plus-minus")</code> changes the default for the rest of a session.</p>
+<p>An errors column works inside <code>mutate()</code>, and the uncertainty of <span class="math inline">\(g\)</span> that needed an explicit formula in the weighted-mean section now comes for free. The column types print as <code>(err)</code>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>pendulum_errors <span class="ot">&lt;-</span> pendulum_summary <span class="sc">|&gt;</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_s =</span> <span class="fu">set_errors</span>(period_s, period_se),</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">g_m_s2   =</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> length_m <span class="sc">/</span> period_s<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(length_m, period_s, g_m_s2)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>pendulum_errors</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 9 × 3</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   length_m  period_s  g_m_s2</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;dbl&gt;     (err)   (err)</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1      0.2  0.897(1) 9.81(3)</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2      0.3  1.099(4) 9.81(7)</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3      0.4  1.270(3) 9.80(5)</span></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4      0.5  1.417(2) 9.83(2)</span></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5      0.6  1.554(2) 9.81(2)</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6      0.7  1.678(1) 9.81(1)</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7      0.8 1.7943(9) 9.81(1)</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8      0.9  1.899(2) 9.86(2)</span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9      1    2.005(2) 9.82(2)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Averaging the column needs care. The two summaries below look as if they should agree:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>pendulum_errors <span class="sc">|&gt;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">g_by_mean =</span> <span class="fu">mean</span>(g_m_s2), <span class="at">g_by_sum =</span> <span class="fu">sum</span>(g_m_s2) <span class="sc">/</span> <span class="fu">n</span>())</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 2</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   g_by_mean g_by_sum</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       (err)    (err)</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   9.82(3)  9.82(1)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>They do not. <code>sum()</code> propagates as you would expect: the uncertainty of the sum is the quadrature sum of the nine uncertainties, and dividing by 9 gives about 0.01 m/s². <code>mean()</code> follows a rule of its own: the package sets the uncertainty of a mean to the larger of the average individual uncertainty and the standard error of the values, here about 0.03 m/s², the typical uncertainty of a single estimate. Neither is the inverse-variance weighted mean, and the package’s <code>weighted.mean()</code> follows the same rule as its <code>mean()</code>. To combine measurements, use <code>weighted_average()</code> from earlier.</p>
+<p>The package also tracks correlations, and its handling of the simplest case is worth seeing:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>L_m <span class="sc">-</span> L_m</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0(0)</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>L_m <span class="sc">-</span> <span class="fu">set_errors</span>(<span class="fl">0.500</span>, <span class="fl">0.002</span>)</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0.000(3)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The package knows that both operands of <code>L_m - L_m</code> are the same measurement, treats them as perfectly correlated, and returns exactly zero with zero uncertainty, which is right: a length minus itself is zero however poorly the length is known. Two separate measurements that happen to share a value and an uncertainty differ by <span class="math inline">\(0.000 \pm 0.003\)</span> m, or <span class="math inline">\(\sqrt{2} \times 0.002\)</span> m, also right. A hand calculation that treats every symbol as an independent input gets the first case wrong.</p>
+<p>Other correlations you declare yourself, with <code>covar()</code> for a covariance or <code>correl()</code> for a correlation coefficient. Give the fit’s intercept and slope their covariance and the prediction at 0.6 m matches the matrix calculation:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>intercept_s2 <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fu">coef</span>(fit)[[<span class="st">"(Intercept)"</span>]], <span class="fu">sqrt</span>(Sigma[<span class="dv">1</span>, <span class="dv">1</span>]))</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>slope_s2_m   <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fu">coef</span>(fit)[[<span class="st">"length_m"</span>]], <span class="fu">sqrt</span>(Sigma[<span class="dv">2</span>, <span class="dv">2</span>]))</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="fu">covar</span>(intercept_s2, slope_s2_m) <span class="ot">&lt;-</span> Sigma[<span class="dv">1</span>, <span class="dv">2</span>]</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>prediction_s2 <span class="ot">&lt;-</span> intercept_s2 <span class="sc">+</span> slope_s2_m <span class="sc">*</span> <span class="fl">0.6</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>prediction_s2</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2.412(2)</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="fu">errors</span>(prediction_s2)</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.001660037</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The package has limits, those of first-order propagation plus a few of its own. The most important is that it is linear. For the parallax it gives the symmetric answer that the Monte Carlo showed to be wrong:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="dv">1000</span> <span class="sc">/</span> <span class="fu">set_errors</span>(<span class="dv">10</span>, <span class="dv">4</span>)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 100(40)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The others:</p>
+<ul>
+<li><code>mean()</code> and <code>weighted.mean()</code> follow the rule described above, not the weighted mean.</li>
+<li>It tracks correlations only between quantities computed in your session. Numbers you type in from elsewhere start out independent unless you declare their covariances.</li>
+<li>Only arithmetic and the standard math functions propagate. A number that comes out of <code>uniroot()</code>, <code>integrate()</code>, or a simulation loses its uncertainty, and you are back to <code>propagate()</code> or Monte Carlo.</li>
+<li>Two-digit uncertainties in scientific notation sometimes print with a stray space inside the parentheses, as in “( 15)”; <code>notation = "plus-minus"</code> avoids it.</li>
+<li>It knows nothing about units. That is what the quantities package adds.</li>
+</ul>
+</section>
+<section id="constants-with-uncertainties" class="level2" data-number="27.9">
+<h2 data-number="27.9" class="anchored" data-anchor-id="constants-with-uncertainties"><span class="header-section-number">27.9</span> Constants with uncertainties</h2>
+<p>The constants package holds the CODATA 2022 recommended values of the fundamental physical constants, the internationally agreed set, together with their uncertainties. <code>lookup()</code> searches the table by name, and the list <code>syms_with_errors</code> holds each constant as an errors object, named by its symbol:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">lookup</span>(<span class="st">"gravitation"</span>)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     symbol                                       quantity      type</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 192     bg              Newtonian constant of gravitation Universal</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 193  bgspu Newtonian constant of gravitation over h-bar c Universal</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;           value uncertainty       unit</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 192 6.67430e-11     1.5e-15 m^3/kg/s^2</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 193 6.70883e-39     1.5e-43  c^4/GeV^2</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>G <span class="ot">&lt;-</span> syms_with_errors<span class="sc">$</span>bg</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a><span class="fu">format</span>(G, <span class="at">notation =</span> <span class="st">"plus-minus"</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "(6.67430 ± 0.00015)e-11"</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a><span class="fu">errors</span>(G) <span class="sc">/</span> <span class="fu">drop_errors</span>(G)</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 2.247427e-05</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The Newtonian constant of gravitation, symbol <code>bg</code> for “big G”, is <span class="math inline">\((6.67430 \pm 0.00015) \times 10^{-11}\)</span> m³ kg⁻¹ s⁻², or <span class="math inline">\(6.674\,30(15) \times 10^{-11}\)</span> in parenthesis notation. Its relative uncertainty of 22 parts per million makes it one of the least precisely known fundamental constants, far behind <span class="math inline">\(c\)</span>, <span class="math inline">\(h\)</span>, and <span class="math inline">\(e\)</span>, which are now exact.</p>
+<p>A pendulum and <span class="math inline">\(G\)</span> together weigh the Earth. At the surface <span class="math inline">\(g = GM/R^2\)</span>, so <span class="math inline">\(M = gR^2/G\)</span>. Use the pendulum’s <span class="math inline">\(g = 9.82 \pm 0.01\)</span> m/s² from <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> and a mean radius of <span class="math inline">\(6371 \pm 10\)</span> km. That <span class="math inline">\(\pm 10\)</span> km is not a measurement uncertainty: the Earth is not a sphere, its equatorial radius exceeds its polar radius by about 21 km, and the uncertainty says how well one number describes it.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>g_lab_m_s2 <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fl">9.82</span>, <span class="fl">0.01</span>)</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>R_earth_m  <span class="ot">&lt;-</span> <span class="fu">set_errors</span>(<span class="fl">6.371e6</span>, <span class="fl">1e4</span>)</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>M_earth_kg <span class="ot">&lt;-</span> g_lab_m_s2 <span class="sc">*</span> R_earth_m<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> G</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="fu">format</span>(M_earth_kg, <span class="at">notation =</span> <span class="st">"plus-minus"</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "(5.972 ± 0.020)e24"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The result, <span class="math inline">\((5.972 \pm 0.020) \times 10^{24}\)</span> kg, agrees with the accepted mass of the Earth, <span class="math inline">\(5.972 \times 10^{24}\)</span> kg. The formula ignores the Earth’s rotation, which lowers the measured <span class="math inline">\(g\)</span> at mid-latitudes by nearly 0.02 m/s², a systematic effect larger than the stated uncertainty, so the perfect agreement is partly luck. <code>propagate()</code> shows which input matters:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>earth <span class="ot">&lt;-</span> <span class="fu">propagate</span>(</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">quote</span>(g <span class="sc">*</span> R<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> G),</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">values =</span> <span class="fu">c</span>(<span class="at">g =</span> <span class="fl">9.82</span>, <span class="at">R =</span> <span class="fl">6.371e6</span>, <span class="at">G =</span> <span class="fu">drop_errors</span>(G)),</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigmas =</span> <span class="fu">c</span>(<span class="at">g =</span> <span class="fl">0.01</span>, <span class="at">R =</span> <span class="fl">1e4</span>, <span class="at">G =</span> <span class="fu">errors</span>(G))</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>earth<span class="sc">$</span>budget <span class="sc">|&gt;</span></span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(input, contribution, share)</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 3</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   input contribution       share</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;        &lt;dbl&gt;       &lt;dbl&gt;</span></span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 g        6.0815e21 0.095205   </span></span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 R        1.8748e22 0.90475    </span></span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 G        1.3422e20 0.000046372</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The radius contributes 90% of the variance and the pendulum the rest. <span class="math inline">\(G\)</span>, for all its fame as a poorly known constant, contributes a share too small to matter.</p>
+<p>The quantities package combines errors with the units package, so that a number carries a unit and an uncertainty together and both propagate. <code>set_quantities()</code> takes a value, a unit, and an uncertainty, and <code>syms_with_quantities</code> holds the constants with their units:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>g_q <span class="ot">&lt;-</span> <span class="fu">set_quantities</span>(<span class="fl">9.82</span>, m<span class="sc">/</span>s<span class="sc">^</span><span class="dv">2</span>, <span class="fl">0.01</span>)</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>R_q <span class="ot">&lt;-</span> <span class="fu">set_quantities</span>(<span class="dv">6371</span>, km, <span class="dv">10</span>)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>g_q <span class="sc">*</span> R_q<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> syms_with_quantities<span class="sc">$</span>bg</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5.97(2)e24 [kg]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Kilometers and meters were reconciled without being asked, and the result came out in kilograms. Get an exponent wrong in the formula and the unit comes out wrong too, which is a free check on the algebra. <a href="numbers.html" class="quarto-xref"><span>Chapter 14</span></a> covers the units package in detail.</p>
+</section>
+<section id="systematic-uncertainties" class="level2" data-number="27.10">
+<h2 data-number="27.10" class="anchored" data-anchor-id="systematic-uncertainties"><span class="header-section-number">27.10</span> Systematic uncertainties</h2>
+<p>Everything so far has treated uncertainties as random. Systematic errors behave differently because they shift every reading the same way. Averaging cannot reduce them, and the scatter of the data cannot reveal them.</p>
+<p>The classic pendulum example is the length. The physics needs the distance from the pivot to the center of the bob, but it is easy to measure to the top of the bob instead, which makes every length too short by the bob’s radius. The standard way to find the effect of such an error is to change the assumption and redo the analysis. Wrap the analysis in a function whose arguments are the assumptions, here an offset added to every length, a scale factor for the meter stick, and a rate factor for the stopwatch, and have it return <span class="math inline">\(g\)</span> both ways, by the averaging of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> and the slope of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>pendulum_g <span class="ot">&lt;-</span> <span class="cf">function</span>(<span class="at">offset_m =</span> <span class="dv">0</span>, <span class="at">length_scale =</span> <span class="dv">1</span>, <span class="at">clock_rate =</span> <span class="dv">1</span>) {</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  data <span class="ot">&lt;-</span> pendulum_summary <span class="sc">|&gt;</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>      <span class="at">length_m =</span> (length_m <span class="sc">+</span> offset_m) <span class="sc">*</span> length_scale,</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>      <span class="at">period_s =</span> period_s <span class="sc">*</span> clock_rate</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>  slope <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">lm</span>(period_s<span class="sc">^</span><span class="dv">2</span> <span class="sc">~</span> length_m, <span class="at">data =</span> data))[[<span class="st">"length_m"</span>]]</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">averaging =</span> <span class="fu">mean</span>(<span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> data<span class="sc">$</span>length_m <span class="sc">/</span> data<span class="sc">$</span>period_s<span class="sc">^</span><span class="dv">2</span>),</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">slope     =</span> <span class="dv">4</span> <span class="sc">*</span> pi<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> slope</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>nominal <span class="ot">&lt;-</span> <span class="fu">pendulum_g</span>()</span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>nominal</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; averaging     slope </span></span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9.817881  9.840706</span></span>
+<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a><span class="fu">pendulum_g</span>(<span class="at">offset_m =</span> <span class="fl">0.010</span>) <span class="sc">-</span> nominal</span>
+<span id="cb37-19"><a href="#cb37-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; averaging     slope </span></span>
+<span id="cb37-20"><a href="#cb37-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 0.2103316 0.0000000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>If every length were 1.0 cm short, the averaging method would be off by 0.21 m/s², more than thirty times its statistical uncertainty of 0.006 m/s² from <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>. Timing 300 trials per length instead of 3 would shrink the statistical part tenfold and leave the shift exactly where it is. The slope does not move at all. A constant offset in <span class="math inline">\(L\)</span> slides the line sideways, which changes the intercept and leaves the slope alone. That is the check on the apparatus that <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> promised.</p>
+<p>The intercept does more than absorb an offset; it measures it. With an offset <span class="math inline">\(\delta\)</span> the law reads <span class="math inline">\(T^2 = (4\pi^2/g)(L + \delta)\)</span>, so the intercept is the slope times <span class="math inline">\(\delta\)</span>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>coefs <span class="ot">&lt;-</span> <span class="fu">summary</span>(fit)<span class="sc">$</span>coefficients</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>offset_mm    <span class="ot">&lt;-</span> <span class="dv">1000</span> <span class="sc">*</span> coefs[<span class="st">"(Intercept)"</span>, <span class="st">"Estimate"</span>] <span class="sc">/</span> slope</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>offset_se_mm <span class="ot">&lt;-</span> <span class="dv">1000</span> <span class="sc">*</span> coefs[<span class="st">"(Intercept)"</span>, <span class="st">"Std. Error"</span>] <span class="sc">/</span> slope</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">offset_mm =</span> offset_mm, <span class="at">se_mm =</span> offset_se_mm,</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">sigmas_from_10_mm =</span> (<span class="dv">10</span> <span class="sc">-</span> offset_mm) <span class="sc">/</span> offset_se_mm)</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;         offset_mm             se_mm sigmas_from_10_mm </span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;          1.152390          1.046825          8.451849</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The data say the lengths are off by <span class="math inline">\(1.2 \pm 1.0\)</span> mm: consistent with zero, and more than eight standard errors away from the 10 mm that measuring to the top of a 1 cm bob would produce. The lengths were measured to the center. This millimeter also settles a loose end from Part I. Correct the lengths by it and the two methods agree to about 0.001 m/s²:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">pendulum_g</span>(<span class="at">offset_m =</span> offset_mm <span class="sc">/</span> <span class="dv">1000</span>)</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; averaging     slope </span></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9.842119  9.840706</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The gap between the 9.82 m/s² of <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> and the 9.84 m/s² of <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a> is the intercept: averaging assumes the line passes through the origin, and the fit lets the data decide.</p>
+<p>Whether to apply such a correction is a judgment call. This one is barely more than one standard error from zero, so the usual choice is not to correct but to carry an uncertainty for the offset. Finding the center of the bob by eye was the largest item in the length budget at the start of this chapter, and if you sighted the same way at every length, that error is common to all nine lengths: systematic, not random. Take its standard uncertainty as 1 mm, about what the intercept allows. Add two more Type B estimates: suppose the meter stick’s scale is good to <span class="math inline">\(\pm 0.5\)</span> mm over its full meter, and the stopwatch’s rate to <span class="math inline">\(\pm 0.01\%\)</span>, both as uniform half-widths, so each standard uncertainty is the half-width divided by <span class="math inline">\(\sqrt{3}\)</span>. Shifting each assumption by its standard uncertainty and recording how far <span class="math inline">\(g\)</span> moves is the first-order propagation of <a href="#sec-uncertainty-linear" class="quarto-xref"><span>Section 27.5</span></a> done numerically, with the whole analysis as the function. The statistical uncertainties are the standard error of the mean of the nine estimates and the standard uncertainty of the fitted <span class="math inline">\(g\)</span>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>statistical <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">averaging =</span> <span class="fu">sd</span>(g_estimates<span class="sc">$</span>g_m_s2) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">nrow</span>(g_estimates)),</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">slope     =</span> g_fit_se</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>u_offset_m <span class="ot">&lt;-</span> <span class="fl">0.001</span>                 <span class="co"># common offset of every length</span></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>u_scale    <span class="ot">&lt;-</span> <span class="fl">0.0005</span> <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="dv">3</span>)      <span class="co"># meter stick, relative</span></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>u_rate     <span class="ot">&lt;-</span> <span class="fl">0.0001</span> <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="dv">3</span>)      <span class="co"># stopwatch, relative</span></span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>budget <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Timing scatter"</span>    <span class="ot">=</span> statistical,</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Length offset"</span>     <span class="ot">=</span> <span class="fu">pendulum_g</span>(<span class="at">offset_m =</span> u_offset_m) <span class="sc">-</span> nominal,</span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Meter stick scale"</span> <span class="ot">=</span> <span class="fu">pendulum_g</span>(<span class="at">length_scale =</span> <span class="dv">1</span> <span class="sc">+</span> u_scale) <span class="sc">-</span> nominal,</span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Stopwatch rate"</span>    <span class="ot">=</span> <span class="fu">pendulum_g</span>(<span class="at">clock_rate =</span> <span class="dv">1</span> <span class="sc">+</span> u_rate) <span class="sc">-</span> nominal</span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">abs</span>() <span class="sc">|&gt;</span></span>
+<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as_tibble</span>(<span class="at">rownames =</span> <span class="st">"source"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-18"><a href="#cb40-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">type =</span> <span class="fu">c</span>(<span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"B"</span>, <span class="st">"B"</span>), <span class="at">.after =</span> source)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>rbind()</code> stacks the named vectors into a matrix with one row per source, <code>as_tibble(rownames = "source")</code> turns the row names into a column, and <code>.after</code> places the new <code>type</code> column second.</p>
+</section>
+<section id="an-uncertainty-budget-for-the-pendulum" class="level2" data-number="27.11">
+<h2 data-number="27.11" class="anchored" data-anchor-id="an-uncertainty-budget-for-the-pendulum"><span class="header-section-number">27.11</span> An uncertainty budget for the pendulum</h2>
+<p>A budget table is how an experiment reports its uncertainties: every source, how it was evaluated, and what it contributes. Add the systematic and combined totals, in quadrature, and print it with <code>knitr::kable()</code>, as in <a href="12-lab-reports.html" class="quarto-xref"><span>Chapter 12</span></a>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>totals <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>  budget <span class="sc">|&gt;</span></span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(type <span class="sc">==</span> <span class="st">"B"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>(<span class="at">source =</span> <span class="st">"Systematic total"</span>, <span class="at">type =</span> <span class="st">""</span>,</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>              <span class="at">averaging =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(averaging<span class="sc">^</span><span class="dv">2</span>)), <span class="at">slope =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(slope<span class="sc">^</span><span class="dv">2</span>))),</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>  budget <span class="sc">|&gt;</span></span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>(<span class="at">source =</span> <span class="st">"Combined"</span>, <span class="at">type =</span> <span class="st">""</span>,</span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>              <span class="at">averaging =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(averaging<span class="sc">^</span><span class="dv">2</span>)), <span class="at">slope =</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(slope<span class="sc">^</span><span class="dv">2</span>)))</span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-11"><a href="#cb41-11" aria-hidden="true" tabindex="-1"></a>budget <span class="sc">|&gt;</span></span>
+<span id="cb41-12"><a href="#cb41-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bind_rows</span>(totals) <span class="sc">|&gt;</span></span>
+<span id="cb41-13"><a href="#cb41-13" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(</span>
+<span id="cb41-14"><a href="#cb41-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">digits =</span> <span class="dv">4</span>,</span>
+<span id="cb41-15"><a href="#cb41-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Source"</span>, <span class="st">"Type"</span>, <span class="st">"Averaging (m/s²)"</span>, <span class="st">"Slope (m/s²)"</span>)</span>
+<span id="cb41-16"><a href="#cb41-16" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Source</th>
+<th style="text-align: left;">Type</th>
+<th style="text-align: right;">Averaging (m/s²)</th>
+<th style="text-align: right;">Slope (m/s²)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Timing scatter</td>
+<td style="text-align: left;">A</td>
+<td style="text-align: right;">0.0058</td>
+<td style="text-align: right;">0.0158</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Length offset</td>
+<td style="text-align: left;">B</td>
+<td style="text-align: right;">0.0210</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Meter stick scale</td>
+<td style="text-align: left;">B</td>
+<td style="text-align: right;">0.0028</td>
+<td style="text-align: right;">0.0028</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Stopwatch rate</td>
+<td style="text-align: left;">B</td>
+<td style="text-align: right;">0.0011</td>
+<td style="text-align: right;">0.0011</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Systematic total</td>
+<td style="text-align: left;"></td>
+<td style="text-align: right;">0.0213</td>
+<td style="text-align: right;">0.0031</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Combined</td>
+<td style="text-align: left;"></td>
+<td style="text-align: right;">0.0220</td>
+<td style="text-align: right;">0.0161</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The slope’s entry for the length offset is zero, as it should be. The two columns tell different stories. The averaging method’s <span class="math inline">\(\pm 0.006\)</span> m/s² from <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> was honest about the timing scatter and silent about the length offset, which dominates its budget once admitted. The slope method pays for its free intercept with a larger statistical uncertainty and is immune to the offset in return. Report the parts separately and then combined, so that a reader can see what more data would buy:</p>
+<ul>
+<li>averaging: <span class="math inline">\(g = 9.818 \pm 0.006\,(\text{stat}) \pm 0.021\,(\text{syst})\)</span> m/s², or <span class="math inline">\(9.818 \pm 0.022\)</span> m/s² combined;</li>
+<li>slope: <span class="math inline">\(g = 9.841 \pm 0.016\,(\text{stat}) \pm 0.003\,(\text{syst})\)</span> m/s², or <span class="math inline">\(9.841 \pm 0.016\)</span> m/s² combined.</li>
+</ul>
+<p>For the averaging method, more trials would buy almost nothing: the systematic part dominates. For the slope method, more trials, or more lengths, would help directly. With all the uncertainties admitted, the two methods end up nearly equally precise, <span class="math inline">\(9.82 \pm 0.02\)</span> and <span class="math inline">\(9.84 \pm 0.02\)</span> m/s², and both are consistent with the accepted 9.81 m/s².</p>
+<p>Two cautions about this table. First, Type B estimates are judgment calls. The ones here are assumptions, stated so that someone can disagree with them, and stating them is the point. Second, the budget lists only the effects someone thought of. The finite amplitude of the swing, the mass of the string, and air drag would all belong in the budget of a careful experiment, and an effect nobody thought of cannot appear in any table. The only defense against those is a second, independent method, which is why the agreement of the averaging and slope results is less reassuring than it looks: they share every timing and every length.</p>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Going further
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The GUM itself (JCGM 100:2008) and its supplement on Monte Carlo propagation (JCGM 101:2008) are free to download from the website of the International Bureau of Weights and Measures (BIPM), and they are more readable than their reputation. For combining results whose uncertainties are correlated, such as measurements that share a calibration, the weighted mean generalizes to the “best linear unbiased estimate” (BLUE) used in particle physics. Bayesian analyses treat a systematic effect as a nuisance parameter with a prior distribution and integrate over it; the likelihood that underlies that approach is the subject of <a href="likelihood.html" class="quarto-xref"><span>Chapter 29</span></a>.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Coming from MATLAB or Python
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The errors package is R’s counterpart of Python’s uncertainties package, whose <code>ufloat(0.500, 0.002)</code> also propagates to first order and tracks correlations, so <code>x - x</code> is zero there too.</p>
+</div>
+</div>
+</section>
+<section id="from-uncertainties-to-fits" class="level2" data-number="27.12">
+<h2 data-number="27.12" class="anchored" data-anchor-id="from-uncertainties-to-fits"><span class="header-section-number">27.12</span> From uncertainties to fits</h2>
+<p>The weighted mean, the chi-squared check, and the covariance matrix of a fit all reappear in <a href="least-squares.html" class="quarto-xref"><span>Chapter 28</span></a>, which builds weighted straight-line and polynomial fits from them, uses <span class="math inline">\(\chi^2\)</span> to judge whether a model describes the data, and treats the correlations between fitted parameters in full. <a href="likelihood.html" class="quarto-xref"><span>Chapter 29</span></a> goes beyond least squares, to maximum likelihood and the bootstrap, for problems where the uncertainties are not normal.</p>
+</section>
+<section id="exercises" class="level2" data-number="27.13">
+<h2 data-number="27.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">27.13</span> Exercises</h2>
+<ol type="1">
+<li><p>A resistor’s resistance is found from <span class="math inline">\(R = V/I\)</span> with <span class="math inline">\(V = 4.52 \pm 0.02\)</span> V and <span class="math inline">\(I = 0.153 \pm 0.002\)</span> A. Compute <span class="math inline">\(R\)</span> and its uncertainty four ways: with the quotient rule by hand, with <code>propagate()</code>, with the errors package, and by Monte Carlo. Which input dominates the budget?</p></li>
+<li><p>A projectile launched at speed <span class="math inline">\(v\)</span> and angle <span class="math inline">\(\theta\)</span> on level ground has range <span class="math inline">\(R = v^2 \sin(2\theta)/g\)</span>. Take <span class="math inline">\(v = 10.0 \pm 0.1\)</span> m/s and <span class="math inline">\(\theta = 45 \pm 5°\)</span>. What does linear propagation say the angle contributes, and why? Use a Monte Carlo to find the true distribution of <span class="math inline">\(R\)</span>, plot its histogram, and compare its median and percentiles with the linear result.</p></li>
+<li><p>Pool the timing scatter of the pendulum data: compute the variance of the three periods at each length, average the nine variances, and take the square root to get one standard deviation for a single period. Give every length the standard error that follows from it, recompute the nine values of <span class="math inline">\(g\)</span> with their uncertainties, and redo the weighted mean and <span class="math inline">\(\chi^2\)</span>. How do the weights change, and why do the long strings now count the most?</p></li>
+<li><p>In the method of mixtures, a hot metal sample of mass <span class="math inline">\(m_s\)</span> at temperature <span class="math inline">\(T_s\)</span> is dropped into water of mass <span class="math inline">\(m_w\)</span> at <span class="math inline">\(T_w\)</span>, and the mixture settles at <span class="math inline">\(T_f\)</span>. The specific heat of the sample is <span class="math inline">\(c_s = m_w c_w (T_f - T_w) / [m_s (T_s - T_f)]\)</span>, with <span class="math inline">\(c_w = 4186\)</span> J/(kg K). Take <span class="math inline">\(m_w = 0.2000 \pm 0.0005\)</span> kg, <span class="math inline">\(m_s = 0.1000 \pm 0.0005\)</span> kg, <span class="math inline">\(T_w = 20.0\)</span> °C, <span class="math inline">\(T_f = 23.5\)</span> °C, <span class="math inline">\(T_s = 98.0\)</span> °C, each temperature <span class="math inline">\(\pm 0.2\)</span> °C. Build the budget with <code>propagate()</code>. Which measurement would you improve first?</p></li>
+<li><p>Remove the air-track result from <code>lab_groups</code> and recompute the weighted average and the Birge ratio. Then put it back, double every uncertainty, and recompute. Explain in a sentence each why neither change is an honest way to deal with a discrepant result.</p></li>
+<li><p>Use <code>pendulum_g()</code> to find how a stopwatch that runs 0.5% slow changes both estimates of <span class="math inline">\(g\)</span>. Would the intercept, the residuals, or the <span class="math inline">\(\chi^2\)</span> of the weighted mean reveal the problem? What measurement would?</p></li>
+<li><p>Use the constants package to compute the Bohr radius, <span class="math inline">\(a_0 = 4\pi\varepsilon_0\hbar^2/(m_e e^2)\)</span>, with uncertainties, from <code>syms_with_errors</code> (look up the symbols with <code>lookup()</code>). Compare your value and uncertainty with the package’s own value of <span class="math inline">\(a_0\)</span>. The CODATA constants are correlated with one another, and the package stores the correlation matrix as <code>codata.cor</code>. Explain why ignoring those correlations can give the wrong uncertainty even when the value is right.</p></li>
+</ol>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/rforphysics\.daverosenman\.com");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./probability.html" class="pagination-link" aria-label="Probability and Random Numbers">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./least-squares.html" class="pagination-link" aria-label="Least Squares and Goodness of Fit">
+        <span class="nav-page-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Least Squares and Goodness of Fit</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Copyright 2026 <a href="./about.html">Dave Rosenman</a>. Free to read under CC BY-NC-ND 4.0.</p>
+</div>   
+    <div class="nav-footer-center">
+<p><a href="https://orbit-r.com">orbit-r.com</a> · <a href="https://book.orbit-r.com">book.orbit-r.com</a> · <a href="https://daverosenman.com">daverosenman.com</a></p>
+<div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/uncertainty.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a>.</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>42&nbsp; R for Python Users – R for Physics</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./quick-reference.html" rel="next">
+<link href="./mathematica.html" rel="prev">
+<link href="./logo.svg" rel="icon" type="image/svg+xml">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-d3e175f3088456071d3d79c04597c6fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-other-tools.html">R and Other Tools</a></li><li class="breadcrumb-item"><a href="./python.html"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="./index.html" class="sidebar-logo-link">
+      <img src="./logo.svg" alt="" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./logo.svg" alt="" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">R for Physics</a> 
+        <div class="sidebar-tools-main tools-wide">
+    <a href="https://github.com/DRosenman" title="GitHub" class="quarto-navigation-tool px-1" aria-label="GitHub"><i class="bi bi-github"></i></a>
+    <a href="https://orbit-r.com" title="orbitr documentation" class="quarto-navigation-tool px-1" aria-label="orbitr documentation"><i class="bi bi-book"></i></a>
+    <a href="https://daverosenman.com" title="About the author" class="quarto-navigation-tool px-1" aria-label="About the author"><i class="bi bi-person-circle"></i></a>
+    <a href="https://github.com/DRosenman/r-for-physics" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-whole-picture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The Whole Picture</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: The Whole Picture">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-install.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Installing R and RStudio</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-calculator.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">R as a Calculator</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-vectors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Vectors</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Functions, Decisions, and Loops</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-data-frames.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Data Frames</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tidyverse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Meet the Tidyverse</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-dplyr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Transforming Data with dplyr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-ggplot2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Plotting with ggplot2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-fitting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Fitting Models to Lab Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-simulation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Simulating Motion</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-orbitr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Orbits with orbitr</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-lab-reports.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Lab Reports with Quarto</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-where-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-language.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">The Language</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: The Language">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./numbers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Numbers, Precision, and Units</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./vectors-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Vectors in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./data-structures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Lists, Matrices, and Objects</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./functions-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Functions in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./iteration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Iteration</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./debugging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Errors, Debugging, and Getting Help</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./strings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Text, Formatting, and Regular Expressions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Data</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Data">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./import.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Importing Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./tidy-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Tidying and Reshaping Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./transform.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Transforming Data in Depth</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./visualize.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Layers: Plotting Physics Data</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./figures.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Publication-Quality Figures</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-measurement.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Measurement and Uncertainty</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Measurement and Uncertainty">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./probability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Probability and Random Numbers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./uncertainty.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Uncertainty and Error Propagation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./least-squares.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Least Squares and Goodness of Fit</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./likelihood.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Fits, Likelihood, and the Bootstrap</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-computation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Computational Physics</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false" aria-label="Toggle section: Computational Physics">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./calculus.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Derivatives, Integrals, Roots, and Minima</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./odes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Ordinary Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./linear-algebra.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Matrices and Linear Algebra</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quantum.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Quantum Mechanics with Matrices</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fourier.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Fourier Analysis and Signals</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./pdes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Fields and Partial Differential Equations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./monte-carlo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Monte Carlo Methods</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Making R Fast</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-communicate.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Communicate and Collaborate</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false" aria-label="Toggle section: Communicate and Collaborate">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quarto-in-depth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Quarto for Papers, Theses, and Talks</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Projects, Version Control, and Reproducibility</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="./part-other-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">R and Other Tools</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true" aria-label="Toggle section: R and Other Tools">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./matlab.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">R for MATLAB Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./mathematica.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">R for Mathematica Users</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./python.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./quick-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Quick Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./further-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Further Reading</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./about.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About the Author</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#prerequisites" id="toc-prerequisites" class="nav-link active" data-scroll-target="#prerequisites"><span class="header-section-number">42.1</span> Prerequisites</a></li>
+  <li><a href="#two-ecosystems" id="toc-two-ecosystems" class="nav-link" data-scroll-target="#two-ecosystems"><span class="header-section-number">42.2</span> Two ecosystems</a></li>
+  <li><a href="#the-language-side-by-side" id="toc-the-language-side-by-side" class="nav-link" data-scroll-target="#the-language-side-by-side"><span class="header-section-number">42.3</span> The language side by side</a></li>
+  <li><a href="#numpy-and-scipy" id="toc-numpy-and-scipy" class="nav-link" data-scroll-target="#numpy-and-scipy"><span class="header-section-number">42.4</span> NumPy and SciPy</a></li>
+  <li><a href="#pandas-and-dplyr" id="toc-pandas-and-dplyr" class="nav-link" data-scroll-target="#pandas-and-dplyr"><span class="header-section-number">42.5</span> pandas and dplyr</a></li>
+  <li><a href="#matplotlib-and-ggplot2" id="toc-matplotlib-and-ggplot2" class="nav-link" data-scroll-target="#matplotlib-and-ggplot2"><span class="header-section-number">42.6</span> matplotlib and ggplot2</a></li>
+  <li><a href="#tools" id="toc-tools" class="nav-link" data-scroll-target="#tools"><span class="header-section-number">42.7</span> Tools</a></li>
+  <li><a href="#gotchas-that-bite" id="toc-gotchas-that-bite" class="nav-link" data-scroll-target="#gotchas-that-bite"><span class="header-section-number">42.8</span> Gotchas that bite</a></li>
+  <li><a href="#a-worked-translation-fitting-a-damped-oscillation" id="toc-a-worked-translation-fitting-a-damped-oscillation" class="nav-link" data-scroll-target="#a-worked-translation-fitting-a-damped-oscillation"><span class="header-section-number">42.9</span> A worked translation: fitting a damped oscillation</a></li>
+  <li><a href="#working-together" id="toc-working-together" class="nav-link" data-scroll-target="#working-together"><span class="header-section-number">42.10</span> Working together</a></li>
+  <li><a href="#when-to-use-which" id="toc-when-to-use-which" class="nav-link" data-scroll-target="#when-to-use-which"><span class="header-section-number">42.11</span> When to use which</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">42.12</span> Exercises</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/python.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./part-other-tools.html">R and Other Tools</a></li><li class="breadcrumb-item"><a href="./python.html"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-python" class="quarto-section-identifier"><span class="chapter-number">42</span>&nbsp; <span class="chapter-title">R for Python Users</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Python is the most common programming language in physics. Computational physics courses teach it, astronomers live in it, and particle physicists, cosmologists, and machine-learning researchers increasingly work in it. If Python is your first language, R will look familiar and behave strangely: the same ideas (vectors, data frames, functions, packages) with different defaults, a different way of counting, and a few rules that are the exact opposite of Python’s.</p>
+<p>This chapter is the translation guide. It compares the two ecosystems honestly, gives Rosetta-stone tables for the language, NumPy and SciPy, pandas, and matplotlib, demonstrates the gotchas that catch Python programmers, translates a complete <code>curve_fit</code> script into R, and shows how to use the two languages together. It assumes Part I, especially <a href="03-vectors.html" class="quarto-xref"><span>Chapter 3</span></a>, <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a>, and <a href="09-fitting.html" class="quarto-xref"><span>Chapter 9</span></a>.</p>
+<section id="prerequisites" class="level2" data-number="42.1">
+<h2 data-number="42.1" class="anchored" data-anchor-id="prerequisites"><span class="header-section-number">42.1</span> Prerequisites</h2>
+<p>The chapter uses the tidyverse, broom for fit results, and arrow for exchanging data with Python. glue, used once, arrives with the tidyverse. The reticulate package, which runs Python from R, needs Python itself as well, so its examples are shown but not run; install it when you want it.</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">"arrow"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(broom)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(arrow)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="two-ecosystems" class="level2" data-number="42.2">
+<h2 data-number="42.2" class="anchored" data-anchor-id="two-ecosystems"><span class="header-section-number">42.2</span> Two ecosystems</h2>
+<p>Python is a general-purpose language that happens to be excellent for science. The same language runs web servers, controls telescopes, and trains neural networks. Its scientific stack is a set of packages: NumPy for arrays, SciPy for numerical methods, pandas for tables, matplotlib for plots, and Jupyter for notebooks. On top of those sit the field-specific libraries that make Python dominant in much of physics: astropy for astronomy, the machine-learning frameworks, and the simulation and analysis codes of many large collaborations.</p>
+<p>R is a language for data analysis that happens to be a complete programming language. Vectors, data frames, missing values, and statistical models are built in rather than added on, which is why fitting a model and reading off the standard errors takes one line. The tidyverse gives it a consistent grammar for transforming data, ggplot2 is one of the best plotting systems in any language, and Quarto turns an analysis into a report that rebuilds itself.</p>
+<p>The overlap is large and growing. NumPy’s arrays do what R’s vectors do, pandas was modeled on R’s data frame, and Python’s plotnine is a port of ggplot2. Many physicists use both: Python for the simulation or the instrument, R for the statistics and the figures. Nothing in this chapter asks you to give up Python.</p>
+</section>
+<section id="the-language-side-by-side" class="level2" data-number="42.3">
+<h2 data-number="42.3" class="anchored" data-anchor-id="the-language-side-by-side"><span class="header-section-number">42.3</span> The language side by side</h2>
+<p>The first difference you will hit is counting. Python counts from 0 and its slices leave out the end; R counts from 1 and its ranges include the end. Negative indices count from the end in Python and remove elements in R.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>Python</th>
+<th>R</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>First element</td>
+<td><code>x[0]</code></td>
+<td><code>x[1]</code></td>
+</tr>
+<tr class="even">
+<td>Last element</td>
+<td><code>x[-1]</code></td>
+<td><code>x[length(x)]</code> or <code>tail(x, 1)</code></td>
+</tr>
+<tr class="odd">
+<td>Second and third</td>
+<td><code>x[1:3]</code></td>
+<td><code>x[2:3]</code></td>
+</tr>
+<tr class="even">
+<td>First three</td>
+<td><code>x[:3]</code></td>
+<td><code>x[1:3]</code> or <code>head(x, 3)</code></td>
+</tr>
+<tr class="odd">
+<td>Drop the first</td>
+<td><code>x[1:]</code></td>
+<td><code>x[-1]</code></td>
+</tr>
+<tr class="even">
+<td>Every other element</td>
+<td><code>x[::2]</code></td>
+<td><code>x[seq(1, length(x), by = 2)]</code></td>
+</tr>
+<tr class="odd">
+<td>Length</td>
+<td><code>len(x)</code></td>
+<td><code>length(x)</code></td>
+</tr>
+<tr class="even">
+<td>0 to n − 1, or 1 to n</td>
+<td><code>range(n)</code>, <code>range(1, n + 1)</code></td>
+<td><code>seq_len(n) - 1</code>, <code>seq_len(n)</code></td>
+</tr>
+<tr class="odd">
+<td>List of mixed things</td>
+<td><code>[1, "Cs-137", 2.5]</code></td>
+<td><code>list(1, "Cs-137", 2.5)</code></td>
+</tr>
+<tr class="even">
+<td>Array of numbers</td>
+<td><code>np.array([1.2, 3.4])</code></td>
+<td><code>c(1.2, 3.4)</code></td>
+</tr>
+<tr class="odd">
+<td>Dictionary</td>
+<td><code>{"mass_kg": 0.2, "k_n_m": 12.0}</code></td>
+<td><code>list(mass_kg = 0.2, k_n_m = 12.0)</code></td>
+</tr>
+<tr class="even">
+<td>Look up a key</td>
+<td><code>d["k_n_m"]</code></td>
+<td><code>l$k_n_m</code> or <code>l[["k_n_m"]]</code></td>
+</tr>
+<tr class="odd">
+<td>Nothing</td>
+<td><code>None</code></td>
+<td><code>NULL</code></td>
+</tr>
+<tr class="even">
+<td>Not a number, missing</td>
+<td><code>np.nan</code></td>
+<td><code>NaN</code>, and <code>NA</code> for missing</td>
+</tr>
+<tr class="odd">
+<td>Booleans</td>
+<td><code>True</code>, <code>False</code>, <code>and</code>, <code>not</code></td>
+<td><code>TRUE</code>, <code>FALSE</code>, <code>&amp;&amp;</code>, <code>!</code></td>
+</tr>
+<tr class="even">
+<td>Power, floor division, remainder</td>
+<td><code>x**2</code>, <code>a // b</code>, <code>a % b</code></td>
+<td><code>x^2</code>, <code>a %/% b</code>, <code>a %% b</code></td>
+</tr>
+<tr class="odd">
+<td>Comprehension</td>
+<td><code>[0.5 * m * v**2 for v in speeds]</code></td>
+<td><code>0.5 * m * speeds^2</code></td>
+</tr>
+<tr class="even">
+<td>Apply a function to each</td>
+<td><code>[f(v) for v in x]</code></td>
+<td><code>purrr::map_dbl(x, f)</code> or <code>sapply(x, f)</code></td>
+</tr>
+<tr class="odd">
+<td>Function</td>
+<td><code>def f(x): return x**2</code></td>
+<td><code>f &lt;- function(x) x^2</code></td>
+</tr>
+<tr class="even">
+<td>Lambda</td>
+<td><code>lambda x: x**2</code></td>
+<td><code>\(x) x^2</code></td>
+</tr>
+<tr class="odd">
+<td>Loop with an index</td>
+<td><code>for i, v in enumerate(x):</code></td>
+<td><code>for (i in seq_along(x)) { v &lt;- x[i] }</code></td>
+</tr>
+<tr class="even">
+<td>Check a condition</td>
+<td><code>assert x &gt; 0</code></td>
+<td><code>stopifnot(x &gt; 0)</code></td>
+</tr>
+<tr class="odd">
+<td>Catch an error</td>
+<td><code>try: ... except ...:</code></td>
+<td><code>tryCatch(..., error = \(e) ...)</code></td>
+</tr>
+<tr class="even">
+<td>Use a package</td>
+<td><code>import numpy as np</code></td>
+<td><code>library(deSolve)</code>, or <code>pkg::fun()</code> without attaching</td>
+</tr>
+<tr class="odd">
+<td>Format a number</td>
+<td><code>f"g = {g:.2f} m/s²"</code></td>
+<td><code>sprintf("g = %.2f m/s²", g)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Python’s <code>or</code> is R’s <code>||</code> for single values, and NumPy’s element-by-element <code>&amp;</code> and <code>|</code> are R’s <code>&amp;</code> and <code>|</code>. <code>\(x) x^2</code> is R’s short form of <code>function(x) x^2</code>, available since R 4.1; it is the closest thing R has to <code>lambda</code>.</p>
+<p>The comprehension row is the deepest difference. In Python you loop, or write a comprehension, unless you have a NumPy array. In R everything numeric is already an array, so arithmetic on a whole vector is the normal case:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>mass_kg <span class="ot">&lt;-</span> <span class="fl">0.145</span>                         <span class="co"># a baseball</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>speeds_m_s <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">20</span>, <span class="dv">30</span>, <span class="dv">40</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fl">0.5</span> <span class="sc">*</span> mass_kg <span class="sc">*</span> speeds_m_s<span class="sc">^</span><span class="dv">2</span>             <span class="co"># J</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]  29.00  65.25 116.00</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>purrr<span class="sc">::</span><span class="fu">map_dbl</span>(speeds_m_s, \(v) <span class="fl">0.5</span> <span class="sc">*</span> mass_kg <span class="sc">*</span> v<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]  29.00  65.25 116.00</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Both lines give the kinetic energies, 29, 65, and 116 J. Use the first. <code>map_dbl()</code> is for functions that cannot take a vector, and <a href="iteration.html" class="quarto-xref"><span>Chapter 18</span></a> covers it.</p>
+<p>A Python dictionary becomes a named list, which is also how R functions return several results:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>oscillator_params <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">mass_kg =</span> <span class="fl">0.200</span>, <span class="at">k_n_m =</span> <span class="fl">12.0</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>oscillator_params<span class="sc">$</span>k_n_m</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 12</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(oscillator_params)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "mass_kg" "k_n_m"</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(oscillator_params<span class="sc">$</span>k_n_m <span class="sc">/</span> oscillator_params<span class="sc">$</span>mass_kg)   <span class="co"># rad/s</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 7.745967</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For f-strings, <code>sprintf()</code> uses C-style format codes, the ones Python’s <code>%</code> operator used before f-strings, and <code>glue::glue()</code> substitutes R expressions between braces, as an f-string does:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>g_m_s2 <span class="ot">&lt;-</span> <span class="fl">9.8196</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sprintf</span>(<span class="st">"g = %.2f m/s²"</span>, g_m_s2)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "g = 9.82 m/s²"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>glue<span class="sc">::</span><span class="fu">glue</span>(<span class="st">"g = {round(g_m_s2, 2)} m/s²"</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; g = 9.82 m/s²</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>glue has no format specification after a colon; put a <code>round()</code> or <code>format()</code> call inside the braces instead. <a href="strings.html" class="quarto-xref"><span>Chapter 20</span></a> has the details.</p>
+</section>
+<section id="numpy-and-scipy" class="level2" data-number="42.4">
+<h2 data-number="42.4" class="anchored" data-anchor-id="numpy-and-scipy"><span class="header-section-number">42.4</span> NumPy and SciPy</h2>
+<p>NumPy’s array is R’s vector, and most NumPy functions have a base R counterpart under a slightly different name. SciPy’s routines map onto base R and a few packages.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>NumPy / SciPy</th>
+<th>R</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>n points from a to b</td>
+<td><code>np.linspace(0, 1, 5)</code></td>
+<td><code>seq(0, 1, length.out = 5)</code></td>
+</tr>
+<tr class="even">
+<td>Fixed step</td>
+<td><code>np.arange(0, 1, 0.1)</code> (stops before 1)</td>
+<td><code>seq(0, 0.9, by = 0.1)</code></td>
+</tr>
+<tr class="odd">
+<td>Zeros</td>
+<td><code>np.zeros(5)</code>, <code>np.zeros((2, 3))</code></td>
+<td><code>numeric(5)</code>, <code>matrix(0, nrow = 2, ncol = 3)</code></td>
+</tr>
+<tr class="even">
+<td>Identity</td>
+<td><code>np.eye(3)</code></td>
+<td><code>diag(3)</code></td>
+</tr>
+<tr class="odd">
+<td>Matrix product</td>
+<td><code>A @ B</code></td>
+<td><code>A %*% B</code></td>
+</tr>
+<tr class="even">
+<td>Element-by-element product</td>
+<td><code>A * B</code></td>
+<td><code>A * B</code></td>
+</tr>
+<tr class="odd">
+<td>Transpose</td>
+<td><code>A.T</code></td>
+<td><code>t(A)</code></td>
+</tr>
+<tr class="even">
+<td>Column sums, overall mean</td>
+<td><code>A.sum(axis=0)</code>, <code>A.mean()</code></td>
+<td><code>colSums(A)</code>, <code>mean(A)</code></td>
+</tr>
+<tr class="odd">
+<td>Standard deviation</td>
+<td><code>np.std(x, ddof=1)</code></td>
+<td><code>sd(x)</code></td>
+</tr>
+<tr class="even">
+<td>Solve A x = b</td>
+<td><code>np.linalg.solve(A, b)</code></td>
+<td><code>solve(A, b)</code></td>
+</tr>
+<tr class="odd">
+<td>Eigenvalues</td>
+<td><code>np.linalg.eig(A)</code></td>
+<td><code>eigen(A)</code></td>
+</tr>
+<tr class="even">
+<td>Symmetric eigenproblem</td>
+<td><code>np.linalg.eigh(A)</code> (ascending)</td>
+<td><code>eigen(A, symmetric = TRUE)</code> (descending)</td>
+</tr>
+<tr class="odd">
+<td>Interpolate</td>
+<td><code>np.interp(xi, x, y)</code></td>
+<td><code>approx(x, y, xout = xi)$y</code></td>
+</tr>
+<tr class="even">
+<td>Integral of a function</td>
+<td><code>integrate.quad(f, 0, np.inf)</code></td>
+<td><code>integrate(f, 0, Inf)</code></td>
+</tr>
+<tr class="odd">
+<td>ODE</td>
+<td><code>integrate.solve_ivp(f, (0, 20), y0, t_eval=t)</code></td>
+<td><code>deSolve::ode(y0, t, func, parms)</code></td>
+</tr>
+<tr class="even">
+<td>Root in an interval</td>
+<td><code>optimize.brentq(f, a, b)</code></td>
+<td><code>uniroot(f, c(a, b))$root</code></td>
+</tr>
+<tr class="odd">
+<td>Minimum on an interval</td>
+<td><code>optimize.minimize_scalar(f, bounds=(a, b), method="bounded")</code></td>
+<td><code>optimize(f, c(a, b))</code></td>
+</tr>
+<tr class="even">
+<td>Minimum, several variables</td>
+<td><code>optimize.minimize(f, x0)</code></td>
+<td><code>optim(x0, f, method = "BFGS")</code></td>
+</tr>
+<tr class="odd">
+<td>Nonlinear fit</td>
+<td><code>popt, pcov = optimize.curve_fit(model, x, y, p0=p0)</code></td>
+<td><code>fit &lt;- nls(y ~ model, start = list(...))</code></td>
+</tr>
+<tr class="even">
+<td>Fit uncertainties</td>
+<td><code>np.sqrt(np.diag(pcov))</code></td>
+<td><code>tidy(fit)$std.error</code> or <code>sqrt(diag(vcov(fit)))</code></td>
+</tr>
+<tr class="odd">
+<td>FFT</td>
+<td><code>np.fft.fft(x)</code></td>
+<td><code>fft(x)</code></td>
+</tr>
+<tr class="even">
+<td>Inverse FFT</td>
+<td><code>np.fft.ifft(X)</code></td>
+<td><code>fft(X, inverse = TRUE) / length(X)</code></td>
+</tr>
+<tr class="odd">
+<td>Frequencies of the bins</td>
+<td><code>np.fft.fftfreq(n, d=dt)</code></td>
+<td><code>k &lt;- 0:(n - 1)</code>, then <code>ifelse(k &lt; n / 2, k, k - n) / (n * dt)</code></td>
+</tr>
+<tr class="even">
+<td>Frequencies, one-sided</td>
+<td><code>np.fft.rfftfreq(n, d=dt)</code></td>
+<td><code>(0:(n %/% 2)) / (n * dt)</code></td>
+</tr>
+<tr class="odd">
+<td>Random generator with a seed</td>
+<td><code>rng = np.random.default_rng(42)</code></td>
+<td><code>set.seed(42)</code></td>
+</tr>
+<tr class="even">
+<td>Normal, uniform, Poisson</td>
+<td><code>rng.normal(0, 1, 100)</code>, <code>rng.uniform(0, 1, 100)</code>, <code>rng.poisson(5, 100)</code></td>
+<td><code>rnorm(100, mean = 0, sd = 1)</code>, <code>runif(100)</code>, <code>rpois(100, lambda = 5)</code></td>
+</tr>
+<tr class="odd">
+<td>Grid</td>
+<td><code>np.meshgrid(x, y)</code></td>
+<td><code>expand_grid(x = x, y = y)</code>, or <code>outer(x, y, f)</code> (transposed)</td>
+</tr>
+</tbody>
+</table>
+<p>The small print:</p>
+<ul>
+<li><code>np.interp</code> takes the new points first; <code>approx()</code> takes them last, as <code>xout</code>.</li>
+<li><code>optimize.minimize</code> defaults to BFGS; <code>optim()</code> defaults to Nelder-Mead, so ask for BFGS to match.</li>
+<li>With no <code>sigma</code>, <code>curve_fit</code> scales its covariance matrix by the residual variance, exactly as <code>nls()</code> does, so the uncertainties agree. <a href="least-squares.html" class="quarto-xref"><span>Chapter 28</span></a> explains when you want the other kind.</li>
+<li>The forward FFTs agree. NumPy’s <code>ifft</code> divides by n and R’s inverse does not (<a href="fourier.html" class="quarto-xref"><span>Chapter 34</span></a>).</li>
+<li><code>set.seed(42)</code> and <code>default_rng(42)</code> both make random numbers repeatable, but not the same random numbers. R has one global generator rather than generator objects. <a href="probability.html" class="quarto-xref"><span>Chapter 26</span></a> covers it.</li>
+</ul>
+</section>
+<section id="pandas-and-dplyr" class="level2" data-number="42.5">
+<h2 data-number="42.5" class="anchored" data-anchor-id="pandas-and-dplyr"><span class="header-section-number">42.5</span> pandas and dplyr</h2>
+<p>dplyr’s verbs map onto pandas methods almost one for one. The main difference is style: pandas chains methods with a dot, dplyr chains functions with the pipe, <code>|&gt;</code>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>pandas</th>
+<th>dplyr and tidyr</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Read a CSV file</td>
+<td><code>pd.read_csv("data/pendulum.csv")</code></td>
+<td><code>read_csv("data/pendulum.csv")</code></td>
+</tr>
+<tr class="even">
+<td>Look at it</td>
+<td><code>df.head()</code>, <code>df.info()</code>, <code>df.describe()</code></td>
+<td>print it, <code>glimpse(df)</code>, <code>summary(df)</code></td>
+</tr>
+<tr class="odd">
+<td>One column</td>
+<td><code>df["length_m"]</code></td>
+<td><code>df$length_m</code></td>
+</tr>
+<tr class="even">
+<td>Keep rows</td>
+<td><code>df[df.length_m &gt; 0.5]</code> or <code>df.query("length_m &gt; 0.5")</code></td>
+<td><code>filter(df, length_m &gt; 0.5)</code></td>
+</tr>
+<tr class="odd">
+<td>Keep columns</td>
+<td><code>df[["length_m", "time_10_s"]]</code></td>
+<td><code>select(df, length_m, time_10_s)</code></td>
+</tr>
+<tr class="even">
+<td>New column</td>
+<td><code>df.assign(period_s=df.time_10_s / 10)</code></td>
+<td><code>mutate(df, period_s = time_10_s / 10)</code></td>
+</tr>
+<tr class="odd">
+<td>Sort</td>
+<td><code>df.sort_values("length_m")</code></td>
+<td><code>arrange(df, length_m)</code></td>
+</tr>
+<tr class="even">
+<td>Group and summarize</td>
+<td><code>df.groupby("length_m").agg(mean_t=("time_10_s", "mean"))</code></td>
+<td><code>summarise(df, mean_t = mean(time_10_s), .by = length_m)</code></td>
+</tr>
+<tr class="odd">
+<td>Count per group</td>
+<td><code>df.groupby("trial").size()</code></td>
+<td><code>count(df, trial)</code></td>
+</tr>
+<tr class="even">
+<td>Join</td>
+<td><code>pd.merge(a, b, on="length_m", how="left")</code></td>
+<td><code>left_join(a, b, by = "length_m")</code></td>
+</tr>
+<tr class="odd">
+<td>Wide to long</td>
+<td><code>df.melt(id_vars="length_m")</code></td>
+<td><code>pivot_longer(df, -length_m)</code></td>
+</tr>
+<tr class="even">
+<td>Long to wide</td>
+<td><code>df.pivot(index="length_m", columns="trial", values="time_10_s")</code></td>
+<td><code>pivot_wider(df, names_from = trial, values_from = time_10_s)</code></td>
+</tr>
+<tr class="odd">
+<td>Write a CSV file</td>
+<td><code>df.to_csv("out.csv", index=False)</code></td>
+<td><code>write_csv(df, "out.csv")</code></td>
+</tr>
+</tbody>
+</table>
+<p>Here is the pendulum summary from <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> as a pandas user would write it:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>pendulum_summary <span class="op">=</span> (</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    pd.read_csv(<span class="st">"data/pendulum.csv"</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    .assign(period_s<span class="op">=</span><span class="kw">lambda</span> d: d.time_10_s <span class="op">/</span> <span class="dv">10</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    .groupby(<span class="st">"length_m"</span>, as_index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    .agg(period_s<span class="op">=</span>(<span class="st">"period_s"</span>, <span class="st">"mean"</span>),</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>         period_sd<span class="op">=</span>(<span class="st">"period_s"</span>, <span class="st">"std"</span>),</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>         n<span class="op">=</span>(<span class="st">"period_s"</span>, <span class="st">"count"</span>))</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>and in dplyr:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>pendulum_summary <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/pendulum.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">period_s =</span> time_10_s <span class="sc">/</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_sd =</span> <span class="fu">sd</span>(period_s),</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">n         =</span> <span class="fu">n</span>(),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">period_s  =</span> <span class="fu">mean</span>(period_s),</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> length_m</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>pendulum_summary</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 9 × 4</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   length_m period_sd     n period_s</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;dbl&gt;     &lt;dbl&gt; &lt;int&gt;    &lt;dbl&gt;</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1      0.2   0.00208     3    0.897</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2      0.3   0.00723     3    1.10 </span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3      0.4   0.00569     3    1.27 </span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4      0.5   0.00300     3    1.42 </span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5      0.6   0.00321     3    1.55 </span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6      0.7   0.00173     3    1.68 </span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7      0.8   0.00153     3    1.79 </span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8      0.9   0.00351     3    1.90 </span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9      1     0.00351     3    2.00</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The shapes match line for line. Two details differ. pandas’ <code>std</code> divides by n − 1, like R’s <code>sd()</code>, so the numbers agree. And each pandas aggregation sees the original column, while each <code>summarise()</code> expression sees the ones before it. That is why <code>period_sd</code> comes first here: once <code>period_s</code> has been replaced by its mean, its standard deviation would be <code>NA</code>, the trap <a href="07-dplyr.html" class="quarto-xref"><span>Chapter 7</span></a> warns about. <a href="transform.html" class="quarto-xref"><span>Chapter 23</span></a> and <a href="tidy-data.html" class="quarto-xref"><span>Chapter 22</span></a> go further.</p>
+</section>
+<section id="matplotlib-and-ggplot2" class="level2" data-number="42.6">
+<h2 data-number="42.6" class="anchored" data-anchor-id="matplotlib-and-ggplot2"><span class="header-section-number">42.6</span> matplotlib and ggplot2</h2>
+<p>matplotlib draws: create axes, plot on them, label them. ggplot2 describes: map columns to aesthetics, add layers. The pieces line up like this.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>matplotlib</th>
+<th>ggplot2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Line</td>
+<td><code>ax.plot(t, x)</code></td>
+<td><code>ggplot(df, aes(t, x)) + geom_line()</code></td>
+</tr>
+<tr class="even">
+<td>Points</td>
+<td><code>ax.plot(t, x, "o")</code> or <code>ax.scatter(t, x)</code></td>
+<td><code>geom_point()</code></td>
+</tr>
+<tr class="odd">
+<td>Error bars</td>
+<td><code>ax.errorbar(x, y, yerr=err, fmt="o")</code></td>
+<td><code>geom_errorbar(aes(ymin = y - err, ymax = y + err))</code> and <code>geom_point()</code></td>
+</tr>
+<tr class="even">
+<td>Histogram</td>
+<td><code>ax.hist(x, bins=30)</code></td>
+<td><code>geom_histogram(bins = 30)</code></td>
+</tr>
+<tr class="odd">
+<td>Labels</td>
+<td><code>ax.set_xlabel("Time (s)")</code></td>
+<td><code>labs(x = "Time (s)")</code></td>
+</tr>
+<tr class="even">
+<td>Log axis</td>
+<td><code>ax.set_yscale("log")</code></td>
+<td><code>scale_y_log10()</code></td>
+</tr>
+<tr class="odd">
+<td>Axis limits</td>
+<td><code>ax.set_xlim(0, 4)</code></td>
+<td><code>coord_cartesian(xlim = c(0, 4))</code></td>
+</tr>
+<tr class="even">
+<td>Legend</td>
+<td><code>label="fit"</code> and <code>ax.legend()</code></td>
+<td>automatic when <code>color</code> is mapped in <code>aes()</code></td>
+</tr>
+<tr class="odd">
+<td>Panels</td>
+<td><code>fig, axs = plt.subplots(2, 1)</code></td>
+<td><code>facet_wrap()</code>, or patchwork’s <code>p1 / p2</code></td>
+</tr>
+<tr class="even">
+<td>Save</td>
+<td><code>fig.savefig("fig.pdf")</code></td>
+<td><code>ggsave("fig.pdf", width = 6, height = 4)</code></td>
+</tr>
+</tbody>
+</table>
+<p>If you have used plotnine, or seaborn’s objects interface, ggplot2 will feel natural: both borrow its grammar. <a href="08-ggplot2.html" class="quarto-xref"><span>Chapter 8</span></a>, <a href="visualize.html" class="quarto-xref"><span>Chapter 24</span></a>, and <a href="figures.html" class="quarto-xref"><span>Chapter 25</span></a> cover it.</p>
+</section>
+<section id="tools" class="level2" data-number="42.7">
+<h2 data-number="42.7" class="anchored" data-anchor-id="tools"><span class="header-section-number">42.7</span> Tools</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>Python</th>
+<th>R</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Notebook or report</td>
+<td>Jupyter notebook (<code>.ipynb</code>)</td>
+<td>Quarto document (<code>.qmd</code>)</td>
+</tr>
+<tr class="even">
+<td>Editor</td>
+<td>JupyterLab, VS Code, Spyder, PyCharm</td>
+<td>RStudio, VS Code, Positron</td>
+</tr>
+<tr class="odd">
+<td>Install a package</td>
+<td><code>pip install numpy</code> or <code>conda install numpy</code></td>
+<td><code>install.packages("deSolve")</code></td>
+</tr>
+<tr class="even">
+<td>Per-project environment</td>
+<td>venv or conda, with <code>requirements.txt</code></td>
+<td>renv: <code>renv::init()</code>, <code>renv::snapshot()</code>, <code>renv::restore()</code></td>
+</tr>
+<tr class="odd">
+<td>Run a script</td>
+<td><code>python analysis.py</code></td>
+<td><code>Rscript analysis.R</code></td>
+</tr>
+<tr class="even">
+<td>Help</td>
+<td><code>help(np.linspace)</code></td>
+<td><code>?seq</code></td>
+</tr>
+</tbody>
+</table>
+<p>The notebook row hides a real difference. A Jupyter notebook stores code and outputs together, and its cells can be run in any order, so the outputs you see may not come from a top-to-bottom run. A Quarto document is plain text, and every render runs it from the top in a fresh session, so what you see is what the code produces. Jupyter can run R through the IRkernel, and Quarto can render <code>.ipynb</code> files, so neither tool locks you in. <a href="workflow.html" class="quarto-xref"><span>Chapter 39</span></a> covers renv and reproducible projects.</p>
+</section>
+<section id="gotchas-that-bite" class="level2" data-number="42.8">
+<h2 data-number="42.8" class="anchored" data-anchor-id="gotchas-that-bite"><span class="header-section-number">42.8</span> Gotchas that bite</h2>
+<p>These are the places where Python habits go wrong in R. The worst of them fail without an error.</p>
+<p><strong>Counting starts at 1, and <code>x[0]</code> is not an error.</strong> Here are the first five counts from the Geiger counter in <code>data/decay.csv</code>:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>decay <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/decay.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>counts <span class="ot">&lt;-</span> <span class="fu">head</span>(decay<span class="sc">$</span>counts, <span class="dv">5</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>counts</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1191 1172 1065 1053  963</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>counts[<span class="dv">1</span>]</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1191</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>counts[<span class="dv">0</span>]</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; numeric(0)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>counts[0]</code> returns an empty vector, silently. A translated loop that still starts at 0 loses its first element without complaint.</p>
+<p><strong>Negative indices remove.</strong> In Python, <code>x[-1]</code> is the last element. In R it is everything except the first:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>counts[<span class="sc">-</span><span class="dv">1</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1172 1065 1053  963</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>counts[<span class="fu">length</span>(counts)]</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 963</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">tail</span>(counts, <span class="dv">2</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1053  963</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong>Ranges include both ends.</strong> <code>range(1, 5)</code> stops at 4 and <code>np.arange(0, 1, 0.25)</code> stops at 0.75. R’s ranges stop where they say:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="dv">1</span><span class="sc">:</span><span class="dv">5</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1 2 3 4 5</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="at">by =</span> <span class="fl">0.25</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.00 0.25 0.50 0.75 1.00</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong><code>1:0</code> counts down.</strong> In Python <code>range(1, 1)</code> is empty. In R, <code>1:n</code> with <code>n</code> equal to 0 is the vector <code>1, 0</code>, so a loop over it runs twice:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>n_peaks <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="dv">1</span><span class="sc">:</span>n_peaks</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1 0</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">seq_len</span>(n_peaks)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; integer(0)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Use <code>seq_len(n)</code> and <code>seq_along(x)</code> for loops, and an empty case stays empty.</p>
+<p><strong>No aliasing.</strong> In Python, <code>b = a</code> makes two names for one list or array, and changing an element of <code>b</code> changes <code>a</code>. R copies on modify: change one and the other is untouched. Here is the energy calibration of the gamma spectrometer in <code>data/gamma.csv</code>, an offset in keV and a gain in keV per channel:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>calibration <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">offset_kev =</span> <span class="dv">5</span>, <span class="at">gain_kev =</span> <span class="fl">1.45</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>trial <span class="ot">&lt;-</span> calibration</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>trial[<span class="st">"gain_kev"</span>] <span class="ot">&lt;-</span> <span class="fl">1.50</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>calibration</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; offset_kev   gain_kev </span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       5.00       1.45</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Functions work the same way. A function cannot change the caller’s vector; it changes a copy and must return it:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>zero_offset <span class="ot">&lt;-</span> <span class="cf">function</span>(cal) {</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  cal[<span class="st">"offset_kev"</span>] <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  cal</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>new_calibration <span class="ot">&lt;-</span> <span class="fu">zero_offset</span>(calibration)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>calibration</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; offset_kev   gain_kev </span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       5.00       1.45</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>new_calibration</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; offset_kev   gain_kev </span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.00       1.45</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>If you want the change, assign the result. This rules out a whole class of Python bugs: an ordinary R object (a vector, a list, a data frame) is never changed behind your back.</p>
+<p><strong>Operators.</strong> R accepts <code>**</code> as a synonym for <code>^</code>, although R code rarely uses it. Floor division and remainder are <code>%/%</code> and <code>%%</code>. As with Python’s <code>//</code> and <code>%</code>, the division rounds toward minus infinity and the remainder takes the sign of the divisor:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="dv">2</span><span class="sc">**</span><span class="dv">10</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1024</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="dv">200</span> <span class="sc">%/%</span> <span class="dv">60</span>      <span class="co"># whole minutes in 200 s</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 3</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="dv">200</span> <span class="sc">%%</span> <span class="dv">60</span>       <span class="co"># seconds left over</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 20</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="sc">-</span><span class="dv">7</span> <span class="sc">%/%</span> <span class="dv">2</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] -4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong><code>TRUE</code> and <code>FALSE</code>, in capitals.</strong> <code>True</code> is an error in R. R also accepts <code>T</code> and <code>F</code> as abbreviations, but they are ordinary variables that can be overwritten, so write the words out.</p>
+<p><strong><code>&amp;&amp;</code> is Python’s <code>and</code>; <code>&amp;</code> is NumPy’s <code>&amp;</code>.</strong> <code>&amp;&amp;</code> and <code>||</code> take single <code>TRUE</code> or <code>FALSE</code> values, for <code>if</code> statements. <code>&amp;</code> and <code>|</code> work element by element, for vectors and for <code>filter()</code>. Since R 4.3, giving <code>&amp;&amp;</code> a vector is an error, much as Python refuses to take the truth value of a NumPy array:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>high <span class="ot">&lt;-</span> counts <span class="sc">&gt;</span> <span class="dv">1100</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>high <span class="sc">&amp;</span> <span class="cn">TRUE</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]  TRUE  TRUE FALSE FALSE FALSE</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>high <span class="sc">&amp;&amp;</span> <span class="cn">TRUE</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error in `high &amp;&amp; TRUE`:</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; ! 'length = 5' in coercion to 'logical(1)'</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong><code>+</code> does not join strings.</strong> Use <code>paste0()</code>, or <code>paste()</code> to put spaces in between:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="st">"Cs-"</span> <span class="sc">+</span> <span class="st">"137"</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error in `"Cs-" + "137"`:</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; ! non-numeric argument to binary operator</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="fu">paste0</span>(<span class="st">"Cs-"</span>, <span class="dv">137</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "Cs-137"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong><code>NA</code> is not <code>NaN</code>, and <code>NULL</code> is not <code>None</code>.</strong> pandas uses <code>NaN</code> to mark missing data. R has a separate <code>NA</code> for “not recorded”, which spreads through arithmetic, and keeps <code>NaN</code> for undefined results like 0/0. <code>NULL</code> is the absence of an object, and it vanishes when you combine it with anything:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(<span class="fu">c</span>(<span class="dv">1191</span>, <span class="cn">NA</span>, <span class="dv">1065</span>))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] NA</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(<span class="fu">c</span>(<span class="dv">1191</span>, <span class="cn">NA</span>, <span class="dv">1065</span>), <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1128</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="dv">0</span> <span class="sc">/</span> <span class="dv">0</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] NaN</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="fu">is.na</span>(<span class="cn">NaN</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="dv">1191</span>, <span class="cn">NULL</span>, <span class="dv">1065</span>)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 1191 1065</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><strong><code>sd()</code> is not <code>np.std()</code>.</strong> NumPy’s <code>std</code> divides by n by default, R’s <code>sd()</code> by n − 1, the sample standard deviation every lab report wants:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>period_s <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">2.01</span>, <span class="fl">1.98</span>, <span class="fl">2.05</span>, <span class="fl">1.99</span>, <span class="fl">2.03</span>)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(period_s)                                  <span class="co"># divides by n - 1</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.02863564</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(<span class="fu">mean</span>((period_s <span class="sc">-</span> <span class="fu">mean</span>(period_s))<span class="sc">^</span><span class="dv">2</span>))     <span class="co"># np.std(period_s)</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.0256125</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For five readings the two differ by about 11%, a factor of <span class="math inline">\(\sqrt{4/5}\)</span>. pandas’ <code>std()</code> divides by n − 1, like R, so pandas and NumPy disagree with each other.</p>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Test the translation
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Most of these gotchas give a plausible wrong answer rather than an error. When you port a script, run the Python and R versions on the same input and compare the numbers before you trust the port.</p>
+</div>
+</div>
+</section>
+<section id="a-worked-translation-fitting-a-damped-oscillation" class="level2" data-number="42.9">
+<h2 data-number="42.9" class="anchored" data-anchor-id="a-worked-translation-fitting-a-damped-oscillation"><span class="header-section-number">42.9</span> A worked translation: fitting a damped oscillation</h2>
+<p>An ultrasonic motion sensor logged a mass on a spring at 50 Hz for 20 s; the file is <code>data/oscillator.csv</code>. The motion should be a damped cosine about an equilibrium position,</p>
+<p><span class="math display">\[
+x(t) = x_0 + A\,e^{-\gamma t}\cos(\omega_d t + \phi),
+\]</span></p>
+<p>and a fit gives the damping rate <span class="math inline">\(\gamma\)</span> and the angular frequency <span class="math inline">\(\omega_d\)</span>. With the mass known, 0.200 kg, those give the spring constant, <span class="math inline">\(k = m(\omega_d^2 + \gamma^2)\)</span>. Here is the analysis as a typical Python script:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> curve_fit</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> pd.read_csv(<span class="st">"data/oscillator.csv"</span>)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> data[<span class="st">"time_s"</span>].to_numpy()</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> data[<span class="st">"position_m"</span>].to_numpy()</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> damped(t, x0, amp, gamma, omega, phi):</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x0 <span class="op">+</span> amp <span class="op">*</span> np.exp(<span class="op">-</span>gamma <span class="op">*</span> t) <span class="op">*</span> np.cos(omega <span class="op">*</span> t <span class="op">+</span> phi)</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>p0 <span class="op">=</span> [<span class="fl">0.51</span>, <span class="fl">0.08</span>, <span class="fl">0.1</span>, <span class="fl">7.7</span>, <span class="fl">1.0</span>]</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>popt, pcov <span class="op">=</span> curve_fit(damped, t, x, p0<span class="op">=</span>p0)</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>perr <span class="op">=</span> np.sqrt(np.diag(pcov))</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, value, err <span class="kw">in</span> <span class="bu">zip</span>([<span class="st">"x0"</span>, <span class="st">"amp"</span>, <span class="st">"gamma"</span>, <span class="st">"omega"</span>, <span class="st">"phi"</span>], popt, perr):</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&gt;5}</span><span class="ss"> = </span><span class="sc">{</span>value<span class="sc">:.5f}</span><span class="ss"> ± </span><span class="sc">{</span>err<span class="sc">:.5f}</span><span class="ss">"</span>)</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> <span class="fl">0.200</span>  <span class="co"># kg</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>omega0 <span class="op">=</span> np.sqrt(popt[<span class="dv">3</span>]<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> popt[<span class="dv">2</span>]<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"k = </span><span class="sc">{</span>m <span class="op">*</span> omega0<span class="op">**</span><span class="dv">2</span><span class="sc">:.3f}</span><span class="ss"> N/m"</span>)</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="fl">3.5</span>))</span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>ax.plot(t, x, <span class="st">"."</span>, ms<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"data"</span>)</span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>ax.plot(t, damped(t, <span class="op">*</span>popt), lw<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"fit"</span>)</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>ax.set_xlim(<span class="dv">0</span>, <span class="dv">4</span>)</span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Time (s)"</span>)</span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Position (m)"</span>)</span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>ax.legend()</span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>fig.savefig(<span class="st">"oscillator_fit.png"</span>, dpi<span class="op">=</span><span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The starting values in <code>p0</code> come from looking at the data, which is the same job in either language. The mean position estimates the equilibrium, and the local maxima in the first 3 s (rows higher than both neighbors) give the period and the swing:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>oscillator <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/oscillator.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(oscillator<span class="sc">$</span>position_m)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.5114814</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>oscillator <span class="sc">|&gt;</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(time_s <span class="sc">&lt;</span> <span class="dv">3</span>,</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>         position_m <span class="sc">&gt;</span> <span class="fu">lag</span>(position_m),</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>         position_m <span class="sc">&gt;</span> <span class="fu">lead</span>(position_m))</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 2</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   time_s position_m</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt;      &lt;dbl&gt;</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   0.66      0.587</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   1.46      0.582</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   2.3       0.578</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The equilibrium is near 0.51 m. The peaks, at 0.66, 1.46, and 2.30 s, are about 0.82 s apart, so <span class="math inline">\(\omega_d \approx 2\pi/0.82 \approx 7.7\)</span> rad/s. The first reaches 0.587 m, a swing of about 0.08 m, and each later one is about 5 mm lower, so <span class="math inline">\(\gamma\)</span> is of order 0.1 s⁻¹. The first reading is above equilibrium and falling, which puts the phase near 1 rad. Oscillation fits are sensitive to the starting frequency in both languages: start far enough from the true <span class="math inline">\(\omega_d\)</span> and the fit stops with an error such as <code>singular gradient</code>. <a href="likelihood.html" class="quarto-xref"><span>Chapter 29</span></a> discusses starting values in depth.</p>
+<p>The R version of the script:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>osc_fit <span class="ot">&lt;-</span> <span class="fu">nls</span>(</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  position_m <span class="sc">~</span> x0 <span class="sc">+</span> amp <span class="sc">*</span> <span class="fu">exp</span>(<span class="sc">-</span>gamma <span class="sc">*</span> time_s) <span class="sc">*</span> <span class="fu">cos</span>(omega <span class="sc">*</span> time_s <span class="sc">+</span> phi),</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data  =</span> oscillator,</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">start =</span> <span class="fu">list</span>(<span class="at">x0 =</span> <span class="fl">0.51</span>, <span class="at">amp =</span> <span class="fl">0.08</span>, <span class="at">gamma =</span> <span class="fl">0.1</span>, <span class="at">omega =</span> <span class="fl">7.7</span>, <span class="at">phi =</span> <span class="dv">1</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>fit_table <span class="ot">&lt;-</span> <span class="fu">tidy</span>(osc_fit)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"%5s = %.5f ± %.5f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>            fit_table<span class="sc">$</span>term, fit_table<span class="sc">$</span>estimate, fit_table<span class="sc">$</span>std.error),</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">sep =</span> <span class="st">""</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    x0 = 0.51201 ± 0.00002</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   amp = 0.07997 ± 0.00006</span></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; gamma = 0.08002 ± 0.00011</span></span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; omega = 7.74562 ± 0.00011</span></span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   phi = 1.09932 ± 0.00076</span></span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>m_kg <span class="ot">&lt;-</span> <span class="fl">0.200</span></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>omega0_rad_s <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">coef</span>(osc_fit)[[<span class="st">"omega"</span>]]<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span> <span class="fu">coef</span>(osc_fit)[[<span class="st">"gamma"</span>]]<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a><span class="fu">sprintf</span>(<span class="st">"k = %.3f N/m"</span>, m_kg <span class="sc">*</span> omega0_rad_s<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "k = 12.000 N/m"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">augment</span>(osc_fit) <span class="sc">|&gt;</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(time_s, position_m)) <span class="sc">+</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="fu">aes</span>(<span class="at">y =</span> .fitted, <span class="at">color =</span> <span class="st">"fit"</span>), <span class="at">linewidth =</span> <span class="fl">0.4</span>) <span class="sc">+</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">color =</span> <span class="st">"data"</span>), <span class="at">size =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_cartesian</span>(<span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">4</span>)) <span class="sc">+</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Time (s)"</span>, <span class="at">y =</span> <span class="st">"Position (m)"</span>, <span class="at">color =</span> <span class="cn">NULL</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div id="fig-python-oscillator" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Position against time for the first 4 seconds: about 200 closely spaced data points tracing a slowly decaying cosine between about 0.43 and 0.59 m, roughly five cycles, with the fitted curve passing through all of them." data-fig-align="center">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-python-oscillator-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="python_files/figure-html/fig-python-oscillator-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%" alt="Position against time for the first 4 seconds: about 200 closely spaced data points tracing a slowly decaying cosine between about 0.43 and 0.59 m, roughly five cycles, with the fitted curve passing through all of them.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-python-oscillator-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;42.1: The first 4 s of the motion-sensor data with the fitted damped cosine, translated from matplotlib to ggplot2.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The damping rate is <span class="math inline">\(\gamma = 0.0800 \pm 0.0001\)</span> s⁻¹ and the angular frequency <span class="math inline">\(\omega_d = 7.7456 \pm 0.0001\)</span> rad/s, so the spring constant is 12.000 N/m. The frequency is so well determined that the uncertainty in <span class="math inline">\(k\)</span> will come almost entirely from the uncertainty in the mass. The data were simulated with <span class="math inline">\(\gamma = 0.080\)</span> s⁻¹ and <span class="math inline">\(k = 12.0\)</span> N/m, and the fit recovers both. The least-squares minimum belongs to the data and the model, not to the software, so <code>curve_fit</code> started from the same values should land on the same parameters, and, since it also scales the covariance by the residual variance, on the same uncertainties.</p>
+<p><a href="#fig-python-oscillator" class="quarto-xref">Figure&nbsp;<span>42.1</span></a> shows the fitted curve running through the data. Line by line:</p>
+<ul>
+<li><code>pd.read_csv</code> becomes <code>read_csv</code>, and the two NumPy arrays become columns of one tibble.</li>
+<li>The model function <code>damped()</code> becomes the right-hand side of the <code>nls()</code> formula. The parameters are the names in the formula that are not columns of the data, and <code>p0</code> becomes the named list <code>start</code>, which cannot get the parameters out of order.</li>
+<li><code>popt</code> and <code>perr</code> become the <code>estimate</code> and <code>std.error</code> columns of <code>tidy()</code>. <code>curve_fit</code> returns bare arrays and leaves the bookkeeping to you; <code>nls()</code> returns a fit object that <code>tidy()</code>, <code>glance()</code>, <code>augment()</code>, <code>predict()</code>, <code>confint()</code>, and <code>vcov()</code> all understand.</li>
+<li>The f-string loop becomes one vectorized <code>sprintf()</code>: given vectors, it formats every line at once, with no loop. <code>cat(..., sep = "")</code> prints the lines as the Python <code>print</code> calls do.</li>
+<li>The two <code>ax.plot</code> calls become layers, drawn in the order they are added, so here the points sit on top of the curve. <code>augment()</code> adds the fitted values as a <code>.fitted</code> column, so the data and the curve come from one table. Mapping <code>color</code> to a constant string inside <code>aes()</code> is how a layer gets a legend entry, the job of <code>label=</code> in matplotlib. <code>ax.set_xlim</code> becomes <code>coord_cartesian()</code>, which zooms without dropping data.</li>
+<li><code>fig.savefig(...)</code> becomes <code>ggsave("oscillator_fit.png", width = 7, height = 3.5, dpi = 300)</code>.</li>
+</ul>
+</section>
+<section id="working-together" class="level2" data-number="42.10">
+<h2 data-number="42.10" class="anchored" data-anchor-id="working-together"><span class="header-section-number">42.10</span> Working together</h2>
+<p>Most physicists who use R also use Python, and the two cooperate well.</p>
+<p><strong>reticulate: Python inside R.</strong> The reticulate package runs a Python interpreter inside your R session. You import Python modules and call them with <code>$</code> where Python uses a dot, and values are converted between the languages as they pass. It needs a working Python installation with the modules you import, so this code is shown but not run:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">"reticulate"</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(reticulate)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">use_virtualenv</span>(<span class="st">"physics"</span>)       <span class="co"># or use_condaenv("physics")</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>np <span class="ot">&lt;-</span> <span class="fu">import</span>(<span class="st">"numpy"</span>)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>constants <span class="ot">&lt;-</span> <span class="fu">import</span>(<span class="st">"scipy.constants"</span>)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>constants<span class="sc">$</span>hbar                  <span class="co"># a Python float, returned as an R number</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>np<span class="sc">$</span><span class="fu">linspace</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">5</span>L)           <span class="co"># 5L: NumPy insists on an integer here</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="fu">py_run_string</span>(<span class="st">"import math; tau = 2 * math.pi"</span>)</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>py<span class="sc">$</span>tau</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Choose the Python environment before the first <code>import()</code>, with <code>use_virtualenv()</code>, <code>use_condaenv()</code>, or <code>use_python()</code>; once Python has started in a session, it cannot be switched. Recent versions of reticulate also offer <code>py_require()</code>, which declares the Python packages you need and lets reticulate build a suitable environment for you.</p>
+<p>The conversions mostly follow the natural correspondences. A single number becomes a Python scalar, a named list becomes a dictionary, a matrix becomes a NumPy array, a data frame becomes a pandas DataFrame, and <code>NULL</code>, <code>TRUE</code>, and <code>FALSE</code> become <code>None</code>, <code>True</code>, and <code>False</code>. Two catch people. A plain R number is a double, so pass <code>5L</code> where Python wants an <code>int</code>. And an R vector of several numbers becomes a Python list, not a NumPy array; wrap it in <code>np_array()</code> when a function needs an array.</p>
+<p><strong>Quarto runs both.</strong> A Quarto document can contain Python chunks as well as R chunks. When a document mixes them, knitr runs the Python chunks through reticulate, and the two languages can read each other’s objects: R sees Python’s variables as <code>py$name</code>, and Python sees R’s as <code>r.name</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">201</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> <span class="fl">0.08</span> <span class="op">*</span> np.exp(<span class="op">-</span><span class="fl">0.08</span> <span class="op">*</span> t) <span class="op">*</span> np.cos(<span class="fl">7.75</span> <span class="op">*</span> t)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>ringdown <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">time_s =</span> py<span class="sc">$</span>t, <span class="at">x_m =</span> py<span class="sc">$</span>x)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(ringdown, <span class="fu">aes</span>(time_s, x_m)) <span class="sc">+</span> <span class="fu">geom_line</span>()</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A document with only Python chunks renders with Jupyter instead, with no R involved. <a href="quarto-in-depth.html" class="quarto-xref"><span>Chapter 38</span></a> covers multi-language documents.</p>
+<p><strong>Parquet files: share data, not sessions.</strong> For anything bigger than a few numbers, the cleanest bridge is a file. CSV works, but it loses column types and is slow and bulky for large tables. Parquet is a compressed, typed, column-oriented format that R (through arrow), pandas, and polars all read and write. Here the three gamma spectra from <code>data/gamma.csv</code>, with the energy calibration applied, go to a Python colleague:</p>
+<div class="cell" data-layout-align="center">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>spectra <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/gamma.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">energy_kev =</span> <span class="dv">5</span> <span class="sc">+</span> <span class="fl">1.45</span> <span class="sc">*</span> channel)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>parquet_file <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="at">fileext =</span> <span class="st">".parquet"</span>)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="fu">write_parquet</span>(spectra, parquet_file)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>csv_file <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="at">fileext =</span> <span class="st">".csv"</span>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(spectra, csv_file)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">csv_kb =</span> <span class="fu">file.size</span>(csv_file), <span class="at">parquet_kb =</span> <span class="fu">file.size</span>(parquet_file)) <span class="sc">/</span></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>        <span class="dv">1000</span>, <span class="dv">1</span>)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     csv_kb parquet_kb </span></span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       74.3       20.6</span></span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a><span class="fu">read_parquet</span>(parquet_file)</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3,072 × 4</span></span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    source channel counts energy_kev</span></span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;chr&gt;    &lt;dbl&gt;  &lt;dbl&gt;      &lt;dbl&gt;</span></span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1 Cs-137       0      0       5   </span></span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2 Cs-137       1      0       6.45</span></span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3 Cs-137       2      0       7.9 </span></span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4 Cs-137       3      0       9.35</span></span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5 Cs-137       4      0      10.8 </span></span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6 Cs-137       5      0      12.2 </span></span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7 Cs-137       6      0      13.7 </span></span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8 Cs-137       7      0      15.2 </span></span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9 Cs-137       8      0      16.6 </span></span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10 Cs-137       9      0      18.0 </span></span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # ℹ 3,062 more rows</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The Parquet file is less than a third the size of the CSV, and it comes back with the same columns and types. On the Python side, pandas reads it in one line (with the pyarrow or fastparquet package installed):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>spectra <span class="op">=</span> pd.read_parquet(<span class="st">"gamma_spectra.parquet"</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>spectra.groupby(<span class="st">"source"</span>)[<span class="st">"counts"</span>].<span class="bu">sum</span>()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>spectra.to_parquet(<span class="st">"from_python.parquet"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="import.html" class="quarto-xref"><span>Chapter 21</span></a> covers arrow and Parquet from the R side.</p>
+</section>
+<section id="when-to-use-which" class="level2" data-number="42.11">
+<h2 data-number="42.11" class="anchored" data-anchor-id="when-to-use-which"><span class="header-section-number">42.11</span> When to use which</h2>
+<p>Python is the better choice for general-purpose programming, for large simulations and anything that has to run on a cluster, for controlling instruments, for machine learning, and wherever your field’s tools live in Python, as astronomy’s do. It is also the language most physics collaborations share, which counts for a lot.</p>
+<p>R is the better choice for statistical analysis: fits with honest uncertainties, model comparison, likelihoods, and the rest of Part IV. It is also hard to beat for wrangling tables with dplyr, making publication figures with ggplot2, and writing reports with Quarto that rebuild from raw data.</p>
+<p>The choice is rarely exclusive. A common and sensible division is to simulate or acquire in Python and analyze and report in R, with Parquet files in between. Learn the gotchas once, keep this chapter open while you translate, and use each language for what it does best.</p>
+<p>This is the last chapter of the book. The appendices follow: <a href="quick-reference.html" class="quarto-xref"><span>Appendix A</span></a> collects the R you have learned on a few pages, and <a href="further-reading.html" class="quarto-xref"><span>Appendix B</span></a> says where to go next.</p>
+</section>
+<section id="exercises" class="level2" data-number="42.12">
+<h2 data-number="42.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">42.12</span> Exercises</h2>
+<ol type="1">
+<li>Translate this Python snippet into R, keeping the meaning: <code>x = np.arange(0, 2, 0.25); print(x[0], x[-1], x[1:3], len(x))</code>. Check each printed value against the Python output you expect.</li>
+<li>A Python loop computes the period of a pendulum for several lengths: <code>periods = [2 * np.pi * np.sqrt(L / 9.81) for L in lengths]</code>. Write it in R without a loop, then with <code>purrr::map_dbl()</code>, and confirm that the two agree.</li>
+<li>In Python, <code>a = np.array([5.0, 1.45]); b = a; b[1] = 1.50</code> changes <code>a</code>. Write the R version and show that <code>a</code> is unchanged. Then write an R function that sets the offset of a calibration vector to zero and returns it, and use it correctly.</li>
+<li>Translate this pandas pipeline on <code>data/decay.csv</code> into dplyr: <code>df.assign(minute=df.start_s // 60).groupby("minute", as_index=False).agg(counts=("counts", "sum"))</code>. Plot the counts per minute on a log axis and estimate the half-life of Ba-137m from the slope.</li>
+<li>Translate <code>scipy.integrate.solve_ivp</code> for a projectile with quadratic drag, <span class="math inline">\(\dot{\mathbf v} = -g\hat{\mathbf y} - (c/m)|\mathbf v|\mathbf v\)</span>, into <code>deSolve::ode()</code>, and find the range for a 0.145 kg ball launched at 40 m/s and 35 degrees with <span class="math inline">\(c = 0.0013\)</span> kg/m.</li>
+<li>Compute <code>np.std()</code> and pandas’ <code>std()</code> for the three trials at each length in <code>data/pendulum.csv</code> (in R, by hand), and report how much the standard error of the mean changes between the two conventions.</li>
+<li>Write the pendulum summary from this chapter to a Parquet file in <code>tempdir()</code>, read it back with <code>read_parquet()</code>, and confirm with <code>all.equal()</code> that nothing changed. If you have Python, read the same file with pandas and compute <span class="math inline">\(g\)</span> from each row there.</li>
+</ol>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/rforphysics\.daverosenman\.com");
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./mathematica.html" class="pagination-link" aria-label="R for Mathematica Users">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">R for Mathematica Users</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./quick-reference.html" class="pagination-link" aria-label="Quick Reference">
+        <span class="nav-page-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Quick Reference</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Copyright 2026 <a href="./about.html">Dave Rosenman</a>. Free to read under CC BY-NC-ND 4.0.</p>
+</div>   
+    <div class="nav-footer-center">
+<p><a href="https://orbit-r.com">orbit-r.com</a> · <a href="https://book.orbit-r.com">book.orbit-r.com</a> · <a href="https://daverosenman.com">daverosenman.com</a></p>
+<div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/DRosenman/r-for-physics/edit/main/python.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/DRosenman/r-for-physics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a>.</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>
