@@ -1,0 +1,782 @@
+# Nonlinear Fits, Likelihood, and the Bootstrap {#sec-likelihood}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-fitting fitted Newton's law of cooling with `nls()` and read off $\tau = 599 \pm 8$ s, after you supplied a good starting guess. @sec-least-squares opened up `lm()` and explained χ² and the two conventions for standard errors, all for Gaussian errors and models linear in their parameters. Real experiments break both assumptions. A damped oscillation and a peak on a background are nonlinear in their parameters, and a Geiger tube or a multichannel analyzer produces counts, which follow a Poisson distribution, not a Gaussian. Some quantities have no formula for their uncertainty at all.
+
+This chapter covers the tools for those cases. It starts with `nls()` used with care: starting values, self-starting models, bounds, and what to do when a fit will not converge. It fits a damped oscillator and the peaks of a gamma-ray spectrum, then turns to maximum likelihood, written by hand and minimized with `optim()`, for a radioactive decay measured with a Geiger counter. It ends with the profile likelihood, a goodness-of-fit test for counts, and the bootstrap, which estimates uncertainties by resampling.
+
+## Prerequisites
+
+The tidyverse and broom as before; `nls()` and `optim()` are base R. One function comes from MASS, a package installed with R, and is called as `MASS::mvrnorm()` rather than attached, because MASS has a `select()` that would mask dplyr's. The cooling data of @sec-fitting is used throughout; the other data sets are read where they are needed.
+
+```{r}
+library(tidyverse)
+library(broom)
+
+cooling <- read_csv("data/cooling.csv", show_col_types = FALSE)
+```
+
+## nls() in depth
+
+`nls()` minimizes the same sum of squares as `lm()`, but for a model that is nonlinear in its parameters there is no formula for the minimum. It searches, by the Gauss-Newton method: linearize the model about the current guess, solve that linear least-squares problem as `lm()` would, step to the answer, and repeat. Near the minimum this converges in a few steps. Far from it, the linearization can point anywhere. Everything in this section is about starting close enough and recognizing when you have not.
+
+### Starting values
+
+@sec-fitting read its starting values off the data table. Two other strategies are worth having. The first is to **linearize first**: guess the parameter that spoils linearity, transform, and let `lm()` estimate the rest. With the room temperature guessed at 20 °C, the log of the excess temperature is a straight line in time:
+
+```{r}
+start_lm <- lm(log(temp_c - 20) ~ time_s, data = cooling)
+start_values <- list(
+  t_room = 20,
+  delta  = exp(coef(start_lm)[[1]]),
+  tau    = -1 / coef(start_lm)[[2]]
+)
+start_values
+```
+
+That gives τ ≈ 674 s, wrong by more than 10% because the room temperature is wrong, but close enough. To watch `nls()` work, add `trace = TRUE`, which prints the residual sum of squares and the parameters at each step:
+
+```{r}
+invisible(
+  nls(temp_c ~ t_room + delta * exp(-time_s / tau),
+      data = cooling, start = start_values, trace = TRUE)
+)
+```
+
+The sum of squares drops from 21 to 1.2 in two steps, and the next two only polish the digits. Wrapping the call in `invisible()` prints the trace without the fitted model; for real use, leave `trace` off and keep the fit:
+
+```{r}
+cool_fit <- nls(temp_c ~ t_room + delta * exp(-time_s / tau),
+                data = cooling, start = start_values)
+tidy(cool_fit)
+```
+
+That is the answer of @sec-fitting: $\tau = 599 \pm 8$ s. The second strategy is **physics**: an order-of-magnitude estimate from what you know about the apparatus, such as $\omega = \sqrt{k/m}$ for a spring whose constant you roughly know. The damped oscillator below uses a third, reading the starting values off features of the data.
+
+### Self-starting models
+
+For a few common shapes, R can find the starting values itself. A **self-starting model** is a function that carries its own recipe for initial estimates, so `nls()` needs no `start`. `SSasymp()` is an exponential approach to an asymptote, $\text{Asym} + (\text{R0} - \text{Asym})\,e^{-e^{\text{lrc}}\,t}$, which is Newton's law of cooling with a different parameterization. You choose the parameter names:
+
+```{r}
+cool_ss <- nls(temp_c ~ SSasymp(time_s, t_room, temp_0, log_rate),
+               data = cooling)
+tidy(cool_ss)
+```
+
+`t_room` is the asymptote, `temp_0` the temperature at $t = 0$, and `log_rate` the natural log of the rate constant $1/\tau$. So $\tau = e^{-\text{lrc}}$, and since $d\tau/d(\text{lrc}) = -\tau$, its uncertainty is τ times that of `log_rate`:
+
+```{r}
+log_rate    <- coef(cool_ss)[["log_rate"]]
+log_rate_se <- sqrt(vcov(cool_ss)["log_rate", "log_rate"])
+c(tau_s = exp(-log_rate), tau_se_s = exp(-log_rate) * log_rate_se)
+```
+
+Same fit, same 599 ± 8 s. `apropos("^SS")` lists the other self-starting models in base R. `SSlogis()`, the logistic curve $\text{Asym}/(1 + e^{(\text{xmid} - x)/\text{scal}})$, is the shape of a Fermi-Dirac occupation or a discriminator threshold scan; `SSbiexp()` is a sum of two exponentials, as in the decay of a mixture of two isotopes.
+
+### Partly linear models, bounds, and control
+
+The cooling model is linear in two of its three parameters: for a fixed τ, $T_\text{room}$ and $\Delta T$ could be found by `lm()`. `algorithm = "plinear"` exploits that. You write the model as a matrix whose columns multiply the linear parameters, and give starting values only for the nonlinear ones:
+
+```{r}
+cool_plinear <- nls(temp_c ~ cbind(1, exp(-time_s / tau)), data = cooling,
+                    start = list(tau = 5000), algorithm = "plinear")
+coef(cool_plinear)
+```
+
+The linear coefficients come back as `.lin1` and `.lin2`. A starting τ of 5000 s, more than eight times too large, still converges, because the linear parameters are always at their best values for the current τ.
+
+`algorithm = "port"` allows bounds, through `lower` and `upper`. It is the way to keep a width or a lifetime positive, or a background from going negative:
+
+```{r}
+nls(temp_c ~ t_room + delta * exp(-time_s / tau), data = cooling,
+    start = start_values, algorithm = "port",
+    lower = c(t_room = 0, delta = 0, tau = 1),
+    upper = c(t_room = 40, delta = 100, tau = 1e4)) |>
+  coef()
+```
+
+The search itself is tuned with `control = nls.control(...)`: `maxiter` (50 by default) caps the number of iterations, `minFactor` sets how far the step may be halved before `nls()` gives up, and `warnOnly = TRUE` returns the last estimate with a warning instead of stopping with an error, which helps when you need to see where a failing fit got stuck.
+
+### Uncertainties, intervals, and predictions
+
+`nls()` follows the statistician's convention of @sec-least-squares: the covariance matrix is scaled by the residual variance, so the standard errors above assume nothing about the thermometer. If you know the readings are good to 0.3 °C, say so with weights, and use the unscaled covariance:
+
+```{r}
+cool_fit_w <- nls(temp_c ~ t_room + delta * exp(-time_s / tau),
+                  data = cooling, start = start_values,
+                  weights = rep(1 / 0.3^2, nrow(cooling)))
+c(chi_sq = deviance(cool_fit_w), nu = df.residual(cool_fit_w))
+sqrt(diag(summary(cool_fit_w)$cov.unscaled))
+```
+
+χ² = 13.7 for 13 degrees of freedom: the stated 0.3 °C accounts for the scatter, and the standard error of τ with known σ's is 7.6 s.
+
+`confint()` on an `nls` fit computes **profile** intervals: it steps each parameter away from its best value, refits the others, and finds where the sum of squares has grown by the right amount. `confint.default()` gives the symmetric estimate ± 1.96 standard errors instead:
+
+```{r}
+confint(cool_fit)
+confint.default(cool_fit)
+```
+
+They nearly agree. The profile interval for τ, 583 s to 616 s, is a little wider, mostly because it uses the $t$ distribution with 13 degrees of freedom rather than the normal, and slightly lopsided, reaching 17.2 s above the best τ and 16.4 s below it, because the sum of squares is not a perfect parabola in τ. When the two disagree badly, trust the profile.
+
+`predict()` evaluates a fitted `nls` model at new values, as in @sec-fitting, but it silently ignores `se.fit` and `interval`: there are no confidence bands for nonlinear fits in base R. The bootstrap at the end of this chapter supplies them.
+
+### When nls() fails
+
+The error you will meet most is "singular gradient". Start the cooling fit with τ = 5000 s and no linear shortcut:
+
+```{r}
+#| error: true
+nls(temp_c ~ t_room + delta * exp(-time_s / tau), data = cooling,
+    start = list(t_room = 20, delta = 65, tau = 5000))
+```
+
+The **gradient** here is the matrix of derivatives of the model with respect to each parameter at each data point, the nonlinear version of the design matrix of @sec-least-squares. It is singular when two of its columns are (nearly) proportional, so that the data cannot distinguish the parameters. With τ = 5000 s, the exponential barely bends over the 1800 s of data, so `t_room` and `delta` both just move the curve up and down, and the step that should separate them blows up. The usual causes and cures:
+
+- **A poor start.** A parameter at a value where it barely affects the model, like this τ. Get a better start by linearizing or by plotting, or use `"plinear"`.
+- **Redundant parameters.** In `a * b * exp(-t / tau)`, only the product `a * b` is determined, and no start will help. Remove one.
+- **Bad scaling.** Parameters that differ by many orders of magnitude (a time constant in seconds beside an amplitude in volts) make the gradient's columns differ by the same factor. Choose units that make every parameter of order 1 to 1000.
+- **An awkward parameterization.** Fitting `log_tau` instead of `tau`, with `exp(log_tau)` in the formula, keeps τ positive and often makes the sum of squares more nearly quadratic.
+- **Perfect artificial data.** `nls()` measures convergence relative to the residuals, so on simulated data with no noise it can fail to recognize success. `nls.control(scaleOffset = 1)` fixes that.
+
+## A damped oscillator
+
+`oscillator.csv` is an ultrasonic motion sensor's record of a 0.200 kg mass bouncing on a spring, 50 readings per second for 20 s. The sensor reports its distance to the mass. Light damping gives
+
+$$
+x(t) = x_\text{eq} + A\,e^{-\gamma t}\cos(\omega t + \phi),
+$$
+
+with five parameters: the equilibrium distance, the amplitude, the damping rate γ, the angular frequency ω, and the phase.
+
+```{r}
+oscillator <- read_csv("data/oscillator.csv", show_col_types = FALSE)
+oscillator
+```
+
+### Starting values from the data
+
+Each parameter has a feature in the data that estimates it. The mean position is the equilibrium. Half the range of the first two seconds is the amplitude, and comparing it with the last two seconds gives the damping rate: the envelope falls by $e^{-\gamma\,\Delta t}$ over the 18 s between their midpoints. The upward zero crossings, which @sec-transform finds with `lead()`, give the period (the peak of the spectrum in @sec-fourier would do as well):
+
+```{r}
+x_eq_start <- mean(oscillator$position_m)
+
+amp_early <- diff(range(filter(oscillator, time_s < 2)$position_m)) / 2
+amp_late  <- diff(range(filter(oscillator, time_s > 18)$position_m)) / 2
+gamma_start <- log(amp_early / amp_late) / 18                 # 1/s
+
+up_times <- oscillator |>
+  mutate(x_m = position_m - x_eq_start) |>
+  filter(x_m <= 0, lead(x_m) > 0) |>
+  pull(time_s)
+period_start <- (last(up_times) - first(up_times)) / (length(up_times) - 1)
+
+phi_start <- acos((oscillator$position_m[1] - x_eq_start) / amp_early)
+
+c(x_eq = x_eq_start, amp = amp_early, gamma = gamma_start,
+  omega = 2 * pi / period_start, phi = phi_start)
+```
+
+The phase comes from the first reading, $x(0) - x_\text{eq} = A\cos\phi$. The arccosine returns a value between 0 and π, the right choice here because the mass is moving toward the sensor at $t = 0$ (the readings decrease), which needs $\sin\phi > 0$.
+
+```{r}
+osc_fit <- nls(
+  position_m ~ x_eq + amp * exp(-gamma * time_s) * cos(omega * time_s + phi),
+  data  = oscillator,
+  start = list(x_eq = x_eq_start, amp = amp_early, gamma = gamma_start,
+               omega = 2 * pi / period_start, phi = phi_start)
+)
+tidy(osc_fit)
+sigma(osc_fit)
+```
+
+The fit converges without complaint. The residual scatter is 0.49 mm, which is the sensor's noise: @fig-likelihood-osc-resid shows the residuals as a featureless band, no trace of the oscillation left in them. A residual plot with a wiggle at the oscillation frequency would mean the model's frequency, damping, or shape was wrong.
+
+```{r}
+#| label: fig-likelihood-osc-resid
+#| fig-cap: "Residuals of the damped-oscillator fit. They form a featureless band about ±1.5 mm wide over the full 20 s."
+#| fig-alt: "Residuals in millimeters against time from 0 to 20 s: about a thousand points scattered evenly about zero, almost all between -1.5 and +1.5 mm, with no oscillation, trend, or change in spread."
+#| fig-width: 7
+#| fig-height: 3
+augment(osc_fit) |>
+  ggplot(aes(x = time_s, y = 1000 * .resid)) +
+  geom_point(size = 0.4) +
+  labs(x = "Time (s)", y = "Residual (mm)")
+```
+
+### From parameters to physics
+
+The undamped frequency is $\omega_0 = \sqrt{\omega^2 + \gamma^2}$, the quality factor is $Q = \omega_0/(2\gamma)$, and the spring constant is $k = m\omega_0^2$. Each depends on more than one fitted parameter, so propagate with the covariance matrix. The Monte Carlo method of @sec-uncertainty is the least work: draw many parameter sets from a multivariate normal distribution with the fit's estimates and covariance, compute the derived quantities from each, and take standard deviations.
+
+```{r}
+mass_kg <- 0.200
+p <- coef(osc_fit)
+
+set.seed(1)
+draws <- MASS::mvrnorm(10000, mu = p, Sigma = vcov(osc_fit))
+omega0_draws <- sqrt(draws[, "omega"]^2 + draws[, "gamma"]^2)
+
+omega0_rad_s <- sqrt(p[["omega"]]^2 + p[["gamma"]]^2)
+c(omega0_rad_s = omega0_rad_s,
+  omega0_se    = sd(omega0_draws),
+  q_factor     = omega0_rad_s / (2 * p[["gamma"]]),
+  q_se         = sd(omega0_draws / (2 * draws[, "gamma"])),
+  k_n_m        = mass_kg * omega0_rad_s^2,
+  k_se_n_m     = sd(mass_kg * omega0_draws^2))
+```
+
+`MASS::mvrnorm()` returns a matrix with one row per draw and one named column per parameter. The spring constant is $k = 12.0002 \pm 0.0003$ N/m and the quality factor $Q = 48.40 \pm 0.07$, so the oscillator loses a fraction $2\pi/Q$ of its energy, about 13%, each cycle. The standard error of $k$ covers only the fit. The mass enters $k$ directly, so a 0.200 kg mass known to 1 g would add 0.5% to the uncertainty of $k$, 0.06 N/m, nearly two hundred times the statistical part. The fit is rarely the weakest link.
+
+::: {.callout-note title="What the simulation used"}
+The data were simulated with $k = 12.0$ N/m, $m = 0.200$ kg, $\gamma = 0.080$ s⁻¹ (so $Q = \sqrt{60}/0.16 = 48.41$), and 0.5 mm of noise. The fitted $k$, γ, and $Q$ all lie within one standard error of those values, and the residual scatter matches the noise.
+:::
+
+### A poor start for ω
+
+The frequency is the parameter to get right. @fig-likelihood-omega shows why. Fix γ at its starting value; then for each trial ω the model is linear in the other parameters (because $A\cos(\omega t + \phi) = a\cos\omega t + b\sin\omega t$), so `lm()` can find the best of them, and what is left is the residual sum of squares as a function of ω alone.
+
+```{r}
+#| label: fig-likelihood-omega
+#| fig-cap: "Residual sum of squares of the oscillator model as a function of the trial angular frequency, with the other parameters at their best values. The only deep minimum is a narrow spike at 7.75 rad/s; elsewhere the curve is flat."
+#| fig-alt: "A curve on a logarithmic vertical axis against omega from 5 to 10.5 rad/s. It is flat at just under 1 square meter everywhere except between about 7.3 and 8.2 rad/s, where it drops in a narrow spike to below 0.001 at 7.75 rad/s."
+#| fig-width: 6
+#| fig-height: 3.5
+rss_for_omega <- function(omega) {
+  envelope <- exp(-gamma_start * oscillator$time_s)
+  cos_term <- envelope * cos(omega * oscillator$time_s)
+  sin_term <- envelope * sin(omega * oscillator$time_s)
+  deviance(lm(oscillator$position_m ~ cos_term + sin_term))
+}
+
+landscape <- tibble(omega_rad_s = seq(5, 10.5, by = 0.01)) |>
+  mutate(rss_m2 = map_dbl(omega_rad_s, rss_for_omega))
+
+ggplot(landscape, aes(x = omega_rad_s, y = rss_m2)) +
+  geom_line() +
+  scale_y_log10() +
+  labs(x = "Trial ω (rad/s)", y = "Residual sum of squares (m²)")
+```
+
+`map_dbl()` (@sec-iteration) calls the function once per trial ω. The minimum is a spike less than 1 rad/s wide. Away from it the sum of squares is flat, because a model at the wrong frequency is as bad as no oscillation at all, and the slope gives a minimizer almost nothing to follow. The flat part is not quite flat, either. It has ripples too small to see on this scale, and each ripple is a local minimum:
+
+```{r}
+landscape |>
+  filter(rss_m2 < lag(rss_m2), rss_m2 < lead(rss_m2)) |>
+  pull(omega_rad_s)
+```
+
+The false minima are spaced by about 0.32 rad/s, close to $2\pi/(20\text{ s})$, the change in ω that adds one whole cycle over the 20 s record. A minimizer started near one of them can stop there. `nls()` is forgiving with data this clean, and often finds the true minimum from a start well off it, but not always. Start it at 5 rad/s:
+
+```{r}
+#| error: true
+nls(position_m ~ x_eq + amp * exp(-gamma * time_s) * cos(omega * time_s + phi),
+    data  = oscillator,
+    start = list(x_eq = x_eq_start, amp = amp_early, gamma = gamma_start,
+                 omega = 5, phi = phi_start))
+```
+
+It wanders for 50 iterations without converging. A fit that stops in a false minimum is worse, because it returns an answer: always compare the fitted frequency with the zero crossings, and look at the residuals. A last subtlety: $(A, \phi)$ and $(-A, \phi + \pi)$ describe the same curve, as do $(\omega, \phi)$ and $(-\omega, -\phi)$. A fit that returns a negative amplitude has not failed; it has chosen the other labeling.
+
+## Fitting peaks in a gamma-ray spectrum
+
+`gamma.csv` holds three 600 s spectra from a sodium iodide scintillation detector and a 1024-channel analyzer: a cesium-137 source, a cobalt-60 source, and the room background. The channel number is a linear function of the energy deposited. A photon that deposits all its energy lands in the **photopeak**, a Gaussian whose width is the detector's resolution.
+
+```{r}
+spectra <- read_csv("data/gamma.csv", show_col_types = FALSE)
+spectra |>
+  filter(source == "Cs-137") |>
+  slice_max(counts, n = 3)
+```
+
+The Cs-137 photopeak, from the 661.7 keV gamma ray, peaks near channel 454, and on both sides of it the spectrum is down to a few dozen counts per channel. Fit a Gaussian on a straight-line background over channels 400 to 510. The counts are Poisson, so each channel's variance is its expected count; the quick and common approximation uses the observed count instead, with weights `1 / counts`. Every channel in this window has at least nine counts, which keeps that approximation honest (the section on maximum likelihood shows where it breaks).
+
+```{r}
+cs_peak <- spectra |>
+  filter(source == "Cs-137", between(channel, 400, 510))
+
+cs_fit <- nls(
+  counts ~ b0 + b1 * (channel - 455) +
+    amp * exp(-(channel - centroid)^2 / (2 * width^2)),
+  data = cs_peak, weights = 1 / counts,
+  start = list(b0 = 30, b1 = 0, amp = 1800, centroid = 454, width = 14)
+)
+
+known_se <- function(fit) sqrt(diag(summary(fit)$cov.unscaled))
+cbind(estimate = coef(cs_fit), se = known_se(cs_fit))
+```
+
+The background is written as `b1 * (channel - 455)` so that `b0` is the background under the peak rather than at channel 0, which keeps `b0` and `b1` from being strongly correlated (the centering of @sec-least-squares). The standard errors are the physicist's: the Poisson σ's are known, so `known_se()` takes them from the unscaled covariance.
+
+```{r}
+#| label: fig-likelihood-cs
+#| fig-cap: "The Cs-137 photopeak (points) with the fitted Gaussian on a linear background (solid) and the background alone (dashed)."
+#| fig-alt: "Counts against channel from 400 to 510. The points form a symmetric peak rising from about 30 counts to about 1800 at channel 453 and falling back to about 15. A smooth Gaussian curve passes through them, and a dashed line under the peak slopes gently from about 25 to about 14 counts."
+#| fig-width: 6
+#| fig-height: 3.5
+cs_curve <- tibble(channel = seq(400, 510, by = 0.5))
+cs_curve <- cs_curve |>
+  mutate(
+    total      = predict(cs_fit, newdata = cs_curve),
+    background = coef(cs_fit)[["b0"]] + coef(cs_fit)[["b1"]] * (channel - 455)
+  )
+
+ggplot(cs_peak, aes(x = channel, y = counts)) +
+  geom_point(size = 0.8) +
+  geom_line(data = cs_curve, aes(y = total), color = "steelblue") +
+  geom_line(data = cs_curve, aes(y = background), linetype = "dashed") +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+The centroid is channel 452.94 ± 0.06, located to better than a tenth of a channel although the peak is 32 channels wide. The width σ is 13.54 ± 0.05 channels, so the full width at half maximum is $2\sqrt{2\ln 2}\,\sigma = 2.355\sigma$:
+
+```{r}
+fwhm_ch <- 2 * sqrt(2 * log(2)) * coef(cs_fit)[["width"]]
+c(fwhm_ch = fwhm_ch, resolution = fwhm_ch / coef(cs_fit)[["centroid"]])
+```
+
+The FWHM is 31.9 channels, and dividing by the centroid gives an energy resolution of 7.0% at 662 keV, typical of sodium iodide. (That ratio assumes channel 0 is zero energy; the calibration below shows the offset is small enough not to matter at this precision.)
+
+### Two overlapping peaks
+
+Co-60 emits two gamma rays, at 1173.2 and 1332.5 keV, and their photopeaks overlap. Fit both at once, with two Gaussians. The background needs thought. The Compton edge of the 1332.5 keV line, the most energy a Compton scattering can leave in the detector, is at 1118 keV, right under the low side of the 1173 keV peak, so the continuum drops steeply there. A straight-line background cannot follow that, and the fit shows it:
+
+```{r}
+co_peaks <- spectra |>
+  filter(source == "Co-60", between(channel, 720, 990))
+
+co_start <- list(b0 = 10, b1 = 0, amp1 = 400, centroid1 = 806, width1 = 18,
+                 amp2 = 330, centroid2 = 915, width2 = 19)
+
+co_fit_line <- nls(
+  counts ~ b0 + b1 * (channel - 860) +
+    amp1 * exp(-(channel - centroid1)^2 / (2 * width1^2)) +
+    amp2 * exp(-(channel - centroid2)^2 / (2 * width2^2)),
+  data = co_peaks, weights = 1 / counts, start = co_start
+)
+c(chi_sq = deviance(co_fit_line), nu = df.residual(co_fit_line),
+  coef(co_fit_line)[c("centroid1", "centroid2")])
+```
+
+χ² = 3198 for 263 degrees of freedom. Add a smeared step to the background, `step * pnorm((edge - channel) / edge_width)`, which is `step` well below the edge, zero well above it, and falls smoothly over a width set by the detector resolution:
+
+```{r}
+co_fit <- nls(
+  counts ~ b0 + b1 * (channel - 860) +
+    step * pnorm((edge - channel) / edge_width) +
+    amp1 * exp(-(channel - centroid1)^2 / (2 * width1^2)) +
+    amp2 * exp(-(channel - centroid2)^2 / (2 * width2^2)),
+  data = co_peaks, weights = 1 / counts,
+  start = c(co_start, list(step = 140, edge = 770, edge_width = 18))
+)
+c(chi_sq = deviance(co_fit), nu = df.residual(co_fit))
+cbind(estimate = coef(co_fit), se = known_se(co_fit))
+```
+
+χ² falls to 320 for 260 degrees of freedom, a reduced χ² of 1.23, good for a line shape built from three simple pieces. The edge comes out at channel 771 ± 2, and the two centroids at 805.6 ± 0.5 and 915.4 ± 0.2. The straight-line background had pulled them to 803.4 and 917.5, far outside those uncertainties: a wrong background model biases the parameters you care about while the fit still converges.
+
+```{r}
+#| label: fig-likelihood-co
+#| fig-cap: "The two Co-60 photopeaks with the fitted model (solid) and its background (dashed): a straight line plus a smeared step at the Compton edge of the 1332.5 keV line."
+#| fig-alt: "Counts against channel from 720 to 990. Two peaks, about 410 counts high at channel 806 and about 330 high at 915, are fitted by a smooth curve. The dashed background is about 155 counts at the left edge, falls steeply between channels 750 and 790, and is nearly flat at a few counts beyond 800."
+#| fig-width: 6
+#| fig-height: 3.5
+cc <- coef(co_fit)
+co_curve <- tibble(channel = seq(720, 990, by = 0.5))
+co_curve <- co_curve |>
+  mutate(
+    total      = predict(co_fit, newdata = co_curve),
+    background = cc[["b0"]] + cc[["b1"]] * (channel - 860) +
+      cc[["step"]] * pnorm((cc[["edge"]] - channel) / cc[["edge_width"]])
+  )
+
+ggplot(co_peaks, aes(x = channel, y = counts)) +
+  geom_point(size = 0.8) +
+  geom_line(data = co_curve, aes(y = total), color = "steelblue") +
+  geom_line(data = co_curve, aes(y = background), linetype = "dashed") +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+### Energy calibration and resolution
+
+Three photopeaks at known energies calibrate the detector. The centroids carry the uncertainties and the energies are exact, so fit channel against energy, weighted, as in @sec-least-squares:
+
+```{r}
+peaks <- tibble(
+  line        = c("Cs-137", "Co-60", "Co-60"),
+  energy_kev  = c(661.657, 1173.228, 1332.492),
+  centroid_ch = c(coef(cs_fit)[["centroid"]], cc[["centroid1"]],
+                  cc[["centroid2"]]),
+  centroid_se = c(known_se(cs_fit)[["centroid"]],
+                  known_se(co_fit)[["centroid1"]],
+                  known_se(co_fit)[["centroid2"]]),
+  width_ch    = c(coef(cs_fit)[["width"]], cc[["width1"]], cc[["width2"]])
+)
+
+cal_fit <- lm(centroid_ch ~ energy_kev, data = peaks,
+              weights = 1 / centroid_se^2)
+cal_cov <- summary(cal_fit)$cov.unscaled
+c0 <- coef(cal_fit)[[1]]
+c1 <- coef(cal_fit)[[2]]
+
+offset_gradient <- c(-1 / c1, c0 / c1^2)
+c(gain_kev_ch   = 1 / c1,
+  gain_se       = sqrt(cal_cov[2, 2]) / c1^2,
+  offset_kev    = -c0 / c1,
+  offset_se_kev = sqrt(drop(t(offset_gradient) %*% cal_cov %*%
+                              offset_gradient)))
+```
+
+Inverting channel $= c_0 + c_1 E$ gives the calibration $E = 4.7 + 1.4505\,\text{ch}$ keV, with a gain of 1.4505 ± 0.0006 keV per channel and an offset of 4.7 ± 0.3 keV. (The offset's uncertainty needs the covariance of $c_0$ and $c_1$, propagated as in @sec-least-squares.) The simulation behind the data used $E = 5 + 1.45\,\text{ch}$, within about one standard error on both counts. Three points and two parameters leave one degree of freedom, so χ² can say little about whether the response is really linear.
+
+Now the resolution of each peak in keV:
+
+```{r}
+peaks |>
+  mutate(
+    fwhm_kev   = 2 * sqrt(2 * log(2)) * width_ch / c1,
+    resolution = fwhm_kev / energy_kev,
+    res_sqrt_e = resolution * sqrt(energy_kev)
+  ) |>
+  select(line, energy_kev, fwhm_kev, resolution, res_sqrt_e)
+```
+
+The resolution improves from 7.0% at 662 keV to 4.8% at 1332 keV, and the last column is nearly constant: the fractional resolution falls as $1/\sqrt{E}$. That is photon statistics. The number of scintillation photons, and so of photoelectrons, is proportional to $E$, its Poisson fluctuation to $\sqrt{E}$, and the fractional width to $1/\sqrt{E}$.
+
+## Maximum likelihood
+
+@sec-least-squares showed that least squares is maximum likelihood for Gaussian errors. For anything else, write down the likelihood and maximize it directly. For counts, the probability of observing $n_i$ when $\mu_i$ are expected is Poisson, $\mu_i^{n_i} e^{-\mu_i}/n_i!$, so the negative log-likelihood of a whole data set is
+
+$$
+-\ln L(\boldsymbol\theta) = \sum_i \left[ \mu_i(\boldsymbol\theta) - n_i \ln \mu_i(\boldsymbol\theta) + \ln n_i! \right].
+$$
+
+The last term does not depend on the parameters, but keeping it makes $-\ln L$ a modest positive number, which helps the minimizer judge convergence. `dpois(n, mu, log = TRUE)` computes each term's negative.
+
+The decay data of @sec-least-squares are counts in consecutive 10 s intervals. If the count rate is $R_0 e^{-t/\tau} + B$, a decaying source plus a constant background, the expected count in the interval starting at $t_i$ is the integral of the rate over it:
+
+$$
+\mu_i = R_0\,\tau \left(e^{-t_i/\tau} - e^{-(t_i + \Delta t)/\tau}\right) + B\,\Delta t, \qquad \Delta t = 10\text{ s}.
+$$
+
+There is no need to subtract the background, take logs, or invent σ's: the model predicts the counts, and the Poisson distribution says how they scatter.
+
+```{r}
+decay      <- read_csv("data/decay.csv", show_col_types = FALSE)
+background <- read_csv("data/background.csv", show_col_types = FALSE)
+
+expected_counts <- function(theta, start_s, width_s = 10) {
+  r0 <- theta[["r0"]]; tau <- theta[["tau"]]; b <- theta[["b"]]
+  r0 * tau * (exp(-start_s / tau) - exp(-(start_s + width_s) / tau)) +
+    b * width_s
+}
+
+neg_log_lik <- function(theta, counts = decay$counts) {
+  mu <- expected_counts(theta, decay$start_s)
+  if (any(mu <= 0)) return(Inf)
+  -sum(dpois(counts, mu, log = TRUE))
+}
+```
+
+The guard returns infinity if a trial parameter set predicts a negative or zero expected count, which can happen when the search tries a negative background; the minimizer then backs off. `optim()` (@sec-calculus) does the minimizing. The BFGS method uses gradients, and `hessian = TRUE` asks for the matrix of second derivatives at the minimum:
+
+```{r}
+ml_fit <- optim(c(r0 = 100, tau = 200, b = 1), neg_log_lik,
+                method = "BFGS", hessian = TRUE)
+ml_fit$par
+ml_fit$convergence
+```
+
+A `convergence` of 0 means success. The uncertainties come from the curvature. Near its minimum, $-\ln L$ rises as a quadratic bowl, $\tfrac12 (\boldsymbol\theta - \hat{\boldsymbol\theta})^\mathsf{T} H (\boldsymbol\theta - \hat{\boldsymbol\theta})$, where $H$ is the Hessian. For Gaussian errors $-\ln L$ is $\chi^2/2$ plus a constant, and @sec-least-squares showed that χ² rises as $(\boldsymbol\theta - \hat{\boldsymbol\theta})^\mathsf{T} V^{-1} (\boldsymbol\theta - \hat{\boldsymbol\theta})$; matching the two gives the covariance matrix $V = H^{-1}$:
+
+```{r}
+ml_cov <- solve(ml_fit$hessian)
+ml_se  <- sqrt(diag(ml_cov))
+ml_se
+
+half_life_min <- ml_fit$par[["tau"]] * log(2) / 60
+c(half_life_min = half_life_min,
+  half_life_se  = ml_se[["tau"]] * log(2) / 60)
+```
+
+The source rate at $t = 0$ is $120.5 \pm 1.2$ counts/s, the background $0.40 \pm 0.09$ counts/s, and $\tau = 220.7 \pm 2.2$ s, a half-life of 2.549 ± 0.025 min against the accepted 2.552 min. These are physicist's uncertainties with nothing to rescale: a Poisson likelihood has no free σ.
+
+### Neyman's chi-squared
+
+The least-squares habit for counts is a weighted fit with $\sigma_i^2 = n_i$, the observed count, called **Neyman's χ²**:
+
+```{r}
+neyman_fit <- nls(
+  counts ~ r0 * tau * (exp(-start_s / tau) - exp(-(start_s + 10) / tau)) +
+    b * 10,
+  data = decay, weights = 1 / counts,
+  start = list(r0 = 120, tau = 220, b = 0.4)
+)
+cbind(estimate = coef(neyman_fit), se = known_se(neyman_fit))
+mean(background$counts) / 10        # counts/s, from the background run
+```
+
+The source parameters agree with the likelihood fit, but the background comes out at 0.29 ± 0.09 counts/s, against 0.40 from the likelihood and 0.515 from the 60 intervals of the background run. One data set cannot tell a bias from bad luck, so simulate. Treat the likelihood fit as the truth, generate a few hundred new data sets from it with `rpois()`, and fit each both ways:
+
+```{r}
+mu_hat <- expected_counts(ml_fit$par, decay$start_s)
+
+fit_both_ways <- function(counts) {
+  ml <- optim(ml_fit$par, neg_log_lik, counts = counts, method = "BFGS")
+  ney <- nls(
+    counts ~ r0 * tau * (exp(-start_s / tau) - exp(-(start_s + 10) / tau)) +
+      b * 10,
+    data = tibble(start_s = decay$start_s, counts = counts),
+    weights = 1 / pmax(counts, 1),
+    start = list(r0 = 120, tau = 220, b = 0.4)
+  )
+  c(b_likelihood = ml$par[["b"]], b_neyman = coef(ney)[["b"]])
+}
+
+set.seed(2)
+b_sim <- replicate(200, fit_both_ways(rpois(length(mu_hat), mu_hat)))
+rbind(mean = rowMeans(b_sim), sd = apply(b_sim, 1, sd))
+```
+
+The true background in these simulations is 0.398 counts/s. The likelihood estimates average 0.408, a hundredth above the truth and consistent with it given the simulation's own noise (200 estimates that scatter by 0.08 have a mean uncertain by about 0.006). Neyman's average 0.297, about 0.10 counts/s too low, or one count per 10 s interval. It is a bias, and its size is no accident. Fitting a constant to Poisson counts by Neyman's χ² returns their harmonic mean, which is about one count below the true mean. A low count gets a small σ and so a large weight, a high count a small one, and the fit is dragged down. Where every interval holds a thousand counts, one count is nothing. In the tail of the decay, where each interval holds about five background counts and a few from the source, the one-count deficit lands on the parameter that sets the tail, the background. (The `pmax()` is needed because an interval with zero counts would get infinite weight, a second defect of the method.)
+
+The likelihood has no such problem. Its estimating equations, $\sum_i (n_i - \mu_i)\,\partial_\theta \ln\mu_i = 0$, use the model's $\mu_i$ for the variance, and $n_i - \mu_i$ averages to zero whatever the count. A weighted least-squares fit can be repaired the same way: iterate it with weights $1/\hat\mu_i$ taken from the previous fit, and it converges to exactly the Poisson maximum-likelihood answer. Minimizing Pearson's χ² directly, with the model's $\mu_i$ in the denominator, is not the same thing: for a constant it lands about half a count *high*. For counts, the likelihood is the method without a bias of this kind.
+
+## A joint fit with the background run
+
+The background run is a second measurement of $B$, sixty intervals with the source removed, each with expected count $\mu = 10B$. Independent data multiply likelihoods, so their negative log-likelihoods add. One function covers both runs:
+
+```{r}
+neg_log_lik_joint <- function(theta, counts = decay$counts,
+                              bg_counts = background$counts) {
+  mu    <- expected_counts(theta, decay$start_s)
+  mu_bg <- 10 * theta[["b"]]
+  if (any(mu <= 0) || mu_bg <= 0) return(Inf)
+  -sum(dpois(counts, mu, log = TRUE)) - sum(dpois(bg_counts, mu_bg, log = TRUE))
+}
+
+joint_fit <- optim(c(r0 = 100, tau = 200, b = 1), neg_log_lik_joint,
+                   method = "BFGS", hessian = TRUE)
+joint_se <- sqrt(diag(solve(joint_fit$hessian)))
+
+cbind(estimate = joint_fit$par, se = joint_se)
+c(half_life_min = joint_fit$par[["tau"]] * log(2) / 60,
+  half_life_se  = joint_se[["tau"]] * log(2) / 60)
+```
+
+The background is now $0.504 \pm 0.027$ counts/s, three times more precise, and τ has moved from 220.7 to 218.8 s while its uncertainty fell from 2.2 to 1.6 s. The shift is the correlation at work. In the decay-only fit, τ and $B$ are strongly anticorrelated:
+
+```{r}
+cov2cor(ml_cov)
+```
+
+A longer lifetime and a higher background both raise the tail, so the decay data alone can trade one for the other, along a correlation of $-0.72$. The decay-only fit happened to put $B$ about one standard error low and τ correspondingly high. The background run pins $B$ down, and τ follows. The joint half-life is 2.528 ± 0.018 min, 1.3 standard errors below the accepted 2.552 min, which is unremarkable. Its uncertainty is the same as that of the weighted straight-line fit in @sec-least-squares, which also took the background from the background run; the decay-only fit had to find $B$ in the tail of the decay, and paid for it. Using all the data is the right thing to do even when, as here, it moves the answer away from the value you hoped for.
+
+## Profile likelihood
+
+The Hessian treats $-\ln L$ as a parabola. The **profile likelihood** does not assume that. For each fixed value of the parameter of interest, minimize over all the others, and plot the result. The interval where the profile is within 0.5 of its minimum is the 68.3% interval for that one parameter, and within 1.92 the 95% interval, because $2\Delta(-\ln L)$ follows a chi-squared distribution with 1 degree of freedom:
+
+```{r}
+qchisq(c(0.683, 0.95), df = 1) / 2
+```
+
+The same reasoning gave the $\Delta\chi^2$ regions of @sec-least-squares.
+
+```{r}
+profile_nll <- function(tau) {
+  others <- optim(
+    c(r0 = joint_fit$par[["r0"]], b = joint_fit$par[["b"]]),
+    \(p) neg_log_lik_joint(c(r0 = p[["r0"]], tau = tau, b = p[["b"]])),
+    method = "BFGS"
+  )
+  others$value - joint_fit$value
+}
+```
+
+`\(p)` is short for `function(p)`. This anonymous function fixes τ and leaves `optim()` to adjust only $R_0$ and $B$. Evaluate the profile on a grid, and find where it crosses 0.5 and 1.92 with `uniroot()` (@sec-calculus):
+
+```{r}
+tau_hat <- joint_fit$par[["tau"]]
+
+profile_curve <- tibble(tau_s = seq(213, 225, by = 0.25)) |>
+  mutate(delta_nll = map_dbl(tau_s, profile_nll))
+
+crossing <- function(level, lower, upper) {
+  uniroot(\(tau) profile_nll(tau) - level, c(lower, upper))$root
+}
+
+rbind(
+  profile_68 = c(crossing(0.5, 210, tau_hat), crossing(0.5, tau_hat, 228)),
+  hessian_68 = tau_hat + c(-1, 1) * joint_se[["tau"]],
+  profile_95 = c(crossing(1.92, 205, tau_hat), crossing(1.92, tau_hat, 232)),
+  hessian_95 = tau_hat + c(-1, 1) * 1.96 * joint_se[["tau"]]
+)
+```
+
+```{r}
+#| label: fig-likelihood-profile
+#| fig-cap: "Profile of the negative log-likelihood for the half-life (points), with the parabola implied by the Hessian (dashed). Horizontal lines at 0.5 and 1.92 mark the 68.3% and 95% intervals."
+#| fig-alt: "Change in negative log-likelihood against half-life from about 2.46 to 2.60 minutes. The points form a parabola with its minimum of zero at 2.528 minutes, rising to about 7 at the ends. A dashed parabola lies under the points and matches them. Dotted horizontal lines at 0.5 and 1.92 cross the curve near 2.51 and 2.55, and near 2.49 and 2.56 minutes."
+#| fig-width: 6
+#| fig-height: 3.5
+profile_curve |>
+  mutate(
+    half_life_min = tau_s * log(2) / 60,
+    parabola      = (tau_s - tau_hat)^2 / (2 * joint_se[["tau"]]^2)
+  ) |>
+  ggplot(aes(x = half_life_min)) +
+  geom_hline(yintercept = c(0.5, 1.92), linetype = "dotted") +
+  geom_line(aes(y = parabola), linetype = "dashed") +
+  geom_point(aes(y = delta_nll), size = 1) +
+  labs(x = "Half-life (min)", y = "Change in -ln L")
+```
+
+The profile and the parabola lie on top of each other, and the intervals agree to a few hundredths of a second: with tens of thousands of counts the likelihood is very nearly Gaussian, and the Hessian is all you need. The profile earns its keep when data are sparse or a parameter is near a physical boundary, such as a weak signal on a large background, where the likelihood is lopsided and the interval should be too. `confint()` on an `nls` fit is the same idea applied to the sum of squares.
+
+## Goodness of fit for counts
+
+χ² as a test of fit assumes Gaussian scatter, and counts of a few per interval are far from Gaussian. The likelihood supplies a replacement. Compare the fitted model with the **saturated** model, in which every $\mu_i$ equals its own $n_i$, the best any model could do. Twice the difference in $-\ln L$ is the **likelihood-ratio χ²**,
+
+$$
+\chi^2_\lambda = 2\sum_i \left[ \mu_i - n_i + n_i \ln\frac{n_i}{\mu_i} \right],
+$$
+
+with the last term taken as zero when $n_i = 0$. Baker and Cousins (1984) recommended it for fits to histograms of counts: when the counts are small it follows the chi-squared distribution with $N - p$ degrees of freedom more closely than Neyman's or Pearson's χ² does, though not exactly, as the bootstrap below shows. For the joint fit, with 180 intervals and 3 parameters:
+
+```{r}
+lr_chi_sq <- function(n, mu) {
+  2 * sum(mu - n + ifelse(n > 0, n * log(n / mu), 0))
+}
+
+all_counts   <- c(decay$counts, background$counts)
+all_expected <- c(expected_counts(joint_fit$par, decay$start_s),
+                  rep(10 * joint_fit$par[["b"]], nrow(background)))
+
+chi_sq_joint <- lr_chi_sq(all_counts, all_expected)
+c(chi_sq = chi_sq_joint, nu = 177,
+  p = pchisq(chi_sq_joint, df = 177, lower.tail = FALSE))
+```
+
+χ² = 149 for 177 degrees of freedom, p = 0.94: a single exponential plus a constant background describes both runs. The bootstrap below checks that p-value without trusting the chi-squared distribution at all.
+
+## The bootstrap
+
+Every uncertainty so far came from a formula: the standard error of a mean, the covariance from `lm()`, the inverse Hessian. Each rests on assumptions, and for some quantities there is no formula. The **bootstrap**, introduced by Bradley Efron in 1979, replaces the formula with computation. The uncertainty of an estimate is the spread you would see if you repeated the experiment many times. You cannot repeat it, but you can imitate repeating it, by drawing new data sets from the one you have, and recomputing the estimate for each.
+
+### Resampling the data
+
+The simplest version resamples the measurements themselves, with replacement. Here are the nine estimates of $g$ from @sec-dplyr, one per pendulum length:
+
+```{r}
+g_m_s2 <- read_csv("data/pendulum.csv", show_col_types = FALSE) |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(period_s = mean(period_s), .by = length_m) |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2) |>
+  pull(g_m_s2)
+
+set.seed(3)
+boot_mean   <- replicate(2000, mean(sample(g_m_s2, replace = TRUE)))
+boot_median <- replicate(2000, median(sample(g_m_s2, replace = TRUE)))
+
+c(se_formula     = sd(g_m_s2) / sqrt(9),
+  se_boot_mean   = sd(boot_mean),
+  se_boot_median = sd(boot_median))
+quantile(boot_mean, c(0.025, 0.975))
+```
+
+`sample(x, replace = TRUE)` draws as many values as `x` has, some repeated and some left out. The bootstrap standard error of the mean, 0.0055 m/s², is close to the formula's 0.0058 m/s² (it runs a little low for small samples, by a factor of about $\sqrt{(n-1)/n}$). The median has no simple formula, and the same two lines give its standard error. With only nine values, though, the median of a resample can only be one of the nine, so treat that number as rough. The 2.5% and 97.5% quantiles of the resampled means are a 95% **percentile interval**, 9.808 to 9.830 m/s².
+
+### Resampling residuals
+
+For a fit, resampling the data points themselves would sometimes leave out the early, informative readings entirely. A **residual bootstrap** keeps the design: new data sets are the fitted curve plus residuals drawn with replacement from the fit's own residuals. For the cooling fit, with the residuals scaled up by $\sqrt{n/(n-p)}$ because fitted residuals are smaller than the true errors (the leverage note of @sec-least-squares):
+
+```{r}
+cool_fitted <- fitted(cool_fit)
+cool_resid  <- residuals(cool_fit) * sqrt(16 / 13)
+
+refit_tau <- function() {
+  resampled <- cooling |>
+    mutate(temp_c = cool_fitted + sample(cool_resid, replace = TRUE))
+  nls(temp_c ~ t_room + delta * exp(-time_s / tau),
+      data = resampled, start = coef(cool_fit)) |>
+    coef() |>
+    pluck("tau")
+}
+
+set.seed(4)
+boot_tau <- replicate(500, refit_tau())
+c(se_nls = summary(cool_fit)$coefficients["tau", "Std. Error"],
+  se_boot = sd(boot_tau))
+quantile(boot_tau, c(0.025, 0.975))
+```
+
+`pluck()` extracts one element by name. The bootstrap standard error of τ, 7.9 s, matches the 7.8 s from `nls()`, and the percentile interval, 584 s to 614 s, matches the profile interval from `confint()` to within 2 s. Agreement is the usual outcome for a well-behaved fit; the bootstrap is the method to reach for when the fit is not well behaved, or when you need the uncertainty of something computed from the fitted curve, such as the time the water reaches 40 °C, for which `nls()` offers no formula.
+
+### Simulating from the model
+
+The **parametric bootstrap** goes one step further: instead of reusing residuals, it generates new data from the fitted model and the known noise distribution. For counts, that means `rpois()`. Simulate both runs from the joint fit, refit each simulated pair, and record τ and the likelihood-ratio χ²:
+
+```{r}
+mu_decay <- expected_counts(joint_fit$par, decay$start_s)
+mu_bg    <- 10 * joint_fit$par[["b"]]
+
+simulate_and_refit <- function() {
+  sim_decay <- rpois(length(mu_decay), mu_decay)
+  sim_bg    <- rpois(nrow(background), mu_bg)
+  refit <- optim(joint_fit$par, neg_log_lik_joint, counts = sim_decay,
+                 bg_counts = sim_bg, method = "BFGS")
+  sim_expected <- c(expected_counts(refit$par, decay$start_s),
+                    rep(10 * refit$par[["b"]], length(sim_bg)))
+  c(tau_s  = refit$par[["tau"]],
+    chi_sq = lr_chi_sq(c(sim_decay, sim_bg), sim_expected))
+}
+
+set.seed(5)
+boot_decay <- replicate(500, simulate_and_refit())
+
+c(se_hessian  = joint_se[["tau"]],
+  se_boot     = sd(boot_decay["tau_s", ]),
+  mean_chi_sq = mean(boot_decay["chi_sq", ]),
+  p_boot      = mean(boot_decay["chi_sq", ] >= chi_sq_joint))
+```
+
+The spread of the refitted τ, 1.6 s, confirms the Hessian's uncertainty. The last number is a goodness-of-fit p-value that assumes nothing about the distribution of $\chi^2_\lambda$: the fraction of simulated experiments, generated by a model known to be correct, whose $\chi^2_\lambda$ came out at least as large as the real one. It is 0.96, a little above the 0.94 from `pchisq()`, and the reason is visible in the third number: the simulated statistic averages 182 rather than the 177 the chi-squared approximation assumes, mostly because sixty of the intervals hold only about five counts each. The difference does not change the verdict here. When the counts are lower still and the chi-squared approximation is in real doubt, this simulation is the way to get a p-value you can defend; five hundred replicates give it to about a hundredth.
+
+::: {.callout-note title="Going further"}
+**Bayesian inference** treats the parameters as uncertain quantities with a probability distribution. With a flat prior, the posterior is proportional to the likelihood, $e^{-(-\ln L)}$, and a random-walk Metropolis sampler (@sec-monte-carlo) draws from it in about a dozen lines; exercise 7 asks you to write one for the half-life. For real models, the brms package fits regression models with a formula interface, Stan (through cmdstanr) handles arbitrary likelihoods, and nimble is an alternative with its own modeling language.
+
+For maximum likelihood with less bookkeeping, `stats4::mle()` (in base R) wraps `optim()` and returns an object with `vcov()`, `logLik()`, and profile-based `confint()` methods, and the bbmle package extends it. For nonlinear least squares, the minpack.lm package (install it first) provides `nlsLM()`, a drop-in replacement for `nls()` using the Levenberg-Marquardt algorithm, which interpolates between Gauss-Newton and gradient descent and survives poor starting values better:
+
+```{r}
+#| eval: false
+install.packages("minpack.lm")
+library(minpack.lm)
+nlsLM(position_m ~ x_eq + amp * exp(-gamma * time_s) * cos(omega * time_s + phi),
+      data = oscillator,
+      start = list(x_eq = 0.51, amp = 0.08, gamma = 0.1, omega = 7, phi = 1))
+```
+:::
+
+The methods of this chapter and @sec-least-squares cover most of what a physics lab or a thesis needs from data analysis: a model, a fit that converges, uncertainties you can defend, and a test of whether the model describes the data. Underneath them are numerical tools, derivatives, integrals, roots, and minimizers like the BFGS method inside `optim()`, which @sec-calculus takes up as the first chapter on computational physics.
+
+## Exercises
+
+1. Fit the cooling data with `SSasymp()` using only the first 8 readings (up to 840 s). How much do the room temperature and τ change, and how much do their uncertainties grow? Explain why the room temperature suffers most.
+
+2. Write the oscillator fit with $\ln\gamma$ in place of γ and with $\omega$ expressed through the period $T = 2\pi/\omega$. Check that the fit gives the same curve, and compute $Q$ and its uncertainty from the new parameters. Is the uncertainty of $T$ what you expect from that of ω?
+
+3. Fit the Cs-137 photopeak again over channels 420 to 490, and over 380 to 530. How do the centroid, the width, and their uncertainties change? Which window would you report, and why?
+
+4. Fit the K-40 photopeak (1460.8 keV) in the background spectrum. Where does the calibration of this chapter predict it, and how many standard errors from that prediction is your centroid? The counts are low here: compare a fit with weights `1 / pmax(counts, 1)` with a Poisson likelihood fit written with `optim()`.
+
+5. Add a second exponential component, with its own rate and lifetime, to the decay model, as if the sample held a second isotope. Does the likelihood improve enough to justify the extra parameters? Use the likelihood-ratio test: if the simpler model is right, $2\Delta(-\ln L)$ follows a chi-squared distribution with as many degrees of freedom as there are extra parameters.
+
+6. Make the Neyman bias worse: simulate a decay measurement with 1 s intervals instead of 10 s, so that every count is ten times smaller, and fit it both ways. How does the bias in $B$ and in τ scale with the interval?
+
+7. Write a random-walk Metropolis sampler (@sec-monte-carlo) for the joint decay likelihood with flat priors on $R_0$, τ, and $B$. Run it for 20,000 steps, discard the first 2000, and compare the posterior mean and standard deviation of the half-life with the maximum-likelihood result. How does the step size affect the acceptance rate?
+
+8. Use a residual bootstrap of the cooling fit to put a 95% interval on the time at which the water reaches 40 °C.

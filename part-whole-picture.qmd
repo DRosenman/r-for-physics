@@ -1,0 +1,32 @@
+# The Whole Picture {.unnumbered}
+
+This part is the weekend tour. Its thirteen chapters take one experiment, a pendulum timed at nine lengths, from a file of numbers to a finished lab report, and pick up a simulation of motion and a few orbits on the way. Each chapter is short and does one thing. Read them in order, with RStudio open, and type the code.
+
+**Getting started**
+
+- @sec-install: download R and RStudio, write a first script, set up a project for a lab, and install packages.
+- @sec-calculator: arithmetic with physical constants and formulas, and the habit of putting the unit in every name.
+
+**Base R**
+
+- @sec-vectors: a set of measurements held as one object, and arithmetic on all of it at once.
+- @sec-functions: your own functions, decisions, and loops, ending with a falling ball solved step by step.
+- @sec-data-frames: R's table, read from a file of pendulum timings.
+
+**The tidyverse**
+
+- @sec-tidyverse: tibbles, the pipe, and tidy data.
+- @sec-dplyr: filtering, transforming, and summarizing a table, with standard errors.
+- @sec-ggplot2: plots with error bars, theory curves, and logarithmic axes.
+- @sec-fitting: straight lines and curves fitted to lab data, with the uncertainties of the parameters.
+
+**Doing physics**
+
+- @sec-simulation: equations of motion stepped forward in time, and why the obvious method gains energy.
+- @sec-orbitr: gravitational simulations with the orbitr package, and Kepler's third law measured from one.
+- @sec-reports: a lab report in Quarto that rebuilds itself from the raw data.
+- @sec-next: where each thread continues in the rest of the book.
+
+By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a report. That is enough R for a lab course.
+
+Each chapter ends with a *Going deeper* note naming the chapters in Parts II to VII that take its topic further, and the last chapter collects them into one map. Ignore them on a first read. They are there for when a course, a project, or curiosity asks for more.

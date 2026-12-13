@@ -1,0 +1,491 @@
+# Projects, Version Control, and Reproducibility {#sec-workflow}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+A lab report lives for a week. A senior thesis or a research project lives for a year or more, passes through several computers, picks up collaborators, and ends with someone, often you two years later, asking how a number in it was obtained. Code that answers that question is **reproducible**: anyone with the files can run it again and get the same results.
+
+None of this needs new mathematics. It needs habits and a few tools. @sec-install set up an RStudio project, @sec-reports listed some good habits, and @sec-debugging showed how to check that code does what you think. This chapter turns those into a working method: how to lay out a project, write code other people can read, keep every version with git, record the software you used, test your physics functions, and bundle them into a package when they deserve it.
+
+## Prerequisites
+
+Most of this chapter is about files and habits. The R code uses the tidyverse and testthat, a package for writing tests. Other packages come up along the way, each with its `install.packages()` line where it first appears. You will also need git, installed in @sec-workflow-git.
+
+```{r}
+#| eval: false
+install.packages("testthat")
+```
+
+```{r}
+library(tidyverse)
+library(testthat)
+```
+
+## Organizing a project
+
+Use one RStudio project per piece of work (@sec-install), and give every project the same layout, so that you, and anyone you work with, always know where things are. A layout that works for anything from a lab course to a thesis:
+
+```text
+pendulum-project/
+├── pendulum-project.Rproj
+├── README.md
+├── data/
+│   ├── raw/              # files as recorded; never edited
+│   └── processed/        # written by scripts; safe to delete
+├── R/
+│   └── functions.R       # functions used by several scripts
+├── analysis/
+│   ├── 01-clean.R
+│   ├── 02-fit.R
+│   └── 03-figures.R
+├── figures/
+└── reports/
+    └── pendulum-report.qmd
+```
+
+- **`README.md`** says in plain words what the project is, where the data came from, and how to run it: which scripts, in which order. Write it on the first day and update it as you go. It is the first file anyone opens, including you.
+- **`data/raw/`** holds the files exactly as the instrument, the logbook, or the collaborator gave them to you. @sec-reports said it already: raw data is read-only. Never edit these files by hand and never overwrite them from code. Corrections belong in a script, where they are visible and can be undone.
+- **`data/processed/`** holds whatever the scripts write. Everything in it can be regenerated, so deleting it is safe, and running the analysis from a clean slate occasionally is a good test.
+- **`R/functions.R`** holds the functions that more than one script uses, such as `pendulum_period()` or a fitting helper. Each script loads them with `source("R/functions.R")` near the top, so there is one copy of each function to fix.
+- **`analysis/`** holds the scripts, numbered in the order they run. Each one reads its inputs from files and writes its outputs to files, so any one of them can be rerun without the others.
+
+Every script should run from top to bottom in a fresh R session. Code that works only because of something you typed in the Console an hour ago is not finished. To make RStudio enforce this, open Tools, then Global Options, then General, untick "Restore .RData into workspace at startup", and set "Save workspace to .RData on exit" to Never. With those settings, restarting R (Session, then Restart R) and running the script again is a real test. Starting a script with `rm(list = ls())` is not a substitute: it deletes your objects but leaves packages loaded and options set.
+
+### Naming files
+
+File names are read by people and sorted by computers, so choose names that work for both. Use no spaces, which make paths awkward to type and break some tools, and stick to lowercase letters, digits, hyphens, and underscores. Put dates in ISO 8601 form, year-month-day, and pad numbers with zeros. The reason is how computers sort text:
+
+```{r}
+sort(c("run_10.csv", "run_9.csv", "run_1.csv", "run_2.csv"))
+sort(c("12-05-2025", "01-15-2026", "03-02-2026"))
+sort(c("2025-12-05", "2026-01-15", "2026-03-02"))
+```
+
+Text sorts character by character, so `run_10` lands between `run_1` and `run_2`, and month-day-year dates sort by month and ignore the year. Zero-padded numbers and ISO dates sort in the right order everywhere. `sprintf()` (@sec-strings) makes padded names:
+
+```{r}
+sprintf("run_%03d.csv", c(1, 2, 9, 10))
+```
+
+## Paths
+
+In an RStudio project, R's working directory is the project folder, so a relative path such as `"data/raw/pendulum.csv"` means the same file on every computer that has the project. That is why @sec-install avoided paths that start with `C:/Users/`.
+
+Never put `setwd()` in a script. A line such as `setwd("C:/Users/yourname/Desktop/physics")` works on exactly one computer, until you move the folder. `file.path()` builds a relative path from its pieces, with the separator R expects:
+
+```{r}
+file.path("data", "raw", "pendulum.csv")
+```
+
+One case needs more help. When Quarto renders a document in `reports/`, its working directory is `reports/`, not the project folder, so `"data/raw/pendulum.csv"` is not found. The here package (`install.packages("here")`) solves this: `here::here()` builds a path from the project's top folder, which it finds by looking for the `.Rproj` file among other signs, wherever the code is run from.
+
+```{r}
+#| eval: false
+pendulum <- read_csv(here::here("data", "raw", "pendulum.csv"))
+```
+
+Printed, `here::here()` gives the full path to the project on your own computer, which is why this book does not run it. In code, you never need to see it.
+
+## Code style
+
+Code is read far more often than it is written, mostly by its author, and a consistent style makes it faster to read. This book follows the tidyverse style guide (<https://style.tidyverse.org>): `snake_case` names, `<-` for assignment, spaces around operators and after commas, lines under about 80 characters, and one step per line in a pipe.
+
+The book adds one convention for physics: **the unit goes at the end of every name**, as in `length_m`, `period_s`, `g_m_s2`, `temp_k`, and `energy_kev`. A name like `t` or `temp` leaves the reader guessing whether it holds seconds, kelvins, or degrees Celsius, and a wrong guess costs more than the extra characters. In 1999 NASA lost the Mars Climate Orbiter because one team's software reported thruster impulse in pound-force seconds and another's read it as newton-seconds.
+
+Comments should explain *why*, because the code already says *what*:
+
+```{r}
+#| eval: false
+# Says what the code says:
+time_s <- time_s - 0.012    # subtract 0.012 from time_s
+
+# Says why:
+time_s <- time_s - 0.012    # photogate trigger delay, measured 2026-10-14
+```
+
+Two packages keep style consistent without effort. styler (`install.packages("styler")`) rewrites a file in the tidyverse style, from the Addins menu in RStudio or with `styler::style_file("analysis/02-fit.R")`. lintr (`install.packages("lintr")`) reads your code without changing it and lists style problems and some likely bugs, such as a variable that is never used.
+
+## Version control with git {#sec-workflow-git}
+
+Every physicist has seen a folder like this one:
+
+```text
+fit.R
+fit_v2.R
+fit_v2_fixed.R
+fit_final.R
+fit_final_REALLY.R
+```
+
+Which version made Figure 3 in the draft? Nobody knows. **Version control** replaces this with one file and a complete, labeled history of every change to it. The standard tool is **git**, and **GitHub** is a website that stores git projects online, where collaborators can work on them.
+
+The vocabulary:
+
+- A **repository** is a project folder whose history git keeps, in a hidden subfolder called `.git`.
+- A **commit** is a snapshot of the files at a moment you choose, with a message saying what changed. The history is the sequence of commits, and you can return to any of them.
+- A **diff** shows exactly what changed between two versions, line by line.
+- A **branch** is a separate line of development: try a weighted fit on a branch, and if it works, **merge** it back into the main line; if not, delete the branch.
+- A **remote** is a copy of the repository somewhere else, usually GitHub. You **push** your commits to it and **pull** other people's commits from it.
+
+### Setting up
+
+Install git from <https://git-scm.com> on Windows; on macOS, `xcode-select --install` in the Terminal installs it with Apple's developer tools; on Linux, use your package manager (`sudo apt install git` on Ubuntu). Then tell git who you are, once, in RStudio's Terminal tab:
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.edu"
+git config --global init.defaultBranch main
+```
+
+The last line names the main line of history `main`, as GitHub does.
+
+To put a project under version control in RStudio, choose Tools, then Version Control, then Project Setup, and set the version control system to Git; or tick "Create a git repository" when you create a new project. After a restart, a **Git** tab appears next to Environment. It lists every file that has changed since the last commit. Tick the Staged box next to the files that belong in the next commit, click Commit, read the diff in the window that opens, write a message, and commit. The Pull and Push arrows talk to GitHub, the clock icon shows the history, and the branch menu switches between branches.
+
+### The same from the command line
+
+Everything the Git tab does is a git command, and help you find online will use the commands, so it pays to know them. In the Terminal:
+
+```bash
+git init                          # start tracking this folder
+git status                        # what has changed?
+git diff                          # show the changes, line by line
+git add analysis/02-fit.R         # stage a file for the next commit
+git commit -m "Fit T^2 against L with a free intercept"
+git log --oneline                 # the history, one line per commit
+```
+
+A branch for an experiment, merged back when it works:
+
+```bash
+git switch -c weighted-fit        # create a branch and move to it
+# ...edit, add, commit as usual...
+git switch main                   # back to the main line
+git merge weighted-fit            # bring the branch's commits in
+```
+
+And the remote:
+
+```bash
+git clone https://github.com/labpartner/pendulum-project.git   # copy a project
+git pull                          # fetch and merge other people's commits
+git push                          # send your commits to GitHub
+```
+
+### Merge conflicts
+
+When you and a lab partner change the same lines of the same file, git cannot know which version is right, and it stops with a **merge conflict**. It writes both versions into the file between markers:
+
+```text
+<<<<<<< HEAD
+g_m_s2 <- 9.81
+=======
+g_m_s2 <- 9.80665
+>>>>>>> weighted-fit
+```
+
+The part above `=======` is yours, the part below is theirs. Edit the file to say what it should, delete the three marker lines, and then add and commit the file. Conflicts are a nuisance, not a disaster. Pulling before you start work and committing in small pieces keeps them rare.
+
+### What to commit
+
+Commit everything needed to regenerate your results, and nothing that the code regenerates. A file called `.gitignore` in the project folder lists what git should leave alone:
+
+```text
+# RStudio and R session files
+.Rproj.user/
+.Rhistory
+.RData
+
+# Rendered output and caches, rebuilt from the source
+reports/*.html
+reports/*_files/
+*_cache/
+
+# Secrets
+.Renviron
+```
+
+Small raw data files belong in the repository: they are part of the record. Processed data usually does not, unless it took hours to compute. This book's own `.gitignore` leaves out the rendered website but deliberately keeps the `_freeze/` folder of stored results, for the reason given in @sec-quarto-deep.
+
+::: {.callout-warning title="Never commit a secret"}
+Passwords, API keys, and access tokens do not belong in a repository, even a private one. Git keeps everything ever committed, so deleting the file later leaves the secret in the history. Keep them in `.Renviron`, a file R reads at startup, and list that file in `.gitignore`.
+:::
+
+**Commit messages** are notes to your future self. Write a short summary in the imperative, as though completing the sentence "This commit will...": "Fit T² against L with a free intercept", "Exclude trial 3 at 0.9 m (bob hit the stand)". A message such as "changes" or "stuff" wastes the history's main advantage.
+
+### Working with others on GitHub
+
+Create a free account at <https://github.com> and a new repository there, then connect your project to it and push. GitHub no longer accepts your account password from git; it needs a **personal access token** or an SSH key. The usethis package (`install.packages("usethis")`) helps: `usethis::create_github_token()` opens the GitHub page that makes a token, and `gitcreds::gitcreds_set()` stores it. The free online book *Happy Git and GitHub for the useR*, by Jenny Bryan (<https://happygitwithr.com>), walks through every step and every common problem.
+
+With a lab partner added as a collaborator, the pattern for a shared project is:
+
+- **Issues** record problems and plans: "The 0.9 m point sits 0.010 s² below the line; repeat the trial?" Each gets a number, and a commit message that says "Fixes #4" closes issue 4.
+- **Pull requests** propose changes. Do the work on a branch, push the branch, and open a pull request on GitHub. Your partner sees the diff, comments on particular lines, and merges it when both of you are satisfied. It is a review, like a referee report for code.
+
+### Citable code and large files
+
+A paper whose results depend on your code should cite that code, in the exact version used. **Zenodo** (<https://zenodo.org>), an archive run by CERN, connects to GitHub: switch on your repository in Zenodo's settings, make a release on GitHub, and Zenodo stores a permanent copy and gives it a DOI that you can put in the paper. A file called `CITATION.cff` in the repository makes GitHub show a "Cite this repository" button.
+
+Git is built for text files. It stores binary files such as images, HDF5 files, and spectra too, but every version in full, and GitHub refuses any file over 100 MB. **Git LFS** (Large File Storage) keeps large files outside the main history and stores only a small pointer in it. After installing it, `git lfs install` once, then `git lfs track "*.h5"` for each kind of large file. GitHub's free LFS storage is limited, so for really large data sets, an institutional data repository or Zenodo is the better home, with the download step in a script.
+
+## Reproducibility
+
+Even with every file in git, a result can fail to reproduce because the software changed underneath it. Packages fix bugs, change defaults, and occasionally change results. Record what you used.
+
+```{r}
+R.version.string
+packageVersion("ggplot2")
+```
+
+`sessionInfo()` prints the R version, the operating system, and the version of every loaded package. Putting its output at the end of a report or in a thesis appendix costs one line:
+
+```{r}
+#| eval: false
+sessionInfo()
+```
+
+Random numbers need the same care. `set.seed()` (@sec-probability) makes them repeatable on your machine, but the generator itself can change between R versions: R 3.6.0 changed how `sample()` draws, and code written before that gives different samples today with the same seed. Record the R version with the seed.
+
+### renv
+
+The renv package (`install.packages("renv")`) goes further and records the exact version of every package a project uses, so that another computer can install exactly those. Three functions do nearly all of it:
+
+```{r}
+#| eval: false
+renv::init()       # once: give the project its own package library
+renv::snapshot()   # after installing or updating packages: record versions
+renv::restore()    # on another computer: install the recorded versions
+```
+
+`renv::init()` gives the project its own library of packages, separate from the rest of your computer, so that updating a package for one project cannot break another. `renv::snapshot()` writes the versions to a file called `renv.lock`, which you commit. An excerpt:
+
+```json
+"ggplot2": {
+  "Package": "ggplot2",
+  "Version": "4.0.3",
+  "Source": "Repository",
+  "Repository": "CRAN"
+}
+```
+
+A collaborator who clones the project runs `renv::restore()` and gets the same versions you used, and `renv::status()` reports when the lock file and the library have drifted apart.
+
+::: {.callout-note title="Going further"}
+renv pins the R packages but not R itself or the system libraries beneath it. A **container** pins everything. The Rocker project (<https://rocker-project.org>) publishes Docker images with R preinstalled, tagged by R version, and a Dockerfile that starts from one, installs your packages, and copies in your project describes a complete computer that anyone can rebuild. **Binder** (<https://mybinder.org>) goes one step further and runs a GitHub repository in a web browser with nothing installed at all; `quarto use binder` configures a Quarto project for it.
+:::
+
+The last ingredient is the one this book has insisted on from @sec-reports onward: **every number and figure comes from code**, starting from the raw data. A report that reads the raw files, processes them, fits, plots, and writes the results into its text, rendered from scratch, is reproducible by construction. @sec-quarto-deep covers doing that at the scale of a paper or a thesis, including what to do when the computation takes hours.
+
+## Testing
+
+@sec-debugging checked functions by running them and looking at the answer. A **test** writes that check down, so that it runs again every time the code changes, and complains only when something breaks. The testthat package provides the checks as `expect_*()` functions. Each one does nothing if the expectation holds, and stops with an error if it does not.
+
+The period of a 1 m pendulum is 2.006 s, to the precision you care about:
+
+```{r}
+pendulum_period <- function(length_m, g_m_s2 = 9.81) {
+  2 * pi * sqrt(length_m / g_m_s2)
+}
+
+expect_equal(pendulum_period(1), 2.006, tolerance = 1e-3)
+expect_equal(pendulum_period(4), 2 * pendulum_period(1))
+```
+
+No output means both tests passed. The `tolerance` is relative: the two numbers must agree to about one part in a thousand, since 2.006 is itself rounded. The second test checks a scaling law instead of a number: four times the length must give twice the period, because $T \propto \sqrt{L}$.
+
+Here is the projectile range of @sec-functions, $R = v^2 \sin(2\theta)/g$, written with a bug that is easy to make:
+
+```{r}
+projectile_range <- function(speed_m_s, angle_deg, g_m_s2 = 9.81) {
+  speed_m_s^2 * sin(2 * angle_deg) / g_m_s2
+}
+```
+
+A physics test catches it. Launch angles of 30° and 60° must give the same range, because $\sin 60° = \sin 120°$:
+
+```{r}
+#| error: true
+expect_equal(projectile_range(20, 30), projectile_range(20, 60))
+```
+
+The failure message gives both values. According to this function, a ball launched at 30° lands 12.4 m *behind* you, and one launched at 60° lands 23.7 m in front. `sin()` expects radians and got degrees. With the conversion from @sec-calculator, both tests pass, along with a third that checks the maximum range, $v^2/g$ at 45°:
+
+```{r}
+projectile_range <- function(speed_m_s, angle_deg, g_m_s2 = 9.81) {
+  angle_rad <- angle_deg * pi / 180
+  speed_m_s^2 * sin(2 * angle_rad) / g_m_s2
+}
+
+expect_equal(projectile_range(20, 30), projectile_range(20, 60))
+expect_equal(projectile_range(20, 45), 20^2 / 9.81)
+```
+
+### What to test in physics code
+
+You rarely know the right answer to a simulation; that is why you are running it. But physics supplies checks that do not need the answer, the same ones @sec-debugging used by hand:
+
+- **Known solutions.** A special case with an exact answer: the harmonic oscillator, a projectile without drag, a single orbit.
+- **Limits.** The large-angle pendulum must give the small-angle period for small swings; a drag force must make no difference as the drag coefficient goes to zero.
+- **Symmetries.** Complementary launch angles, time reversal, the result unchanged when the whole system is rotated or shifted.
+- **Conservation laws.** Energy, momentum, angular momentum, or charge, conserved to within what the method allows.
+- **Scaling.** Doubling a length, a mass, or a time step changes the result by the factor the physics says.
+
+Here are two of them, applied to the Euler-Cromer integrator from @sec-simulation:
+
+```{r}
+simulate_oscillator <- function(x0, v0, k, m, dt, t_max) {
+  n <- round(t_max / dt)
+  x <- numeric(n + 1)
+  v <- numeric(n + 1)
+  x[1] <- x0
+  v[1] <- v0
+  for (i in 1:n) {
+    v[i + 1] <- v[i] - k / m * x[i] * dt
+    x[i + 1] <- x[i] + v[i + 1] * dt
+  }
+  tibble(
+    time_s   = dt * (0:n),
+    x_m      = x,
+    v_m_s    = v,
+    energy_j = 0.5 * m * v^2 + 0.5 * k * x^2
+  )
+}
+
+spring <- simulate_oscillator(0.1, 0, k = 2, m = 0.5, dt = 0.001, t_max = 10)
+exact_m <- 0.1 * cos(sqrt(2 / 0.5) * spring$time_s)
+
+max(abs(spring$x_m - exact_m))
+max(abs(spring$energy_j / spring$energy_j[1] - 1))
+
+expect_lt(max(abs(spring$x_m - exact_m)), 0.001)
+expect_lt(max(abs(spring$energy_j / spring$energy_j[1] - 1)), 0.01)
+```
+
+With a 1 ms step, the simulated spring stays within 0.1 mm of the exact solution $x_0 \cos \omega t$ for 10 s, and its energy within 0.1% of the starting value. The tests demand 1 mm and 1%: tight enough to catch a broken integrator, loose enough not to fail when you change the step size a little. Choosing that tolerance is physics too. If someone later swaps the two update lines back to plain Euler, the energy test fails at once, because Euler's energy grows without limit (@sec-simulation).
+
+### Where tests live
+
+Tests earn their keep by being run often, so put them in files and run them all at once. The convention, which R packages use too, is a folder `tests/testthat/` with files whose names start with `test-`:
+
+```text
+pendulum-project/
+├── R/
+│   └── functions.R
+└── tests/
+    └── testthat/
+        ├── test-pendulum.R
+        └── test-projectile.R
+```
+
+Inside a test file, `test_that()` groups related expectations under a description, which appears in the report if one of them fails:
+
+```{r}
+#| eval: false
+# tests/testthat/test-projectile.R
+source(here::here("R", "functions.R"))
+
+test_that("complementary angles give the same range", {
+  expect_equal(projectile_range(20, 30), projectile_range(20, 60))
+  expect_equal(projectile_range(20, 10), projectile_range(20, 80))
+})
+
+test_that("45 degrees gives the maximum range v^2 / g", {
+  expect_equal(projectile_range(20, 45), 20^2 / 9.81)
+})
+```
+
+`testthat::test_dir("tests/testthat")` runs every test file and reports how many expectations passed and which failed. Run it before every commit, and always after changing a function that other code depends on.
+
+### Continuous integration
+
+You can make a computer run your tests for you every time you push. That is **continuous integration**, and GitHub Actions provides it free for public repositories: a short file in `.github/workflows/` tells GitHub which commands to run on its own machines after each push, and a green tick or a red cross appears next to the commit. This book is published by such a workflow (@sec-quarto-deep shows it). For an R package, `usethis::use_github_action("check-standard")` adds a ready-made workflow that installs the package and runs all its tests on Windows, macOS, and Linux.
+
+## Your own package
+
+When the same functions turn up in every project, copying `functions.R` from folder to folder stops working: you fix a bug in one copy and the others keep it. A research group's shared tools, or the analysis code of a thesis, belongs in an **R package**. A package is a folder in a standard layout that R knows how to install, document, test, and load with `library()`. It is less work than it sounds, because the usethis and devtools packages (`install.packages(c("usethis", "devtools"))`) do the bookkeeping:
+
+```{r}
+#| eval: false
+usethis::create_package("~/pendulumtools")   # a new package, in its own project
+usethis::use_r("period")                     # creates R/period.R
+usethis::use_testthat()                      # sets up tests/testthat/
+usethis::use_test("period")                  # creates tests/testthat/test-period.R
+```
+
+Functions go in files in the package's `R/` folder, each with its documentation in special comments that start with `#'`, called **roxygen** comments, directly above it:
+
+```{r}
+#| eval: false
+#' Period of a simple pendulum for small swings
+#'
+#' @param length_m Length of the pendulum, in meters.
+#' @param g_m_s2 Acceleration due to gravity, in m/s^2.
+#' @return The period, in seconds.
+#' @examples
+#' pendulum_period(1)
+#' pendulum_period(1, g_m_s2 = 1.62)   # on the Moon
+#' @export
+pendulum_period <- function(length_m, g_m_s2 = 9.81) {
+  2 * pi * sqrt(length_m / g_m_s2)
+}
+```
+
+`@export` makes the function available to users of the package. Then a short cycle, repeated as you work:
+
+```{r}
+#| eval: false
+devtools::document()   # turn roxygen comments into help pages
+devtools::load_all()   # load the package as users would see it
+devtools::test()       # run the tests
+devtools::check()      # R's full inspection of the package
+devtools::install()    # install it like any other package
+```
+
+After `devtools::install()`, `library(pendulumtools)` works in any project, and `?pendulum_period` opens a help page in the same format as every other R function's. `devtools::check()` is strict: it runs your examples and tests and complains about undocumented arguments and undeclared dependencies, which is exactly the review a shared tool needs.
+
+To share the package, put it on GitHub; anyone can then install it with `remotes::install_github("yourname/pendulumtools")`. CRAN, where `install.packages()` looks, has stricter rules and a human review, and suits packages meant for everyone. orbitr, the package of @sec-orbitr, is an example: a set of physics functions with help pages that anyone can install with one line. The free book *R Packages*, by Hadley Wickham and Jennifer Bryan (<https://r-pkgs.org>), covers the whole process.
+
+## Remote machines
+
+Sooner or later the work outgrows your laptop. @sec-performance showed how to run long jobs with `Rscript` and how to submit parameter sweeps to a university cluster. Two other ways to work on a remote machine:
+
+- **RStudio Server**, and its commercial version Posit Workbench, runs RStudio in a web browser on a remote computer. Many universities and research groups run one. It looks exactly like RStudio on your laptop, but the files, the memory, and the processors are on the server, and your analysis keeps running when you close the browser.
+- **Positron**, Posit's newer development environment, is built on the open-source core of Visual Studio Code and works with R and Python side by side. If your lab works in both languages, it is worth a look as an alternative to RStudio.
+
+Git is the natural way to move a project between machines: push from your laptop, `git clone` or `git pull` on the server, and every computer has the same files.
+
+## A reproducibility checklist
+
+Before you hand in a lab report, a thesis chapter, or a paper, check:
+
+1. The project is one folder, an RStudio project, with relative paths and no `setwd()`.
+2. The raw data are in `data/raw/`, unedited, with a README saying where they came from.
+3. Every number, table, and figure in the document comes from code. Nothing is pasted.
+4. The document renders from scratch: restart R, render, and it works.
+5. Random numbers have a seed, and the seed is in the code.
+6. The versions of R and the packages are recorded, by `renv.lock` or `sessionInfo()`.
+7. The code is in git, pushed to a remote, and the version used for the final document is tagged or released (with a Zenodo DOI for a paper).
+8. The core physics functions have tests, and the tests pass.
+9. Slow computations are scripts that save their results, and the README says how to rerun them.
+10. Someone else has cloned the repository on their own computer and rendered the document.
+
+The last item is the real test, and the others are how you pass it.
+
+This chapter ends the part of the book about communicating and collaborating. @sec-matlab, @sec-mathematica, and @sec-python, which follow, translate between R and the other tools physicists use.
+
+## Exercises
+
+1. Reorganize the files of one of your lab projects into the layout of this chapter, with a `README.md` that says where the data came from and in what order the scripts run. Restart R and run the scripts in order. What broke?
+
+2. Put the project under git from RStudio. Make three commits with informative messages, then change a number in a script and look at the diff before committing. Find the same information with `git log --oneline` and `git diff` in the Terminal.
+
+3. With a lab partner, create a repository on GitHub and both clone it. Both change the same line of the same script, both commit, and both push. Resolve the merge conflict that the second push produces.
+
+4. Write a test file for the falling ball with drag from @sec-functions. Test a limit (with tiny drag, the speed after 1 s is close to $g \times 1$ s), a known value (the terminal speed $mg/b$), and a scaling law of your choice. Break the function on purpose and check that at least one test fails.
+
+5. Write tests for the large-angle pendulum of @sec-simulation: at an amplitude of 1°, the simulated period must match $2\pi\sqrt{L/g}$ to 0.1%, and at 90° the ratio to it must be 1.18 to two decimal places. Which tolerance does each test need, and why?
+
+6. Use renv in a project: `renv::init()`, then install a package and `renv::snapshot()`. Open `renv.lock` and find the package's version. What does `renv::status()` say after you install another package without taking a snapshot?
+
+7. Turn `pendulum_period()` and `projectile_range()` into a package with usethis and devtools, with roxygen documentation, an example for each function, and your tests from this chapter. Run `devtools::check()` and fix whatever it reports.

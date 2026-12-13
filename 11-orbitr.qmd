@@ -203,3 +203,7 @@ The documentation, with a page for every function, is at <https://orbit-r.com>. 
 :::
 
 Simulating is half of a physicist's job. The other half is writing up what you found, and @sec-reports shows how to put code, results, and words in one document.
+
+::: {.callout-tip title="Going deeper"}
+@sec-odes compares integrators over many orbits, and shows why velocity Verlet, orbitr's default, keeps the energy bounded where other methods drift.
+:::

@@ -207,3 +207,7 @@ The quotation marks matter. `"9.81"` is text that happens to look like a number,
 
 
 So far every name has held a single number. A real experiment produces many: ten timings, fifty positions. R's answer to that is the vector, which is the subject of @sec-vectors.
+
+::: {.callout-tip title="Going deeper"}
+@sec-numbers explains how R stores numbers, when floating point loses precision and how to avoid it, complex numbers, and packages that attach units and physical constants to numbers.
+:::

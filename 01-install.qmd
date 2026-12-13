@@ -15,7 +15,7 @@ Go to <https://cran.r-project.org>. The links for the three operating systems ar
 - **macOS.** Click "Download R for macOS". There are two `.pkg` installers. Pick the one labeled for Apple silicon (arm64) if your Mac has an M-series chip, and the Intel (x86_64) one otherwise. Apple menu, then About This Mac, tells you which you have. Open the `.pkg` and click through.
 - **Linux.** Use your package manager. On Ubuntu that is `sudo apt install r-base`.
 
-This book assumes R 4.1 or later. Anything you download today is far newer than that.
+This book assumes R 4.3 or later. Anything you download today is far newer than that.
 
 ## Installing RStudio
 
@@ -148,4 +148,8 @@ If the Console shows `+` instead of `>`, R thinks your command is unfinished, us
 :::
 
 The setup is finished. @sec-calculator starts using R for what it does best on day one: arithmetic with physical quantities.
+
+::: {.callout-tip title="Going deeper"}
+@sec-debugging is a field guide to error messages and to getting help. @sec-workflow covers organizing projects, version control with git, and making your work reproducible.
+:::
 

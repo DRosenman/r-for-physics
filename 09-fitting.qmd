@@ -159,7 +159,11 @@ ggplot(cooling, aes(x = time_s, y = temp_c)) +
 
 ## Weighted fits
 
-Everything above treats all points as equally trustworthy. When each point has its own known uncertainty, stored in a column called, say, `sigma`, pass `weights = 1 / sigma^2` to `lm()` or `nls()` and the precise points will count for more.
+Everything above treats all points as equally trustworthy. When each point has its own known uncertainty, stored in a column called, say, `sigma`, pass `weights = 1 / sigma^2` to `lm()` or `nls()` and the precise points will count for more. Read @sec-least-squares before you trust the standard errors that come back: R scales them by the scatter of the residuals, which is not always what a physicist wants.
 
-That is the fitting toolkit a first lab course needs: a formula, `lm()` or `nls()`, `tidy()` for the numbers, and a residual plot before you believe any of them. The next part of the book goes the other way. Instead of extracting a constant from measured motion, @sec-simulation starts from the constants and computes the motion.
+That is the fitting toolkit a first lab course needs: a formula, `lm()` or `nls()`, `tidy()` for the numbers, and a residual plot before you believe any of them. The next chapters go the other way. Instead of extracting a constant from measured motion, @sec-simulation starts from the constants and computes the motion.
+
+::: {.callout-tip title="Going deeper"}
+@sec-least-squares covers weighted fits, χ², and residual diagnostics, and @sec-likelihood covers nonlinear fits that converge, maximum likelihood, and the bootstrap. @sec-probability and @sec-uncertainty supply the statistics behind them.
+:::
 

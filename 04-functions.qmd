@@ -188,3 +188,7 @@ After ten seconds the simulated ball is within 0.0005 m/s of the terminal speed 
 
 A four-line loop has solved a differential equation numerically. @sec-simulation builds this idea up properly: position as well as velocity, a better step than Euler's, and plots of the result. Before that, lab data needs somewhere to live. @sec-data-frames introduces the data frame, R's table.
 
+::: {.callout-tip title="Going deeper"}
+@sec-functions-deep covers arguments, functions that take other functions, and functions for data frames. @sec-iteration covers loops, the apply family, purrr, and parameter sweeps. @sec-odes replaces the Euler step with better methods.
+:::
+

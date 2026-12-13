@@ -1,0 +1,885 @@
+# Least Squares and Goodness of Fit {#sec-least-squares}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-fitting fitted a straight line to the pendulum data with `lm()`, read the slope and its standard error off the summary, and turned them into $g = 9.84 \pm 0.02$ m/s². It took `lm()` on trust. Behind that one call sit several decisions: what "best" means, how much each point should count, where the number after the ± comes from, and whether a straight line describes the data at all. A first lab report can get by without asking. A thesis cannot.
+
+This chapter opens the box: what least squares minimizes and why, how to do it by hand, how to weight points by their uncertainties, and the two conventions for standard errors that physicists and statisticians use without telling each other. Then it asks whether a fit is any good, with χ² (@sec-probability), pulls, and residual plots, and goes on to polynomials and several predictors, correlated parameters and their propagation (@sec-uncertainty), confidence bands, model comparison, and errors in both coordinates. Models that are nonlinear in their parameters, and counts that are not Gaussian, are the subject of @sec-likelihood.
+
+## Prerequisites
+
+This chapter uses the tidyverse and broom, as @sec-fitting did, and otherwise only base R. Most of it works on the pendulum summary of @sec-dplyr, rebuilt here with one more column: the standard error of $T^2$. By the propagation rule of @sec-uncertainty, $\sigma_{T^2} = 2T\sigma_T$.
+
+```{r}
+library(tidyverse)
+library(broom)
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE) |>
+  mutate(period_s = time_10_s / 10)
+
+pendulum_summary <- pendulum |>
+  summarise(
+    period_sd = sd(period_s),
+    period_se = period_sd / sqrt(n()),
+    period_s  = mean(period_s),
+    .by = length_m
+  ) |>
+  mutate(
+    period_sq_s2 = period_s^2,
+    period_sq_se = 2 * period_s * period_se
+  )
+
+pendulum_summary
+```
+
+## What least squares minimizes
+
+A fit compares a model $f(x; \boldsymbol\theta)$, with parameters $\boldsymbol\theta$, to measurements $y_i$ taken at $x_i$. The residual $y_i - f(x_i; \boldsymbol\theta)$ is how far point $i$ lies from the model. Ordinary least squares chooses the parameters that minimize the sum of the squared residuals,
+
+$$
+S(\boldsymbol\theta) = \sum_i \left[ y_i - f(x_i; \boldsymbol\theta) \right]^2 .
+$$
+
+That treats every point alike. When point $i$ has its own standard uncertainty $\sigma_i$, it makes more sense to measure each residual in units of that uncertainty and minimize
+
+$$
+\chi^2(\boldsymbol\theta) = \sum_i \left[ \frac{y_i - f(x_i; \boldsymbol\theta)}{\sigma_i} \right]^2 .
+$$
+
+A miss of 0.01 s² then counts for a lot on a point known to 0.002 s² and for little on one known to 0.01 s².
+
+Why squares, and not absolute values or fourth powers? Suppose each $y_i$ is drawn from a Gaussian centered on the true model, with standard deviation $\sigma_i$. The probability density of the whole data set, read as a function of the parameters, is the **likelihood**
+
+$$
+L(\boldsymbol\theta) = \prod_i \frac{1}{\sqrt{2\pi}\,\sigma_i}
+\exp\left( -\frac{[y_i - f(x_i; \boldsymbol\theta)]^2}{2\sigma_i^2} \right),
+$$
+
+and taking the logarithm gives $-2 \ln L = \chi^2 + \text{constant}$. The parameters that minimize χ² are the ones that make the observed data most probable: least squares is maximum likelihood for Gaussian errors, and ordinary least squares is the special case of equal σ's. Counts from a Geiger tube follow a Poisson distribution instead, and @sec-likelihood maximizes that likelihood directly.
+
+Since least squares is a minimization problem, a general-purpose minimizer can solve it. `optim()` (@sec-calculus) takes a starting guess and a function of a parameter vector:
+
+```{r}
+x <- pendulum_summary$length_m
+y <- pendulum_summary$period_sq_s2
+
+sum_of_squares <- function(theta) {
+  sum((y - theta[1] - theta[2] * x)^2)
+}
+
+optim(c(0, 4), sum_of_squares, method = "BFGS")$par
+
+fit <- lm(period_sq_s2 ~ length_m, data = pendulum_summary)
+coef(fit)
+```
+
+Same intercept and slope, to seven or eight digits. `lm()` never searches, though: for a model that is linear in its parameters the minimum can be written down exactly.
+
+## Least squares by hand
+
+Stack the measurements in a vector $\mathbf{y}$ and write the model as $\mathbf{y} \approx X\boldsymbol\beta$. The **design matrix** $X$ has one row per measurement and one column per parameter: for a straight line, a column of ones that multiplies the intercept and a column of lengths that multiplies the slope. `model.matrix()` returns the one `lm()` built:
+
+```{r}
+X <- model.matrix(fit)
+head(X, 3)
+```
+
+Setting the derivatives of $S = (\mathbf{y} - X\boldsymbol\beta)^\mathsf{T}(\mathbf{y} - X\boldsymbol\beta)$ to zero gives the **normal equations**,
+
+$$
+X^\mathsf{T} X\,\hat{\boldsymbol\beta} = X^\mathsf{T}\mathbf{y},
+$$
+
+a linear system with one equation per parameter. `crossprod(X)` computes $X^\mathsf{T}X$, `crossprod(X, y)` computes $X^\mathsf{T}\mathbf{y}$, and `solve()` does the rest (@sec-linear-algebra):
+
+```{r}
+solve(crossprod(X), crossprod(X, y))
+qr.solve(X, y)
+```
+
+Both match `coef(fit)`. The second uses a QR decomposition of $X$ and never forms $X^\mathsf{T}X$, which is how `lm()` works internally. Forming $X^\mathsf{T}X$ squares the condition number of the problem: harmless for a straight line, a real loss of digits for a polynomial of high degree.
+
+The uncertainties come from the same matrix. If every point has the same standard deviation σ, the covariance matrix of the estimates is
+
+$$
+\operatorname{Cov}(\hat{\boldsymbol\beta}) = \sigma^2 \left(X^\mathsf{T}X\right)^{-1} .
+$$
+
+An unweighted fit has no σ to go on, so `lm()` estimates it from the scatter about the line, $\hat\sigma^2 = S_\text{min}/(n - p)$, with $n = 9$ points and $p = 2$ parameters; dividing by $n - p$ allows for the two degrees of freedom the fit used up. `deviance()` returns $S_\text{min}$ and `df.residual()` returns $n - p$:
+
+```{r}
+sigma_sq <- deviance(fit) / df.residual(fit)
+sigma_sq * solve(crossprod(X))
+vcov(fit)
+```
+
+`vcov()` is the covariance matrix `lm()` reports, and the two agree. The standard errors in `summary(fit)` are the square roots of its diagonal, and `sigma(fit)` is $\hat\sigma$, the 0.005 s² of @sec-fitting. That is all `lm()` is: a design matrix, a linear solve, and an estimated σ.
+
+## Weighted fits
+
+The unweighted fit treats the nine points as equally good, but the last column of `pendulum_summary` puts the uncertainty of $T^2$ anywhere from 0.002 s² to 0.009 s². With `weights = 1 / sigma^2`, `lm()` minimizes χ² instead of $S$. The weights are evaluated inside the data frame, like the formula, so they can use its columns:
+
+```{r}
+fit_w <- lm(period_sq_s2 ~ length_m, data = pendulum_summary,
+            weights = 1 / period_sq_se^2)
+tidy(fit_w)
+```
+
+By hand, the weights go on the diagonal of a matrix $W$, with $W_{ii} = 1/\sigma_i^2$, and the normal equations become $X^\mathsf{T}WX\,\hat{\boldsymbol\beta} = X^\mathsf{T}W\mathbf{y}$. Multiplying the matrix `X` by the vector `w` scales row $i$ by $w_i$, so `crossprod(X, w * X)` is $X^\mathsf{T}WX$ without building $W$:
+
+```{r}
+w <- 1 / pendulum_summary$period_sq_se^2
+solve(crossprod(X, w * X), crossprod(X, w * y))
+```
+
+The weighted slope is 4.019 s²/m, against 4.012 s²/m unweighted, and $g$ follows as in @sec-fitting:
+
+```{r}
+slope_w <- coef(fit_w)[["length_m"]]
+g_w     <- 4 * pi^2 / slope_w
+g_w
+```
+
+That is 9.823 m/s², a little below the unweighted 9.841 m/s². The double brackets in `coef(fit_w)[["length_m"]]` return the bare number without its name.
+
+## The physicist's and the statistician's standard errors
+
+The standard errors that `summary()` and `tidy()` print for a weighted fit are not the ones your σ's imply. Compute both. The physics version is the square root of the diagonal of $(X^\mathsf{T}WX)^{-1}$:
+
+```{r}
+cov_known <- solve(crossprod(X, w * X))
+se_known  <- sqrt(diag(cov_known))
+se_lm     <- sqrt(diag(vcov(fit_w)))
+
+rbind(se_lm, se_known, ratio = se_lm / se_known)
+sigma(fit_w)
+```
+
+The two differ by a common factor, `sigma(fit_w)`, 0.818. `lm()` treats weights as *relative*: it assumes the true uncertainties are your σ's times an unknown constant, and estimates the constant from the scatter of the points, as it estimated σ for the unweighted fit. The estimate of the constant's square is $\chi^2/\nu$, the minimum χ² divided by the number of degrees of freedom $\nu = n - p$, and it multiplies the whole covariance matrix:
+
+$$
+\operatorname{Cov}_\text{lm} = \frac{\chi^2}{\nu}\left(X^\mathsf{T}WX\right)^{-1},
+\qquad
+\operatorname{Cov}_\text{known} = \left(X^\mathsf{T}WX\right)^{-1} .
+$$
+
+Physicists usually mean the second: if the σ's are genuine standard uncertainties, the parameter uncertainties follow from them alone, and χ² stays free to test the model. Get it from any weighted fit as `vcov(fit_w) / sigma(fit_w)^2` or `summary(fit_w)$cov.unscaled`, and get the standard errors by dividing those of `lm()` by `sigma(fit_w)`. For $g$, whose relative uncertainty equals the slope's:
+
+```{r}
+g_w * c(lm = se_lm[[2]], known = se_known[[2]]) / slope_w
+```
+
+So $g = 9.823 \pm 0.010$ m/s² by the statistician's convention and $9.823 \pm 0.012$ m/s² by the physicist's. Which one is right depends on what you know.
+
+- **Use the unscaled covariance** when the σ's are trustworthy absolute uncertainties: a calibrated instrument specification, Poisson counting statistics, standard errors from many repeats. Then χ² remains a test of the model.
+- **Use the scaled covariance** when the σ's are only relative (you know one point is twice as noisy as another, but not how noisy either is), or when there are no σ's at all, as in an unweighted fit. The scatter then sets the scale, and χ² is used up doing it.
+
+Physicists call $\sqrt{\chi^2/\nu}$ the **Birge ratio**, after Raymond Birge, who used it in the 1930s when combining measurements of the fundamental constants. When it is well above 1, the quoted σ's were too small, and scaling the uncertainties up by it is a reasonable repair. The Particle Data Group does this for its averages, but only when the ratio exceeds 1: measurements that agree better than their stated errors may not shrink them. Here the ratio is 0.818, and `lm()` has shrunk the uncertainties by 18%.
+
+`confint()` follows `summary()`, with quantiles of the $t$ distribution for ν degrees of freedom. With known σ's, a 95% interval is the estimate ± 1.96 `se_known`.
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+SciPy's `curve_fit()` scales its covariance matrix the same way unless you pass `absolute_sigma=True`. The disagreement is between conventions, not between languages.
+:::
+
+## Goodness of fit {#sec-least-squares-gof}
+
+χ² at its minimum measures how far the data are from the best fit, in units of their uncertainties. For a weighted `lm()`, `deviance()` returns it:
+
+```{r}
+chi_sq <- deviance(fit_w)
+nu     <- df.residual(fit_w)
+c(chi_sq = chi_sq, nu = nu, reduced = chi_sq / nu)
+```
+
+If the model and the σ's are both right, each term of χ² evaluated at the true parameters is the square of a standard normal variable. Fitting $p$ parameters uses up $p$ of the $n$ terms' freedom, and the minimum χ² follows the chi-squared distribution with $\nu = n - p$ degrees of freedom (@sec-probability), whose mean is ν and standard deviation $\sqrt{2\nu}$. So the **reduced chi-squared**, $\chi^2/\nu$, should come out near 1. The **p-value** is the probability that a correct model would give a χ² at least as large as the one observed:
+
+```{r}
+pchisq(chi_sq, df = nu, lower.tail = FALSE)
+```
+
+How near 1 is near depends on ν. For 7 degrees of freedom, the middle 95% of the distribution of $\chi^2/\nu$ is wide:
+
+```{r}
+qchisq(c(0.025, 0.975), df = 7) / 7
+```
+
+How to read the result:
+
+- **$\chi^2/\nu$ near 1**, p neither tiny nor close to 1: the points scatter about the fit as much as their uncertainties say they should. For ν = 7, anything from 0.24 to 2.29 is unremarkable; the range narrows as ν grows.
+- **$\chi^2/\nu$ much larger than 1**, p small: the model is wrong, the σ's are underestimated, or some points are bad. The residuals usually say which.
+- **$\chi^2/\nu$ much smaller than 1**, p close to 1: the σ's are overestimated, the errors are correlated, or the model has so many parameters that it is fitting the noise.
+
+Here χ² = 4.7 for 7 degrees of freedom, $\chi^2/\nu = 0.67$, and p = 0.70. Taken at face value, the line and the uncertainties are consistent.
+
+Do not take it at face value. Every σ here is a standard error from three trials, and as @sec-probability showed, a standard deviation of three numbers is a poor estimate of the true one. Three lines of simulation are a reminder of how poor: draw three values from a normal distribution with standard deviation 1, many times over, and look at the spread of `sd()`.
+
+```{r}
+set.seed(1)
+sd_of_three <- replicate(10000, sd(rnorm(3)))
+quantile(sd_of_three, c(0.025, 0.5, 0.975))
+```
+
+`replicate()` evaluates an expression repeatedly and collects the results (@sec-iteration). The middle 95% runs from about 0.16 to 1.9 times the true value. The nine standard errors in `pendulum_summary` span a factor of almost five, although one person with one stopwatch timed every length.
+
+That does damage twice. The weights are wrong: the lengths whose three trials happened to agree best get most of the say. And χ² no longer follows the chi-squared distribution, because each term divides by an estimated variance that is sometimes far too small. To see how much that matters, simulate the whole experiment, nine lengths with three trials each and a model that is exactly right, and analyze it the same way:
+
+```{r}
+period_true_s <- 2 * pi * sqrt(pendulum_summary$length_m / 9.81)
+
+simulate_chi_sq <- function(sigma_s = 0.004) {
+  length_m  <- pendulum_summary$length_m
+  trials_s  <- matrix(rnorm(27, mean = rep(period_true_s, each = 3),
+                            sd = sigma_s), nrow = 3)
+  period_s  <- colMeans(trials_s)
+  period_se <- apply(trials_s, 2, sd) / sqrt(3)
+  sim_fit <- lm(period_s^2 ~ length_m,
+                weights = 1 / (2 * period_s * period_se)^2)
+  deviance(sim_fit)
+}
+
+set.seed(2)
+chi_sq_sim <- replicate(2000, simulate_chi_sq())
+median(chi_sq_sim)
+mean(chi_sq_sim > qchisq(0.95, df = 7))
+```
+
+Each column of `trials_s` holds the three trials at one length, and `colMeans()` and `apply(trials_s, 2, sd)` summarize the columns (@sec-data-structures). The median χ² is about 12, against 6.3 for the chi-squared distribution with 7 degrees of freedom, and a perfectly correct model lands beyond the nominal 5% cutoff 43% of the time. (The value of `sigma_s` hardly matters, because the estimated σ's scale with it.) A p-value from `pchisq()` means little when the σ's come from three trials.
+
+The repair is to **pool**. If the timing scatter is the same at every length, all 27 trials estimate it together. With equal numbers of trials, the pooled variance is the mean of the nine within-length variances, with $9 \times 2 = 18$ degrees of freedom instead of 2:
+
+```{r}
+pooled_sd_s <- sqrt(mean(pendulum_summary$period_sd^2))
+pooled_sd_s
+
+pendulum_summary <- pendulum_summary |>
+  mutate(
+    period_se_pooled    = pooled_sd_s / sqrt(3),
+    period_sq_se_pooled = 2 * period_s * period_se_pooled
+  )
+
+fit_pooled <- lm(period_sq_s2 ~ length_m, data = pendulum_summary,
+                 weights = 1 / period_sq_se_pooled^2)
+
+chi_sq_pooled <- deviance(fit_pooled)
+c(chi_sq = chi_sq_pooled,
+  p_chisq = pchisq(chi_sq_pooled, df = 7, lower.tail = FALSE),
+  p_f = pf(chi_sq_pooled / 7, df1 = 7, df2 = 18, lower.tail = FALSE))
+```
+
+The pooled scatter is 0.0039 s per period, and χ² = 2.8 for 7 degrees of freedom. The last number is the careful p-value: because σ is itself estimated from 18 degrees of freedom, $\chi^2/\nu$ follows (very nearly) an $F$ distribution with 7 and 18 degrees of freedom, and `pf()` gives its tail. Either way p is about 0.9. If anything, the means sit a little closer to the line than the trial-to-trial scatter predicts, which happens by chance about one time in ten. Now the slope and $g$, with the physicist's standard error:
+
+```{r}
+slope_pooled    <- coef(fit_pooled)[["length_m"]]
+slope_pooled_se <- sqrt(summary(fit_pooled)$cov.unscaled[2, 2])
+
+g_pooled    <- 4 * pi^2 / slope_pooled
+g_pooled_se <- g_pooled * slope_pooled_se / slope_pooled
+c(g = g_pooled, g_se = g_pooled_se)
+```
+
+This is the result to report: $g = 9.84 \pm 0.02$ m/s². It agrees with the unweighted fit of @sec-fitting because the pooled σ's of $T^2$ grow only in proportion to $T$, which rises from 0.90 s to 2.00 s across the nine lengths, so no single point dominates. The per-length fit's ±0.012 m/s² looked better only because it leaned on the points whose standard errors came out small by luck.
+
+## Pulls and residual plots
+
+One number cannot say *where* a fit fails. The **pull**, or normalized residual, of each point can: $(y_i - f(x_i))/\sigma_i$. If the model and the σ's are right, pulls look like draws from a standard normal distribution: about two-thirds within ±1, nearly all within ±2, and no pattern. For a fit with weights $1/\sigma_i^2$, `weighted.residuals()` returns exactly the pulls.
+
+To see what a wrong model looks like, fit a straight line to $T$ against $L$, the mistake the linearization of @sec-ggplot2 avoided, and compare its pulls with those of the $T^2$ fit:
+
+```{r}
+#| label: fig-least-squares-pulls
+#| fig-cap: "Pulls of two straight-line fits to the pendulum data. Fitting T² against L leaves pulls scattered within about ±1.3 with no pattern; fitting T against L leaves an arch of pulls tens of standard deviations from zero."
+#| fig-alt: "Two panels of pulls against pendulum length. In the left panel, for T squared against L, nine points lie between about -1.3 and +0.6 with no trend. In the right panel, for T against L, the pulls form an arch from about -32 at 0.2 m up to about +18 near 0.5 to 0.6 m and down to about -22 at 1.0 m."
+#| fig-width: 7
+#| fig-height: 3
+fit_period <- lm(period_s ~ length_m, data = pendulum_summary,
+                 weights = 1 / period_se_pooled^2)
+
+pulls <- tibble(
+  length_m       = pendulum_summary$length_m,
+  `T² against L` = weighted.residuals(fit_pooled),
+  `T against L`  = weighted.residuals(fit_period)
+) |>
+  pivot_longer(-length_m, names_to = "model", values_to = "pull") |>
+  mutate(model = fct_inorder(model))
+
+ggplot(pulls, aes(x = length_m, y = pull)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_hline(yintercept = c(-2, 2), linetype = "dotted") +
+  geom_point() +
+  facet_wrap(vars(model), scales = "free_y") +
+  labs(x = "Length (m)", y = "Pull")
+```
+
+`fct_inorder()` keeps the panels in the order the columns were written, rather than alphabetical. The left panel of @fig-least-squares-pulls is what a good fit looks like. The right panel is a wrong model, and the pulls say how: negative at both ends and positive in the middle, a smooth arch, the signature of a straight line laid across a curve that bends down, here $\sqrt{L}$. The numbers are damning too:
+
+```{r}
+c(chi_sq    = deviance(fit_period),
+  r_squared = summary(fit_period)$r.squared,
+  max_pull  = max(abs(weighted.residuals(fit_period))))
+```
+
+χ² is about 2600 for 7 degrees of freedom. Yet the straight line in $T$ would pass a casual look at the data, and its $R^2$ is 0.988, a number many lab reports would be proud of. The pulls show it missing by as much as 32 standard errors.
+
+Other patterns worth knowing: pulls that fan out as $x$ grows mean the σ's are wrong in a way that depends on $x$, and a slow wander when plotted against the order in which you took the data means drift in the apparatus. Plot pulls against everything you recorded, not just $x$.
+
+::: {.callout-note title="Residuals are slightly smaller than errors"}
+A fit pulls itself toward every point, so residuals are a little smaller than the true errors, most of all at points far from the others in $x$. The variance of residual $i$ is $\sigma_i^2(1 - h_{ii})$, where the **leverage** $h_{ii}$ is returned by `hatvalues(fit)`. The leverages add up to the number of parameters, which is where the $n - p$ degrees of freedom come from.
+:::
+
+## Linearizing changes the errors
+
+@sec-ggplot2 straightened curves by transforming them, which is a fine idea for a plot. For a fit it needs care, because transforming $y$ transforms its uncertainty too. By the propagation rule of @sec-uncertainty,
+
+$$
+\sigma_{\ln y} = \frac{\sigma_y}{y},
+$$
+
+so a logarithm turns equal absolute uncertainties into very unequal ones, and the log of a noisy number near zero is meaningless.
+
+Radioactive decay shows the effect. `decay.csv` holds Geiger counts from a freshly eluted sample of barium-137m, in consecutive 10 s intervals for 20 minutes, and `background.csv` holds sixty more 10 s intervals with the source removed:
+
+```{r}
+decay      <- read_csv("data/decay.csv", show_col_types = FALSE)
+background <- read_csv("data/background.csv", show_col_types = FALSE)
+
+background_counts <- mean(background$counts)        # per 10 s interval
+background_counts
+sqrt(sum(background$counts)) / nrow(background)     # its uncertainty
+```
+
+The background is 5.15 ± 0.29 counts per interval, 0.515 counts/s. Subtract it, and the net count in each interval should fall as $e^{-t/\tau}$, so its logarithm should fall on a straight line with slope $-1/\tau$. A count $n$ has Poisson uncertainty $\sqrt{n}$ (@sec-probability), so the log of the net count has uncertainty $\sqrt{n}$ divided by the net count. The background's own uncertainty is small beside $\sqrt n$ and is left out.
+
+```{r}
+decay <- decay |>
+  mutate(
+    time_s     = start_s + 5,                       # middle of the interval
+    net_counts = counts - background_counts,
+    log_net    = log(net_counts),
+    log_net_se = sqrt(counts) / net_counts
+  )
+
+range(decay$net_counts)
+range(decay$log_net_se)
+```
+
+The net counts run from almost 1200 per interval down to less than one, and the uncertainty of their logarithm from 0.03 to nearly 3. Fit the straight line both ways, unweighted and with the weights the uncertainties call for:
+
+```{r}
+fit_log   <- lm(log_net ~ time_s, data = decay)
+fit_log_w <- lm(log_net ~ time_s, data = decay, weights = 1 / log_net_se^2)
+
+tau_s <- -1 / c(unweighted = coef(fit_log)[[2]],
+                weighted   = coef(fit_log_w)[[2]])
+tau_s
+tau_s * log(2) / 60                                 # half-life, min
+```
+
+The two fits disagree by 13 s in $\tau$. The accepted half-life of barium-137m is 2.552 min. The weighted fit gives 2.544 min, with an uncertainty that follows from the slope's (using the known σ's):
+
+```{r}
+slope_log_se <- sqrt(summary(fit_log_w)$cov.unscaled[2, 2])
+tau_s[["weighted"]]^2 * slope_log_se * log(2) / 60  # half-life uncertainty, min
+```
+
+So the weighted fit gives a half-life of 2.544 ± 0.018 min, in agreement with the accepted value, while the unweighted fit's 2.40 min is low by almost nine of those uncertainties. @fig-least-squares-decay shows why.
+
+```{r}
+#| label: fig-least-squares-decay
+#| fig-cap: "Logarithm of the net counts in each 10 s interval, with ±1σ error bars, and the unweighted and weighted straight-line fits. The tail points scatter widely and sag below the trend, which pulls the unweighted line too steep."
+#| fig-alt: "Log of net counts against time from 0 to 1200 s. Points fall from about 7.1 along a straight line; after about 800 s they scatter between about -0.2 and 3, with error bars that reach lengths of several units. Two lines are drawn: the weighted fit follows the early points and passes through the middle of the tail; the unweighted fit is steeper and ends about 0.3 lower at 1200 s."
+#| fig-width: 7
+#| fig-height: 4
+decay_lines <- decay |>
+  mutate(unweighted = fitted(fit_log), weighted = fitted(fit_log_w)) |>
+  pivot_longer(c(unweighted, weighted), names_to = "fit",
+               values_to = "fitted")
+
+ggplot(decay, aes(x = time_s, y = log_net)) +
+  geom_errorbar(aes(ymin = log_net - log_net_se, ymax = log_net + log_net_se),
+                width = 0, color = "gray65") +
+  geom_point(size = 0.8) +
+  geom_line(data = decay_lines, aes(y = fitted, color = fit)) +
+  labs(x = "Time (s)", y = "ln(net counts per 10 s)", color = "Fit")
+```
+
+Two things go wrong in the unweighted fit. It gives the points at the end, whose logs are uncertain by as much as ±3, the same say as the first points, whose logs are good to ±0.03. And the logarithm is curved, so the log of a fluctuating count is on average *below* the log of its mean: for a count with mean μ and variance μ, the average of ln n is about ln μ − 1/(2μ). Where the net counts are a few per interval the tail sags, the unweighted line tilts to follow it, and τ comes out short.
+
+It could have been worse. The smallest net count here is 0.85. One more unlucky interval with fewer counts than the background, and `log()` returns `NaN` with a warning; `lm()` then quietly drops that point, and dropping only the low fluctuations biases the fit the other way.
+
+The weighted fit avoids the worst of this, but it is not right either. Its σ's come from the observed counts, so they are correlated with the noise they describe, and it treats Poisson counts as Gaussian, which they are not when there are only a few. Both flaws matter most where the counts are low. The right tool is to fit the counts themselves with the Poisson likelihood, which @sec-likelihood does with these data. (Whether each interval is labeled by its start or its midpoint does not affect τ: the expected counts are proportional to $e^{-t/\tau}$ either way, so the choice moves only the intercept.)
+
+## Models linear in the parameters
+
+The "linear" in linear model refers to the parameters, not to $x$. Projectile motion,
+
+$$
+y(t) = y_0 + v_0 t - \tfrac12 g t^2 ,
+$$
+
+is a parabola in $t$ but linear in $y_0$, $v_0$, and $g$, so `lm()` fits it exactly as it fits a line.
+
+Here is a simulated video analysis. A ball is tossed straight up in front of a meter stick and filmed at 30 frames per second. Tracking software finds its center in each frame to about a pixel, and the meter stick spans 400 pixels:
+
+```{r}
+ball_true_m <- function(time_s) 1.00 + 3.00 * time_s - 9.81 * time_s^2 / 2
+
+set.seed(2)
+px_per_m <- 400
+
+ball <- tibble(frame = 0:24, time_s = frame / 30) |>
+  mutate(
+    pixel    = round(px_per_m * ball_true_m(time_s) + rnorm(n(), sd = 1)),
+    height_m = pixel / px_per_m
+  )
+```
+
+The ball leaves the hand 1.00 m above the floor at 3.00 m/s, and 25 frames cover 0.8 s of flight. In a formula, `^` has a special meaning (it builds interactions between terms), so arithmetic on a predictor goes inside `I()`, for "as is":
+
+```{r}
+fit_ball <- lm(height_m ~ time_s + I(time_s^2), data = ball)
+tidy(fit_ball)
+```
+
+Without `I()`, `time_s^2` in a formula means just `time_s`, and `lm(height_m ~ time_s + time_s^2)` silently fits a straight line. The coefficient of $t^2$ is $-g/2$:
+
+```{r}
+g_ball    <- -2 * coef(fit_ball)[[3]]
+g_ball_se <-  2 * sqrt(vcov(fit_ball)[3, 3])
+c(g = g_ball, g_se = g_ball_se, sigma_m = sigma(fit_ball))
+```
+
+So $g = 9.81 \pm 0.02$ m/s² from less than a second of video. The heights scatter about the parabola by 3.1 mm, a little more than the 2.5 mm of one pixel, about right for a pixel of tracking noise plus rounding to whole pixels. Here σ was not known in advance, so the scaled standard errors of `lm()` are the right ones.
+
+`poly(time_s, 2, raw = TRUE)` builds the same $t$ and $t^2$ columns for you. Without `raw = TRUE`, `poly()` returns **orthogonal polynomials**, combinations of $1, t, t^2$ chosen to be uncorrelated over the data:
+
+```{r}
+fit_orth <- lm(height_m ~ poly(time_s, 2), data = ball)
+coef(fit_orth)
+all.equal(fitted(fit_orth), fitted(fit_ball))
+```
+
+The fitted curve is identical, but the coefficients are no longer $y_0$, $v_0$, and $-g/2$. Orthogonal polynomials are numerically stable at high degree and give uncorrelated estimates; raw ones give coefficients with physical meaning. Use raw (or `I()`) when you want $g$, and orthogonal when you want a smooth curve.
+
+### Two predictors
+
+A model can have several predictors. The four files in `data/diode` are current-voltage sweeps of a silicon junction (a transistor wired as a diode) at four temperatures. The ideal diode equation, for voltages well above $kT/q \approx 25$ mV, is
+
+$$
+I = I_s(T)\, e^{qV/kT},
+\qquad
+I_s(T) \propto T^3 e^{-E_g/kT},
+$$
+
+where $E_g$ is the band gap. Take logs and divide out the $T^3$:
+
+$$
+\ln\frac{I}{T^3} = c + \frac{q}{k}\,\frac{V}{T} - \frac{E_g}{k}\,\frac{1}{T} .
+$$
+
+That is linear in three parameters, with two predictors, $V/T$ and $1/T$, so one fit to all four files measures both Boltzmann's constant and the band gap. Read the files together (@sec-import covers the details) and attach each file's temperature, copied from its header:
+
+```{r}
+diode_files <- list.files("data/diode", full.names = TRUE)
+
+diode <- read_csv(diode_files, id = "file", comment = "#",
+                  show_col_types = FALSE) |>
+  rename(voltage_v = `Voltage (V)`, current_a = `Current (A)`) |>
+  left_join(
+    tibble(file = diode_files, temp_k = c(273.4, 295.8, 323.1, 348.2)),
+    by = "file"
+  )
+
+fit_diode <- lm(
+  log(current_a / temp_k^3) ~ I(voltage_v / temp_k) + I(1 / temp_k),
+  data = filter(diode, current_a > 1e-9)
+)
+tidy(fit_diode)
+```
+
+Only currents above 1 nA go in, well clear of the meter's picoampere noise floor, so that every point has about the same relative uncertainty and an unweighted fit of the logarithm is appropriate. The coefficient of $V/T$ is $q/k$, and minus the ratio of the two coefficients is $E_g/q$, the band gap in electron volts:
+
+```{r}
+q_c <- 1.602176634e-19                        # elementary charge, C (exact)
+b    <- coef(fit_diode)
+b_se <- sqrt(diag(vcov(fit_diode)))
+
+c(k_j_k    = q_c / b[[2]],
+  k_se_j_k = q_c * b_se[[2]] / b[[2]]^2,
+  gap_ev   = -b[[3]] / b[[2]])
+```
+
+Boltzmann's constant comes out as $(1.3806 \pm 0.0002) \times 10^{-23}$ J/K, against the exact SI value $1.380649 \times 10^{-23}$ J/K, and the band gap as 1.170 eV, the value for silicon near absolute zero. The band gap depends on two fitted coefficients, so its uncertainty needs their covariance, the subject of the next section.
+
+### Through the origin, and fixed parameters
+
+`0 +` (or `- 1`) in a formula removes the intercept, forcing the fit through the origin, as @sec-fitting mentioned:
+
+```{r}
+fit_origin <- lm(period_sq_s2 ~ 0 + length_m, data = pendulum_summary,
+                 weights = 1 / period_sq_se_pooled^2)
+
+slope_origin    <- coef(fit_origin)[["length_m"]]
+slope_origin_se <- sqrt(summary(fit_origin)$cov.unscaled[1, 1])
+c(g = 4 * pi^2 / slope_origin,
+  g_se = 4 * pi^2 / slope_origin * slope_origin_se / slope_origin)
+```
+
+Whether you should is a question for the section on comparing models. Without an intercept, `summary()` computes $R^2$ against zero rather than against the mean of $y$, so it cannot be compared with the $R^2$ of a fit that has one.
+
+`offset()` puts a term in the model with its coefficient fixed at exactly 1. Suppose you trust the local value $g = 9.81$ m/s² and suspect the lengths were measured to the wrong point on the bob, off by some $\delta$. Then $T^2 = (4\pi^2/g)(L + \delta)$, a line of known slope whose intercept is $4\pi^2\delta/g$. Fix the slope with `offset()` and fit only the intercept:
+
+```{r}
+fit_offset <- lm(
+  period_sq_s2 ~ 1 + offset(4 * pi^2 / 9.81 * length_m),
+  data = pendulum_summary, weights = 1 / period_sq_se_pooled^2
+)
+
+delta_mm    <- 1000 * coef(fit_offset)[[1]] * 9.81 / (4 * pi^2)
+delta_se_mm <- 1000 * sqrt(summary(fit_offset)$cov.unscaled[1, 1]) *
+  9.81 / (4 * pi^2)
+c(delta_mm = delta_mm, delta_se_mm = delta_se_mm)
+```
+
+The offset is $-0.4 \pm 0.5$ mm, consistent with zero: the lengths were measured to the center of the bob to within about a millimeter.
+
+## Correlated parameters
+
+The intercept and slope of a fitted line are not independent. `vcov()` returns their full covariance matrix, and `cov2cor()` converts it to correlations. For the pooled fit, with the physicist's covariance:
+
+```{r}
+cov_pooled <- summary(fit_pooled)$cov.unscaled
+cov_pooled
+cov2cor(cov_pooled)
+```
+
+The correlation is $-0.88$. All the lengths are positive, so the line is pinned near the middle of the data and pivots about it: tilt it steeper and it must cross the axis lower to stay near the points. Anyone who uses both your intercept and your slope needs the correlation too.
+
+The correlation belongs to the parameterization, not to the physics. Measure $x$ from the center of the data, which for a weighted fit is the weighted mean of $x$, and it disappears:
+
+```{r}
+length_center_m <- weighted.mean(pendulum_summary$length_m,
+                                 w = 1 / pendulum_summary$period_sq_se_pooled^2)
+length_center_m
+
+fit_centered <- lm(period_sq_s2 ~ I(length_m - length_center_m),
+                   data = pendulum_summary,
+                   weights = 1 / period_sq_se_pooled^2)
+round(cov2cor(summary(fit_centered)$cov.unscaled), 10)
+```
+
+The slope is unchanged. The new intercept is $T^2$ at $L = 0.467$ m, the point the data pin down best, and it is uncorrelated with the slope. Centering also improves the numerics of polynomial fits, which is part of what orthogonal polynomials do.
+
+### Confidence regions for two parameters
+
+With two parameters, the uncertainty is a region in the plane. For Gaussian errors it is an ellipse, the set of parameter values whose χ² exceeds the minimum by less than some $\Delta\chi^2$: with covariance matrix $V$, the $\boldsymbol\theta$ with $(\boldsymbol\theta - \hat{\boldsymbol\theta})^\mathsf{T} V^{-1} (\boldsymbol\theta - \hat{\boldsymbol\theta}) \le \Delta\chi^2$. To draw it, push a circle of radius $\sqrt{\Delta\chi^2}$ through the Cholesky factor of $V$ (@sec-linear-algebra), the matrix $L$ with $LL^\mathsf{T} = V$:
+
+```{r}
+ellipse_points <- function(center, cov, radius, n = 200) {
+  angle  <- seq(0, 2 * pi, length.out = n)
+  circle <- rbind(cos(angle), sin(angle))
+  points <- center + radius * t(chol(cov)) %*% circle
+  tibble(intercept = points[1, ], slope = points[2, ])
+}
+```
+
+Which $\Delta\chi^2$? The probability that the ellipse contains the true pair of parameters is set by the chi-squared distribution with 2 degrees of freedom, one per parameter:
+
+```{r}
+qchisq(c(0.683, 0.95), df = 2)
+pchisq(1, df = 2)
+```
+
+So the 68.3% ellipse has $\Delta\chi^2 = 2.30$ and the 95% ellipse has 5.99. The more familiar $\Delta\chi^2 = 1$ ellipse is smaller. Its shadow on each axis is exactly the ±1σ interval for that parameter alone, but it contains the pair only 39% of the time.
+
+```{r}
+#| label: fig-least-squares-ellipse
+#| fig-cap: "Joint 68.3% and 95% confidence regions for the intercept and slope of the pooled pendulum fit. The dot is the best fit; the cross is the theory, zero intercept and the slope for g = 9.81 m/s²."
+#| fig-alt: "Two nested ellipses, tilted strongly from upper left to lower right, in the plane of intercept (about -0.007 to 0.014 s²) and slope (about 3.995 to 4.033 s²/m). The best-fit dot is at their center, near intercept 0.003 and slope 4.014. A cross at intercept 0 and slope 4.024 lies just inside the inner, 68.3% ellipse."
+#| fig-width: 5.5
+#| fig-height: 4
+fit_center <- coef(fit_pooled)
+
+ellipses <- bind_rows(
+  "68.3%" = ellipse_points(fit_center, cov_pooled, sqrt(qchisq(0.683, df = 2))),
+  "95%"   = ellipse_points(fit_center, cov_pooled, sqrt(qchisq(0.95, df = 2))),
+  .id = "region"
+)
+
+ggplot(ellipses, aes(x = intercept, y = slope)) +
+  geom_path(aes(linetype = region)) +
+  annotate("point", x = fit_center[1], y = fit_center[2]) +
+  annotate("point", x = 0, y = 4 * pi^2 / 9.81, shape = 4, size = 3) +
+  labs(x = "Intercept (s²)", y = "Slope (s²/m)", linetype = "Region")
+```
+
+The theory, the cross in @fig-least-squares-ellipse, sits just inside the inner ellipse. To check without a picture, compute its $\Delta\chi^2$:
+
+```{r}
+offset_from_fit <- c(0, 4 * pi^2 / 9.81) - fit_center
+drop(t(offset_from_fit) %*% solve(cov_pooled) %*% offset_from_fit)
+```
+
+That is 2.16, below 2.30, so the theory lies inside the 68.3% region, a joint test that respects the correlation. With scaled covariances and few degrees of freedom, replace the chi-squared quantile by `2 * qf(level, 2, nu)`, which makes the ellipses somewhat larger.
+
+### Propagating with the full covariance
+
+A quantity computed from several correlated parameters needs the full covariance matrix. For $q(\boldsymbol\beta)$ with gradient $\mathbf{J} = \partial q/\partial\boldsymbol\beta$, the rule from @sec-uncertainty is
+
+$$
+\sigma_q^2 = \mathbf{J}^\mathsf{T} V \mathbf{J}
+= \sum_j \sum_k J_j J_k V_{jk},
+$$
+
+which reduces to the familiar sum of squares only when the off-diagonal terms vanish. As a function:
+
+```{r}
+propagate_se <- function(gradient, cov) {
+  sqrt(drop(t(gradient) %*% cov %*% gradient))
+}
+```
+
+The band gap from the diode fit is $E_g = -b_3/b_2$, with gradient $(0,\; b_3/b_2^2,\; -1/b_2)$ in the order intercept, $V/T$ coefficient, $1/T$ coefficient:
+
+```{r}
+gap_gradient <- c(0, b[[3]] / b[[2]]^2, -1 / b[[2]])
+propagate_se(gap_gradient, vcov(fit_diode))
+```
+
+So $E_g = 1.1701 \pm 0.0001$ eV, a statistical uncertainty only: it assumes the four temperatures are exact.
+
+The correlations matter even more for the ball. The top of its flight is at $h = y_0 + v_0^2/(2g)$, or, with the fitted coefficients $b_1 = y_0$, $b_2 = v_0$, $b_3 = -g/2$, $h = b_1 - b_2^2/(4b_3)$:
+
+```{r}
+bb <- coef(fit_ball)
+apex_gradient <- c(1, -bb[[2]] / (2 * bb[[3]]), bb[[2]]^2 / (4 * bb[[3]]^2))
+
+c(apex_m        = bb[[1]] - bb[[2]]^2 / (4 * bb[[3]]),
+  se_full_m     = propagate_se(apex_gradient, vcov(fit_ball)),
+  se_no_corr_m  = sqrt(sum(apex_gradient^2 * diag(vcov(fit_ball)))))
+```
+
+The ball peaks 1.459 m above the floor. With the correlations, that height is known to under a millimeter; without them, the uncertainty comes out four times too large. The full calculation matches the physics: several frames sit near the top of the flight and pin the apex down directly, and the large but strongly correlated uncertainties of $v_0$ and $g$ cancel in this combination.
+
+## Confidence and prediction bands
+
+A fitted curve is uncertain too, and `predict()` can say by how much at any $x$. There are two questions with two answers:
+
+- the **confidence band**: where the true curve lies, given the uncertainty of the fitted parameters;
+- the **prediction band**: where a *new single measurement* would fall, which adds the scatter of one measurement to the uncertainty of the curve.
+
+The photoelectric effect makes a good example, because its most interesting number lies far from the data. Light of frequency $f$ ejects electrons with maximum kinetic energy $hf - \phi$, so the stopping voltage is $V_s = (h/e) f - \phi/e$. Here are simulated stopping voltages for five mercury lines:
+
+```{r}
+set.seed(8)
+photo <- tibble(
+  wavelength_nm = c(578.0, 546.1, 435.8, 404.7, 365.0),
+  freq_hz       = 299792458 / (wavelength_nm * 1e-9),
+  stop_v        = 4.136e-15 * freq_hz - 1.85 + rnorm(5, sd = 0.03)
+)
+
+fit_photo <- lm(stop_v ~ freq_hz, data = photo)
+c(h_j_s    = q_c * coef(fit_photo)[[2]],
+  h_se_j_s = q_c * sqrt(vcov(fit_photo)[2, 2]))
+```
+
+Planck's constant comes out as $(6.61 \pm 0.14) \times 10^{-34}$ J s, consistent with the exact $6.626 \times 10^{-34}$ J s. The work function is the intercept, at $f = 0$, far to the left of the data. `predict()` with `interval =` gives the fitted value there with its 95% confidence limits, as a matrix with columns `fit`, `lwr`, and `upr`:
+
+```{r}
+f_zero <- tibble(freq_hz = 0)
+predict(fit_photo, f_zero, interval = "confidence")
+predict(fit_photo, f_zero, interval = "prediction")
+```
+
+The work function is between 1.65 and 2.03 eV, an interval almost 0.4 eV wide, because $f = 0$ is a long extrapolation; the prediction interval is slightly wider still. Both come from the standard error of the fitted value, `se.fit`, which `predict()` returns on request. The confidence band is $\pm t\,\sigma_\text{fit}$, and the prediction band adds the scatter of one new measurement in quadrature, $\pm t\sqrt{\sigma_\text{fit}^2 + \hat\sigma^2}$. Here $t$ is the 97.5% quantile of the $t$ distribution with 3 degrees of freedom, which the code below computes as 3.18 rather than 1.96, because five points pin down σ only roughly. On the scale of the whole line the bands are thin, so @fig-least-squares-bands draws them, and the data, relative to the fitted line:
+
+```{r}
+#| label: fig-least-squares-bands
+#| fig-cap: "Residuals of the photoelectric fit (points) with the 95% confidence band (dark) and prediction band (light), drawn relative to the fitted line. The confidence band is narrowest at the center of the data and flares toward f = 0; the prediction band never gets narrower than the scatter of one measurement."
+#| fig-alt: "Residuals against frequency from 0 to 9 times 10 to the 14 hertz. Five points between 5.2 and 8.2 lie within about 0.03 V of zero. A dark band is about plus or minus 0.03 V wide near the data and widens steadily to about plus or minus 0.19 V at zero frequency. A light band around it is about plus or minus 0.08 V near the data and about plus or minus 0.2 V at zero frequency."
+#| fig-width: 6
+#| fig-height: 3.5
+freq_grid <- tibble(freq_hz = seq(0, 9e14, length.out = 200))
+pred      <- predict(fit_photo, freq_grid, se.fit = TRUE)
+t_crit    <- qt(0.975, df = df.residual(fit_photo))
+t_crit
+
+bands <- freq_grid |>
+  mutate(
+    conf_v = t_crit * pred$se.fit,
+    pred_v = t_crit * sqrt(pred$se.fit^2 + sigma(fit_photo)^2)
+  )
+
+ggplot(bands, aes(x = freq_hz)) +
+  geom_ribbon(aes(ymin = -pred_v, ymax = pred_v), fill = "gray85") +
+  geom_ribbon(aes(ymin = -conf_v, ymax = conf_v), fill = "gray55") +
+  geom_hline(yintercept = 0) +
+  geom_point(data = photo, aes(y = residuals(fit_photo))) +
+  scale_x_continuous(labels = \(x) x / 1e14) +
+  labs(x = "Frequency (10¹⁴ Hz)", y = "Relative to the fitted line (V)")
+```
+
+In `scale_x_continuous()`, `\(x) x / 1e14` is a short way to write a function: `\(x)` means `function(x)`, and this one rescales the axis labels so they need no exponents.
+
+The confidence band is narrowest at the center of the data and flares away from it, because an error in the slope swings the line about that center. At the data, the prediction band is more than twice as wide as the confidence band, and no number of extra points would shrink it below about $\pm 2\sigma$: a single new measurement always scatters by σ. Far from the data, the uncertainty of the line dominates and the two bands merge.
+
+::: {.callout-warning title="Bands from weighted fits"}
+For a weighted fit, `predict()` scales the standard errors by `sigma(fit)`, the statistician's convention again. With known σ's, ask for `se.fit = TRUE` and divide `$se.fit` by `sigma(fit)` before multiplying by `qnorm(0.975)`. A prediction band needs the σ of the new measurement, which you pass as `weights` for the new points. Without them, `predict()` warns "Assuming constant prediction variance even though model fit is weighted" and uses a weight of 1, which in the units of your data is usually nonsense.
+:::
+
+## Comparing models
+
+Does the pendulum need an intercept? The model through the origin is **nested** in the model with one: set the intercept to zero and you get it. For nested models with known σ's, the drop in χ² from adding $k$ parameters follows the chi-squared distribution with $k$ degrees of freedom if the extra parameters are really zero. `anova()` does the test; `scale = 1` tells it the weights are true $1/\sigma^2$ rather than relative:
+
+```{r}
+anova(fit_origin, fit_pooled, scale = 1, test = "Chisq")
+```
+
+Adding the intercept lowers χ² by 0.61, and a drop that large happens by chance 43% of the time, so the data give no reason to include it. That does not prove the intercept is zero. It says the free intercept costs precision without buying anything you can detect: the fit through the origin gives $g = 9.822 \pm 0.010$ m/s² against the free fit's 9.836 ± 0.020 m/s². Report the free fit if you want the check on the apparatus, the constrained one if you trust it.
+
+When σ is estimated from the scatter, the same comparison is an $F$ test, which is what `anova()` does by default. For the unweighted fits of @sec-fitting:
+
+```{r}
+anova(lm(period_sq_s2 ~ 0 + length_m, data = pendulum_summary), fit)
+```
+
+Same verdict: p = 0.31.
+
+For models that are not nested, or for ranking several at once, use an **information criterion**. Both trade goodness of fit against the number of parameters $k$:
+
+$$
+\text{AIC} = -2\ln L_\text{max} + 2k,
+\qquad
+\text{BIC} = -2\ln L_\text{max} + k \ln n .
+$$
+
+Lower is better, only differences matter, and a difference smaller than about 2 is not worth acting on. BIC penalizes extra parameters harder once $n$ exceeds 7. For `lm()` fits, `AIC()` and `BIC()` count the estimated σ as one of the $k$ parameters. With known σ's, $-2 \ln L$ is χ² plus a constant, and AIC comparisons reduce to comparing $\chi^2 + 2k$.
+
+The criteria earn their keep against **overfitting**. A polynomial of higher degree always passes closer to the points, because every extra term can only lower the residual sum of squares. Fit the ball data with degrees 1 to 10, using `map()` (@sec-iteration) to fit one model per degree and `map_dbl()` to pull one number out of each:
+
+```{r}
+ball_fits <- map(1:10, \(d) lm(height_m ~ poly(time_s, d), data = ball))
+
+tibble(
+  degree = 1:10,
+  rms_mm = map_dbl(ball_fits, \(f) 1000 * sqrt(mean(residuals(f)^2))),
+  aic    = map_dbl(ball_fits, AIC),
+  bic    = map_dbl(ball_fits, BIC)
+)
+```
+
+The rms residual falls with every added degree, as it must. Both criteria are smallest at degree 2, the physics. The data were simulated, so the true trajectory is known, and @fig-least-squares-overfit compares each fit with it rather than with the noisy points:
+
+```{r}
+#| label: fig-least-squares-overfit
+#| fig-cap: "Difference between fitted and true height for the ball, for polynomial fits of degree 2 and degree 10. The degree-10 fit is closer to the points and farther from the truth."
+#| fig-alt: "Fit minus true height, in millimeters, against time from 0 to 0.8 s. The degree-2 curve rises slowly from about 0 to 1.6 mm. The degree-10 curve oscillates several times, between about -3 and +6 mm, with its largest swings at the two ends."
+#| fig-width: 6
+#| fig-height: 3.5
+time_grid <- tibble(time_s = seq(0, 0.8, length.out = 400))
+
+overfit <- time_grid |>
+  mutate(
+    `degree 2`  = predict(ball_fits[[2]], time_grid),
+    `degree 10` = predict(ball_fits[[10]], time_grid)
+  ) |>
+  pivot_longer(-time_s, names_to = "fit", values_to = "height_m") |>
+  mutate(
+    fit      = fct_inorder(fit),
+    error_mm = 1000 * (height_m - ball_true_m(time_s))
+  )
+
+ggplot(overfit, aes(x = time_s, y = error_mm, color = fit)) +
+  geom_hline(yintercept = 0, color = "gray50") +
+  geom_line() +
+  labs(x = "Time (s)", y = "Fit minus truth (mm)", color = NULL)
+```
+
+The degree-10 polynomial has used its extra freedom to chase the noise in individual frames, and in between, above all near the ends, it strays several times farther from the true path than the parabola does. Its coefficients also have nothing to do with $g$. A model with more parameters than the physics calls for is not more accurate, only more flexible.
+
+## Errors in both coordinates
+
+Everything so far assumed that $x$ is exact and only $y$ is noisy. Often both are measured. An Ohm's-law experiment reads current from one meter and voltage from another, and the cheap ammeter may be the worse of the two. Here is a simulated set: ten currents from 10 to 100 mA through a resistor, with the ammeter good to 2% of its reading and the voltmeter to 0.5% plus 10 mV:
+
+```{r}
+set.seed(99)
+ohm <- tibble(current_set_a = seq(0.010, 0.100, by = 0.010)) |>
+  mutate(
+    current_sigma_a = 0.02 * current_set_a,
+    voltage_sigma_v = 0.005 * 47 * current_set_a + 0.01,
+    current_a = current_set_a + rnorm(n(), sd = current_sigma_a),
+    voltage_v = 47.0 * current_set_a + rnorm(n(), sd = voltage_sigma_v)
+  ) |>
+  select(current_a, current_sigma_a, voltage_v, voltage_sigma_v)
+```
+
+A fit that knows only about the voltage errors gets a resistance, but a poor χ²:
+
+```{r}
+fit_v_only <- lm(voltage_v ~ current_a, data = ohm,
+                 weights = 1 / voltage_sigma_v^2)
+c(r_ohm  = coef(fit_v_only)[[2]],
+  se_ohm = sqrt(summary(fit_v_only)$cov.unscaled[2, 2]),
+  chi_sq = deviance(fit_v_only))
+```
+
+χ² = 44 for 8 degrees of freedom: by the test of @sec-least-squares-gof, the model or the σ's are wrong. Here it is the σ's, which leave out the ammeter. An error $\sigma_x$ in $x$ moves a point off the curve in the $y$ direction by about $f'(x)\,\sigma_x$, where $f'$ is the slope of the model. The **effective variance** method adds that in quadrature:
+
+$$
+\sigma_{\text{eff},i}^2 = \sigma_{y,i}^2 + \left[f'(x_i)\,\sigma_{x,i}\right]^2 .
+$$
+
+The slope depends on the fit and the fit depends on the weights, so iterate: start from the slope you have, compute the effective σ's, refit, and repeat until the slope stops changing. For a straight line $f'(x)$ is just the slope, and a few rounds are plenty:
+
+```{r}
+r_ohm <- coef(fit_v_only)[[2]]
+
+for (i in 1:4) {
+  ohm <- ohm |>
+    mutate(sigma_eff_v = sqrt(voltage_sigma_v^2 + (r_ohm * current_sigma_a)^2))
+  fit_eff <- lm(voltage_v ~ current_a, data = ohm, weights = 1 / sigma_eff_v^2)
+  r_ohm <- coef(fit_eff)[[2]]
+  print(r_ohm)
+}
+
+c(r_ohm  = r_ohm,
+  se_ohm = sqrt(summary(fit_eff)$cov.unscaled[2, 2]),
+  chi_sq = deviance(fit_eff))
+```
+
+The slope settles after the second round. The resistance is now 47.2 ± 0.5 Ω, χ² = 6.8 for 8 degrees of freedom is unremarkable, and the uncertainty is about twice the voltage-only one, which ignored the larger of the two error sources. The simulation used 47.0 Ω. For a nonlinear model, $f'(x_i)$ differs from point to point; compute it from the current fit at each $x_i$ and iterate the same way.
+
+::: {.callout-note title="Going further"}
+The effective-variance iteration (J. Orear, *American Journal of Physics*, 1982) is an approximation. The exact least-squares line with errors in both coordinates minimizes $\sum_i (y_i - a - b x_i)^2 / (\sigma_{y,i}^2 + b^2 \sigma_{x,i}^2)$ with respect to both $a$ and $b$, including the $b$ in the denominator, and `optim()` can do that directly:
+
+```{r}
+chi_sq_xy <- function(theta) {
+  with(ohm, sum((voltage_v - theta[1] - theta[2] * current_a)^2 /
+                  (voltage_sigma_v^2 + theta[2]^2 * current_sigma_a^2)))
+}
+optim(coef(fit_eff), chi_sq_xy, method = "BFGS")$par
+```
+
+`with(ohm, ...)` evaluates its second argument with the columns of `ohm` available as variables. The exact slope differs from the iteration's by about 0.03 Ω, less than a tenth of the uncertainty. This exact solution is York's method (D. York, 1966; York and collaborators gave its standard errors in a widely used 2004 paper in the *American Journal of Physics*), available as `york()` in the IsoplotR package. **Deming regression**, for a known ratio of the $x$ and $y$ error variances, is in the deming package, which also offers Passing-Bablok and Theil-Sen fits. **Orthogonal distance regression**, which minimizes perpendicular distances, is `pracma::odregress()` for equal errors in both coordinates; the onls package does the same for nonlinear models.
+:::
+
+`lm()` answers the question you ask it, and the work is in asking the right one: which uncertainties are real, which covariance you want, whether the model fits, and which model the data can support. Everything here assumed Gaussian errors and a model linear in its parameters. @sec-likelihood drops both assumptions: it fits nonlinear models with `nls()`, writes down the Poisson likelihood for the decay data that this chapter could only linearize, and uses the bootstrap when no formula for the uncertainty is at hand.
+
+## Exercises
+
+1. Fit a straight line to the cooling data of @sec-fitting with a thermometer uncertainty of 0.3 °C. Compute χ², its p-value, and the pulls, and describe the pattern. Then fit `lm(temp_c ~ exp(-time_s / 600))`, which is linear in its two parameters once τ is fixed at 600 s. What are the room temperature and the initial excess, and what is χ² now?
+
+2. Use the 27 individual trials in `pendulum`, instead of the nine means, to fit $T^2$ against $L$ without weights. Compare the slope and its standard error with the pooled fit in this chapter. Then compare the line with a model that has a separate mean at every length, `lm(period_s^2 ~ factor(length_m))`, using `anova()`. This is the classic lack-of-fit test: what does it conclude, and why is it possible only with repeated measurements?
+
+3. In the diode fit, leave out the $T^3$ factor and fit $\ln I$ instead of $\ln(I/T^3)$. What band gap do you get, and how many of its standard errors is it from the value in the chapter? Then shift one of the four temperatures by 0.5 K and refit. Which matters more for $k$: the statistical uncertainty or a half-kelvin thermometer error?
+
+4. The ball's scale factor came from a meter stick spanning 400 pixels, read to ±1 pixel. Propagate that to $g$ and compare it with the statistical uncertainty from the fit. Then draw the joint 68.3% and 95% confidence ellipses for $v_0$ and $g$, and explain their tilt.
+
+5. From the photoelectric fit, compute the work function $\phi$ in electron volts and the threshold frequency $f_0 = \phi/h$, each with its uncertainty from the full covariance matrix. Which of the two is better determined, in relative terms, and why?
+
+6. Repeat the Ohm's-law simulation 1000 times. For the voltage-only fit and for the effective-variance fit, find the fraction of runs in which the interval $R \pm \sigma_R$ contains 47.0 Ω, and the mean χ². Which method's uncertainties can you trust?
+
+7. For the decay data, drop the intervals after 10 minutes and repeat the unweighted fit of the log of the net counts. How much of the bias disappears? Explain why in terms of the counts in the discarded intervals.

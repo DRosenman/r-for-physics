@@ -1,0 +1,540 @@
+# R for Mathematica Users {#sec-mathematica}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Mathematica is where many physics students first meet a computer that does algebra: it integrates, expands, simplifies, and solves, and it hands back exact answers in typeset notebooks. R does not do that, or does very little of it. R is a numerical and statistical language, built to compute with measured numbers, fit them, and plot them.
+
+That makes the two complements more than competitors. A common and sensible workflow is to derive in Mathematica and analyze data in R: get the formula for the period of a physical pendulum symbolically, then fit it to your timings with `nls()`. This chapter is for the Mathematica user making that move. It sets out how differently the two languages think, gives Rosetta-stone tables, demonstrates the gotchas, shows the little symbolic mathematics R can do, translates an `NDSolve` pendulum into R, and shows how to pass results between the two. It assumes Part I, especially @sec-vectors, @sec-functions, and @sec-simulation.
+
+## Prerequisites
+
+The chapter uses the tidyverse and deSolve. Ryacas (symbolic algebra), units, errors, and constants appear in single examples and are called with `::`. jsonlite, used once, arrives with the tidyverse.
+
+```{r}
+#| eval: false
+install.packages(c("deSolve", "Ryacas", "units", "errors", "constants"))
+```
+
+```{r}
+library(tidyverse)
+library(deSolve)
+```
+
+## Symbols versus numbers
+
+In Mathematica everything is an expression. A symbol with no value is still a perfectly good object, `x + x` becomes `2 x`, and `1/3` stays `1/3` until you ask for `N[1/3]`. Functions are defined by patterns (`f[x_] := ...`), and rules rewrite expressions (`/. x -> 3`). The notebook shows typeset mathematics, and a huge curated library (special functions, units, physical constants, data about elements and particles) is built in.
+
+In R every name must refer to a value. Arithmetic happens on numbers, almost always double-precision floating point, so `1/3` is 0.333... the moment you type it. Functions are ordinary objects that take arguments by position or name. The basic data are vectors and data frames, results come back as plain text in the Console or as tables and figures in a Quarto document, and the extras come from packages on CRAN.
+
+The division of labor follows. Mathematica is the better tool when the answer is a formula. R is the better tool when the answer is a number with an uncertainty, extracted from a few hundred measurements, with a residual plot to prove it. Cost is a practical difference too: Mathematica needs a license, which most universities provide while you are a student, and R is free everywhere.
+
+## Definitions and lists
+
+The everyday vocabulary first. Note the brackets: Mathematica uses square brackets for function calls and double brackets for parts, R uses parentheses for calls and single or double square brackets for parts.
+
+| Task | Mathematica | R |
+|---|---|---|
+| Assign a value | `g = 9.81` | `g <- 9.81` |
+| Define a function | `f[x_] := x^2` | `f <- function(x) x^2` |
+| Argument with a default | `f[x_, g_:9.81] := ...` | `f <- function(x, g = 9.81) ...` |
+| Pure function | `#^2 &` or `Function[x, x^2]` | `\(x) x^2` |
+| Comment | `(* N/m *)` | `# N/m` |
+| Suppress output | end the line with `;` | nothing: assignment never prints |
+| Remove a definition | `Clear[f]` | `rm(f)` |
+| List of numbers | `{1.2, 3.4, 5.6}` | `c(1.2, 3.4, 5.6)` |
+| Mixed list | `{1, "Cs-137", {2, 3}}` | `list(1, "Cs-137", c(2, 3))` |
+| Element | `v[[2]]` | `v[2]` for a vector, `l[[2]]` for a list |
+| Last element | `v[[-1]]` | `v[length(v)]` or `tail(v, 1)` |
+| Span | `v[[2 ;; 4]]` | `v[2:4]` |
+| Matrix element, column | `m[[2, 3]]`, `m[[All, 2]]` | `m[2, 3]`, `m[, 2]` |
+| Matrix | `{{1, 2}, {3, 4}}` | `matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE)` |
+| Matrix product, transpose | `a . b`, `Transpose[m]` | `a %*% b`, `t(m)` |
+| Range | `Range[10]`, `Range[0, 1, 0.1]` | `1:10`, `seq(0, 1, by = 0.1)` |
+| Length | `Length[v]` | `length(v)` |
+| Build a list | `Table[n^2, {n, 10}]` | `(1:10)^2` |
+| Join, append | `Join[a, b]`, `Append[a, x]` | `c(a, b)`, `c(a, x)` |
+
+`\(x) x^2` is R's short form of `function(x) x^2`, available since R 4.1, and it is the closest thing R has to `#^2 &`. Base R has nothing like the delayed `:=`: `<-` always evaluates the right-hand side at once, as Mathematica's `=` does, and when you want something recomputed each time it is used, you write a function. A `Table` usually needs no translation at all, because R's arithmetic already works on whole vectors: `(1:10)^2` is the table of squares.
+
+## Functional programming
+
+Mathematica users tend to think in `Map`, `Apply`, and `Fold`, and R has all three. They matter less in R, because vectorized arithmetic does most of their work, but they are there when you need them.
+
+| Task | Mathematica | R |
+|---|---|---|
+| Map | `f /@ v` or `Map[f, v]` | `sapply(v, f)` or `purrr::map_dbl(v, f)`; just `f(v)` if `f` is vectorized |
+| Apply | `f @@ {a, b}` | `do.call(f, list(a, b))` |
+| Fold | `Fold[f, x0, v]` | `Reduce(f, v, x0)` |
+| FoldList | `FoldList[f, x0, v]` | `Reduce(f, v, x0, accumulate = TRUE)` |
+| NestList | `NestList[f, x0, n]` | `purrr::accumulate(seq_len(n), \(x, i) f(x), .init = x0)` |
+| Select | `Select[v, # > 0 &]` | `v[v > 0]` or `Filter(\(x) x > 0, v)` |
+| Cases with a condition | `Cases[v, x_ /; x > 0]` | `v[v > 0]` |
+| Count | `Count[v, x_ /; x > 0]` | `sum(v > 0)` |
+| Total, Mean | `Total[v]`, `Mean[v]` | `sum(v)`, `mean(v)` |
+| Standard deviation | `StandardDeviation[v]` | `sd(v)` (both divide by n − 1) |
+| Accumulate, Differences | `Accumulate[v]`, `Differences[v]` | `cumsum(v)`, `diff(v)` |
+| Sort, Ordering | `Sort[v]`, `Ordering[v]` | `sort(v)`, `order(v)` |
+| Largest and where | `Max[v]`, `Ordering[v, -1]` | `max(v)`, `which.max(v)` |
+
+`NestList` is the one you will miss most, because iteration is half of numerical physics. Kepler's equation, $E - e\sin E = M$, gives a planet's eccentric anomaly $E$ from its mean anomaly $M$, and Newton's method solves it by iterating $E \to E - (E - e\sin E - M)/(1 - e\cos E)$. In Mathematica that is `NestList[step, M, 5]`. In R, `purrr::accumulate()` keeps every iterate in the same way. For Mercury, with $e = 0.2056$, at $M = 1$ rad:
+
+```{r}
+ecc <- 0.2056
+mean_anomaly_rad <- 1
+
+kepler_step <- \(E) E - (E - ecc * sin(E) - mean_anomaly_rad) /
+  (1 - ecc * cos(E))
+
+iterates <- purrr::accumulate(seq_len(5), \(E, i) kepler_step(E),
+                              .init = mean_anomaly_rad)
+print(iterates, digits = 12)
+```
+
+Newton's method roughly doubles the number of correct digits at every step, and here three steps are enough for twelve digits: $E = 1.19094$ rad. The function given to `accumulate()` takes two arguments, the running value and the element of `seq_len(5)`, and ignores the second. Base R's `Reduce(\(E, i) kepler_step(E), 1:5, mean_anomaly_rad, accumulate = TRUE)` does the same. @sec-iteration covers this whole family.
+
+## Numerics
+
+Mathematica's numerical functions, `NIntegrate`, `NDSolve`, `FindRoot`, and the rest, all have R counterparts. The main difference is that R's versions take functions of numbers, not expressions in symbols.
+
+| Task | Mathematica | R |
+|---|---|---|
+| Definite integral | `NIntegrate[f[x], {x, 0, Infinity}]` | `integrate(f, 0, Inf)$value` |
+| ODE | `NDSolve[{eqs, ics}, y, {t, 0, 10}]` | `deSolve::ode(y0, times, func, parms)` |
+| Root near a guess | `FindRoot[f[x] == 0, {x, 1}]` | `uniroot(f, c(a, b))$root` (needs an interval) |
+| Polynomial roots | `NSolve[x^3 - 2 x + 1 == 0, x]` | `polyroot(c(1, -2, 0, 1))` (lowest power first) |
+| Local minimum | `FindMinimum[f[x], {x, 1}]` | `optimize(f, c(a, b))`, or `optim(par, fn)` for several variables |
+| Global minimum | `NMinimize[f[x, y], {x, y}]` | no direct equivalent: `optim()` from several starts |
+| Eigenvalues and vectors | `Eigensystem[m]` | `eigen(m)` |
+| Linear system | `LinearSolve[m, b]` | `solve(m, b)` |
+| Inverse, determinant | `Inverse[m]`, `Det[m]` | `solve(m)`, `det(m)` |
+| Discrete Fourier transform | `Fourier[v]` | `fft(v)` (a different convention: see below) |
+| Interpolating function | `Interpolation[data]` | `splinefun(x, y)` or `approxfun(x, y)` |
+| Linear fit | `LinearModelFit[data, x, x]` | `lm(y ~ x, data = df)` |
+| Nonlinear fit | `NonlinearModelFit[data, a Exp[-t/tau], {{a, 60}, {tau, 600}}, t]` | `nls(y ~ a * exp(-t / tau), data = df, start = list(a = 60, tau = 600))` |
+| Fit results | `fit["ParameterTable"]` | `broom::tidy(fit)` |
+| Evaluate the fit | `fit[300]` | `predict(fit, newdata = tibble(t = 300))` |
+| Random numbers | `RandomVariate[NormalDistribution[0, 1], 100]` | `rnorm(100, mean = 0, sd = 1)` |
+| Uniform, Poisson | `RandomReal[{0, 1}, 100]`, `RandomVariate[PoissonDistribution[5], 100]` | `runif(100)`, `rpois(100, lambda = 5)` |
+| Seed | `SeedRandom[42]` | `set.seed(42)` |
+| Density, cumulative | `PDF[NormalDistribution[0, 1], x]`, `CDF[...]` | `dnorm(x)`, `pnorm(x)` |
+
+Three entries need a comment. `polyroot()` wants the coefficients from the constant term up, the reverse of how you would write the polynomial, and it always returns complex numbers:
+
+```{r}
+polyroot(c(1, -2, 0, 1))      # roots of x^3 - 2x + 1
+Re(polyroot(c(1, -2, 0, 1)))
+```
+
+The three real roots are 1 and $(-1 \pm \sqrt 5)/2$, the golden ratio in disguise. Second, `NMinimize` searches globally, while `optim()` only ever finds the minimum nearest its starting point. Third, `NonlinearModelFit` will start every parameter at 1 if you give no starting values; `nls()` insists on them, which is a nuisance and also a safeguard. @sec-calculus, @sec-odes, and @sec-likelihood treat these methods in depth.
+
+## Graphics
+
+Mathematica's `Plot` evaluates an expression wherever it likes, refining where the curve bends. ggplot2 plots data, so for anything but `geom_function()` you compute a grid of values yourself and then draw it.
+
+| Task | Mathematica | R (ggplot2) |
+|---|---|---|
+| Plot a function | `Plot[Sin[x], {x, 0, 2 Pi}]` | `ggplot() + geom_function(fun = sin) + xlim(0, 2 * pi)`, or base R's `curve(sin, 0, 2 * pi)` |
+| Data points | `ListPlot[data]` | `ggplot(df, aes(x, y)) + geom_point()` |
+| Joined points | `ListLinePlot[data]` | `geom_line()` |
+| Parametric curve | `ParametricPlot[{Cos[t], Sin[2 t]}, {t, 0, 2 Pi}]` | compute `x` and `y` from `t`, then `geom_path()` |
+| Contours | `ContourPlot[f[x, y], {x, -1, 1}, {y, -1, 1}]` | `expand_grid()`, then `geom_contour(aes(z = f))` |
+| Density plot | `DensityPlot[f[x, y], ...]` | `geom_raster(aes(fill = f))` |
+| Log axes | `LogPlot`, `LogLogPlot` | `scale_y_log10()`, `scale_x_log10()` |
+| Overlay | `Show[p1, p2]` | add layers with `+` |
+| Side by side | `GraphicsRow[{p1, p2}]` | patchwork's `p1 + p2` |
+| Axis labels | `FrameLabel -> {"t (s)", "x (m)"}` | `labs(x = "t (s)", y = "x (m)")` |
+| Plot range | `PlotRange -> {0, 1}` | `coord_cartesian(ylim = c(0, 1))` |
+| Legend | `PlotLegends -> {"data", "fit"}` | automatic when `color` is mapped in `aes()` |
+| Interactive sliders | `Manipulate[...]` | a Shiny app |
+| Save | `Export["fig.pdf", p]` | `ggsave("fig.pdf", p, width = 6, height = 4)` |
+
+Here is the grid in practice: the equipotentials of an electric dipole, charges $+q$ and $-q$ at $x = \pm 0.5$ m, with the potential in units of $kq$ per meter. In Mathematica:
+
+```mathematica
+v[x_, y_] := 1/Sqrt[(x - 0.5)^2 + y^2] - 1/Sqrt[(x + 0.5)^2 + y^2]
+ContourPlot[v[x, y], {x, -1.5, 1.5}, {y, -1, 1},
+ Contours -> {-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4},
+ ContourShading -> None, AspectRatio -> Automatic]
+```
+
+In R, `expand_grid()` from tidyr builds every combination of $x$ and $y$, one row each, and `mutate()` evaluates the potential on all of them at once:
+
+```{r}
+#| fig-alt: "Equipotential lines of an electric dipole: two sets of nested curves around the charges at x = -0.5 m and x = +0.5 m, mirror images of each other, the outermost cut off by the edges of the plot, separated by a straight vertical zero-potential line along x = 0."
+#| fig-width: 6
+#| fig-height: 4
+dipole <- expand_grid(
+  x_m = seq(-1.49, 1.49, by = 0.02),
+  y_m = seq(-0.99, 0.99, by = 0.02)
+) |>
+  mutate(potential = 1 / sqrt((x_m - 0.5)^2 + y_m^2) -
+                     1 / sqrt((x_m + 0.5)^2 + y_m^2))
+
+ggplot(dipole, aes(x_m, y_m, z = potential)) +
+  geom_contour(breaks = c(-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4),
+               color = "gray20") +
+  coord_fixed() +
+  labs(x = "x (m)", y = "y (m)")
+```
+
+The grid is offset by 0.01 m so that no point lands exactly on a charge, where the potential is infinite. Mathematica's adaptive sampling handles that for you; in R it is your job. The zero equipotential is the perpendicular bisector, as it must be. @sec-visualize and @sec-pdes draw fields like this in more detail.
+
+## Data, units, and uncertainties
+
+| Task | Mathematica | R |
+|---|---|---|
+| Read a CSV file | `Import["data.csv"]` | `read_csv("data.csv")` |
+| Write a CSV file | `Export["out.csv", data]` | `write_csv(df, "out.csv")` |
+| A quantity with units | `Quantity[9.81, "Meters"/"Seconds"^2]` | `units::set_units(9.81, m/s^2)` |
+| Convert units | `UnitConvert[q, "Feet"/"Seconds"^2]` | `units::set_units(q, ft/s^2)` |
+| A value with an uncertainty | `Around[0.500, 0.002]` | `errors::set_errors(0.500, 0.002)` |
+| A physical constant | `Quantity["PlanckConstant"]` | `constants::syms$h` |
+
+`Import["data.csv"]` returns a list of rows, with the header as the first row. `read_csv()` returns a tibble with named, typed columns, the structure every chapter of this book builds on.
+
+The three physics helpers behave much like their Mathematica counterparts. The constants package holds the CODATA values. With units attached, a green laser's photon energy, $E = hc/\lambda$, converts to electron volts the way `UnitConvert` would do it:
+
+```{r}
+h  <- constants::syms_with_units$h
+c0 <- constants::syms_with_units$c0
+wavelength <- units::set_units(532, nm)
+
+units::set_units(h * c0 / wavelength, eV)
+```
+
+That is 2.33 eV. The errors package propagates uncertainties through arithmetic to first order, as `Around` does. Here is one pendulum measurement of $g$:
+
+```{r}
+length_m <- errors::set_errors(0.500, 0.002)
+period_s <- errors::set_errors(1.419, 0.005)
+
+g_m_s2 <- 4 * pi^2 * length_m / period_s^2
+g_m_s2
+format(g_m_s2, notation = "plus-minus")
+```
+
+The parenthesis notation, 9.80(8), means 9.80 ± 0.08 m/s². The `format()` call writes it the way a lab report does. @sec-numbers covers units and constants in depth, and @sec-uncertainty covers propagation.
+
+## Gotchas that bite
+
+**Numbers are inexact from the start.** In Mathematica, `1/4 - 1/9` is the exact rational `5/36`, which is why the Rydberg formula for the red Balmer line comes out exact. In R it is a double the moment you type it:
+
+```{r}
+1/4 - 1/9
+print(1/4 - 1/9, digits = 17)
+```
+
+For a physics calculation that does not matter: the result carries sixteen significant digits, far more than any measurement. The wavelength is
+
+```{r}
+rydberg_per_m <- constants::syms$ryd      # 1/m
+lambda_nm <- 1e9 / (rydberg_per_m * (1/4 - 1/9))
+lambda_nm
+lambda_nm * (1 + constants::syms$me / constants::syms$mp)
+```
+
+The infinite-mass Rydberg constant gives 656.1 nm. Correcting for the proton's finite mass, by the factor $1 + m_e/m_p$, gives 656.5 nm, the red hydrogen line. What does matter is equality. Mathematica's `==` treats two machine numbers as equal if they differ only in their last few binary digits, so `0.1 + 0.2 == 0.3` is `True` there. R's `==` is exact:
+
+```{r}
+0.1 + 0.2 == 0.3
+isTRUE(all.equal(0.1 + 0.2, 0.3))
+```
+
+Use `all.equal()`, or a tolerance you choose, as @sec-calculator explains.
+
+**R wants vectorized functions.** `Plot[If[t < 0.1, 50, 0], {t, 0, 0.3}]` works in Mathematica because `Plot` calls the function one point at a time. R's numerical functions, `integrate()` and `geom_function()` among them, call your function with a whole vector of points at once. An `if` that expects one number then fails. Here is the impulse delivered by a 50 N force that lasts 0.1 s:
+
+```{r}
+#| error: true
+force_n <- function(time_s) if (time_s < 0.1) 50 else 0
+integrate(force_n, 0, 0.3)
+```
+
+Write the function so that it works element by element, with `ifelse()` or, shorter, by multiplying by a logical vector (`TRUE` counts as 1):
+
+```{r}
+force_n <- function(time_s) 50 * (time_s < 0.1)
+integrate(force_n, 0, 0.3)
+```
+
+The impulse is 5 N s, as $F\,\Delta t$ says. `Vectorize(f)` wraps a one-at-a-time function so that it accepts vectors, at some cost in speed. @sec-functions-deep covers vectorizing in general.
+
+**Lowercase, and parentheses.** R's built-in functions are mostly lowercase and called with parentheses: `sin(pi / 2)`, not `Sin[Pi/2]`. `Exp`, `Log`, and `Sqrt` become `exp()`, `log()` (natural in both), and `sqrt()`; `E` becomes `exp(1)`; `I` becomes `1i`; `Infinity` becomes `Inf`; `True` becomes `TRUE`. The capitalized forms do not exist:
+
+```{r}
+#| error: true
+sin(Pi / 2)
+```
+
+**A name must have a value.** In Mathematica an unassigned symbol is just a symbol, and `omega^2 amplitude` stays as it is. In R it is an error:
+
+```{r}
+#| error: true
+omega^2 * amplitude
+```
+
+R can hold an unevaluated expression, but only if you ask for one with `quote()`. That is the door to the little symbolic mathematics R does, in the next section.
+
+```{r}
+quote(omega^2 * amplitude)
+```
+
+**Fourier conventions differ.** Mathematica's default `Fourier` multiplies by $1/\sqrt{n}$ and uses a positive exponent:
+
+$$
+\texttt{Fourier}[u]_s = \frac{1}{\sqrt n} \sum_{r=1}^{n} u_r \, e^{+2\pi i (r-1)(s-1)/n},
+$$
+
+while R's `fft()` is unnormalized, with a negative exponent:
+
+$$
+\texttt{fft}(x)_k = \sum_{j=1}^{n} x_j \, e^{-2\pi i (j-1)(k-1)/n}.
+$$
+
+So the two disagree in both size and phase. Check it directly, by coding Mathematica's definition as a sum and comparing:
+
+```{r}
+x <- c(1, 2, 0, -1, 3)
+n <- length(x)
+k <- 0:(n - 1)
+
+fourier_mma <- sapply(k, \(s) sum(x * exp(2i * pi * k * s / n))) / sqrt(n)
+
+all.equal(fourier_mma, Conj(fft(x)) / sqrt(n))
+all.equal(fourier_mma, fft(x, inverse = TRUE) / sqrt(n))
+```
+
+For real data, `Fourier[x]` is `Conj(fft(x)) / sqrt(n)`. For any data, real or complex, it is `fft(x, inverse = TRUE) / sqrt(n)`, because R's inverse transform uses the positive exponent and no normalization. Going the other way, `Fourier[x, FourierParameters -> {1, -1}]` in Mathematica matches R's `fft(x)`, the convention also used by MATLAB and NumPy. One cycle of a sine wave sampled at eight points shows both differences at once:
+
+```{r}
+wave <- sin(2 * pi * (0:7) / 8)
+round(fft(wave), 10)
+round(Conj(fft(wave)) / sqrt(8), 10)
+```
+
+R puts $-4i$ in the bin for one cycle; Mathematica puts $+1.414i$ there, smaller by $\sqrt 8$ and opposite in phase. Peak positions agree, so a spectrum's frequencies are safe. Amplitudes and phases need the conversion. @sec-fourier has the full story.
+
+**Eigenvalues come in a different order.** Both programs put the largest eigenvalue first, but they disagree about what largest means. For numerical matrices Mathematica sorts by absolute value, while R's `eigen()` sorts symmetric matrices by signed value. Take a two-level Hamiltonian, in electron volts:
+
+```{r}
+hamiltonian_ev <- matrix(c(-2, 1,
+                            1, 1), nrow = 2, byrow = TRUE)
+states <- eigen(hamiltonian_ev)
+states$values
+states$vectors[, which.min(states$values)]   # ground state
+```
+
+R lists the ground state, −2.30 eV, last. Mathematica's `Eigenvalues` lists it first, because its absolute value is larger. And `Eigenvectors[m]` returns the vectors as rows of a list, while R stores them as the columns of `$vectors`. Pick states by value, with `which.min()` or `order()`, never by position.
+
+## Symbolic mathematics in R
+
+R does a little symbolic calculus by itself, and a package adds a small but real computer algebra system.
+
+Base R's `D()` differentiates an expression made with `quote()`. The derivative of kinetic energy with respect to speed is the momentum:
+
+```{r}
+D(quote(0.5 * m * v^2), "v")
+```
+
+It is correct and unsimplified, the price of a differentiator with no algebra behind it. `deriv()` goes one step further and builds a function that returns both the value and the derivative, which is how you put a derivative to numerical work. Here is the Lennard-Jones potential for argon, with $\epsilon = 1.65 \times 10^{-21}$ J and $\sigma = 0.34$ nm. The equilibrium separation is where $dU/dr = 0$:
+
+```{r}
+lennard_jones <- deriv(~ 4 * eps * ((sigma / r)^12 - (sigma / r)^6), "r",
+                       function.arg = c("r", "eps", "sigma"))
+
+du_dr <- \(r_nm) attr(lennard_jones(r_nm, eps = 1.65e-21, sigma = 0.34),
+                      "gradient")
+uniroot(du_dr, c(0.35, 0.50), tol = 1e-10)$root
+2^(1/6) * 0.34
+```
+
+The numerical root, 0.3816 nm, is the textbook $2^{1/6}\sigma$. @sec-calculus and @sec-uncertainty use `D()` and `deriv()` further.
+
+For real algebra, the Ryacas package connects R to yacas, a small open-source computer algebra system. Call it as `Ryacas::yac_str()`, never with `library(Ryacas)`, because attaching it masks several base R functions, `integrate()`, `det()`, and `%*%` among them. `yac_str()` takes a string of yacas code and returns the answer as a string. The yacas language looks a lot like Mathematica's, with capitalized function names, but with parentheses instead of square brackets.
+
+Derivatives and integrals: the velocity of a damped oscillator, the work done by a spring force $-kx$ (minus the familiar potential energy $\tfrac12 kx^2$), and the work done by the Coulomb force between two radii:
+
+```{r}
+Ryacas::yac_str("D(t) x0*Exp(-gamma*t)*Cos(omega*t)")
+Ryacas::yac_str("Integrate(x) -k*x")
+Ryacas::yac_str("Integrate(r, R1, R2) k*Q*q/r^2")
+```
+
+The last says that moving a charge $q$ out from $R_1$ to $R_2$, the Coulomb force of $Q$ does work $kQq\,(1/R_1 - 1/R_2)$. Series and limits: the small-angle expansion of $\sin\theta$, the Lorentz factor expanded in $u = v^2/c^2$, and the low-frequency limit of Planck's law that gives the Rayleigh-Jeans law:
+
+```{r}
+Ryacas::yac_str("Taylor(theta, 0, 3) Sin(theta)")
+Ryacas::yac_str("Taylor(u, 0, 2) 1/Sqrt(1 - u)")
+Ryacas::yac_str("Limit(x, 0) x/(Exp(x) - 1)")
+```
+
+With $u = v^2/c^2$, the second line says $\gamma \approx 1 + v^2/2c^2 + 3v^4/8c^4$, so the kinetic energy $(\gamma - 1)mc^2$ is $\tfrac12 mv^2$ plus a first relativistic correction $3mv^4/8c^2$. Solving, simplifying, and exact arithmetic:
+
+```{r}
+Ryacas::yac_str("Solve(a*t^2/2 + v0*t - d == 0, t)")
+Ryacas::yac_str("Simplify(1/(1/R1 + 1/R2))")
+Ryacas::yac_str("1/4 - 1/9")
+```
+
+The first is the time for a body starting at speed $v_0$ with constant acceleration $a$ to cover a distance $d$, both roots, in yacas's slightly cluttered notation ($-(-2)ad$ is $+2ad$). The second is two resistors in parallel. The third is the Balmer fraction, exact.
+
+`Ryacas::yac_expr()` returns an R expression instead of a string, so a derived formula can go straight to numbers. At $t = 0$ the oscillator's velocity is $-\gamma x_0$:
+
+```{r}
+velocity_expr <- Ryacas::yac_expr("D(t) x0*Exp(-gamma*t)*Cos(omega*t)")
+eval(velocity_expr, list(x0 = 0.08, gamma = 0.08, omega = 7.746, t = 0))
+```
+
+That is −0.0064 m/s. And `TeXForm()` turns a result into LaTeX, ready for a Quarto report: `Ryacas::yac_str("TeXForm(Taylor(u, 0, 2) 1/Sqrt(1 - u))")`.
+
+yacas stops well short of Mathematica. Here is the normalization integral of the ground state of a particle in a box:
+
+```{r}
+Ryacas::yac_str("Integrate(x, 0, L) Sin(Pi*x/L)^2")
+Ryacas::yac_str("Simplify(Sin(x)^2 + Cos(x)^2)")
+```
+
+The first answer is right, $L/2$, once you notice that the sine in it is $\sin 2\pi = 0$. yacas does not notice. Nor does `Simplify` know that $\sin^2 x + \cos^2 x = 1$. Improper integrals such as $\int_0^\infty x e^{-x}\,dx$ come back as `Undefined`, and Gaussian integrals are left unevaluated. For textbook calculus it is enough; beyond that, it is not.
+
+::: {.callout-note title="Going further"}
+The caracas package gives R access to SymPy, the computer algebra system written in Python, which is far more capable than yacas. It needs a working Python installation with SymPy, set up through reticulate (@sec-python). Even so, R is not a computer algebra system and does not try to be. For serious symbolic work, derive in Mathematica (or SymPy), then bring the formula to R as code.
+:::
+
+## A worked translation: the large-angle pendulum
+
+@sec-simulation found the period of a 1 m pendulum released from 90 degrees with an Euler-Cromer loop: 2.368 s, 18% longer than the small-angle formula. A Mathematica user would reach for `NDSolve`:
+
+```mathematica
+g = 9.81;     (* m/s^2 *)
+len = 1.0;    (* m *)
+
+sol = First @ NDSolve[{theta''[t] == -(g/len) Sin[theta[t]],
+     theta[0] == Pi/2, theta'[0] == 0}, theta, {t, 0, 5}];
+
+Plot[(theta[t] /. sol) 180/Pi, {t, 0, 5},
+ AxesLabel -> {"t (s)", "angle (deg)"}]
+
+tQuarter = t /. FindRoot[(theta[t] /. sol) == 0, {t, 0.5}];
+period = 4 tQuarter
+period/(2 Pi Sqrt[len/g])
+```
+
+`NDSolve` returns a rule that replaces `theta` with an `InterpolatingFunction`, a function you can evaluate anywhere, plot, or hand to `FindRoot`. R's `ode()` returns a table of values at the times you ask for. To get a function back, pass the table to `splinefun()`, then let `uniroot()` play `FindRoot`:
+
+```{r}
+g_m_s2   <- 9.81
+length_m <- 1.0
+
+pendulum <- function(t, y, parms) {
+  list(c(y[2], -(g_m_s2 / length_m) * sin(y[1])))
+}
+
+sol <- ode(y = c(theta = pi / 2, omega = 0), times = seq(0, 5, by = 0.01),
+           func = pendulum, parms = NULL, rtol = 1e-10, atol = 1e-10)
+
+swing <- as.data.frame(sol) |>
+  as_tibble() |>
+  rename(time_s = time, theta_rad = theta, omega_rad_s = omega)
+```
+
+```{r}
+#| label: fig-mathematica-pendulum
+#| fig-cap: "A 1 m pendulum released from 90 degrees, integrated with deSolve: the translation of the NDSolve example."
+#| fig-alt: "The pendulum angle in degrees against time from 0 to 5 seconds: a periodic curve between +90 and -90 degrees with flattened peaks, crossing zero for the first time just before 0.6 s and completing about two full periods."
+#| fig-width: 5
+#| fig-height: 3.2
+ggplot(swing, aes(time_s, theta_rad * 180 / pi)) +
+  geom_line() +
+  labs(x = "Time (s)", y = "Angle (degrees)")
+```
+
+```{r}
+theta_of_t <- splinefun(swing$time_s, swing$theta_rad)
+t_quarter_s <- uniroot(theta_of_t, c(0.3, 0.8), tol = 1e-10)$root
+
+period_s <- 4 * t_quarter_s
+period_s
+period_s / (2 * pi * sqrt(length_m / g_m_s2))
+```
+
+@fig-mathematica-pendulum shows the flattened peaks of a large swing, as in @sec-simulation. The period is 2.36784 s, and the ratio to the small-angle period is 1.18034. Line by line:
+
+- The equation `theta''[t] == -(g/len) Sin[theta[t]]` becomes a function that returns the derivatives of the state $(\theta, \omega)$: R has no notation for a second derivative, so you write the second-order equation as two first-order ones, exactly as @sec-simulation did.
+- The initial conditions become the named vector `y`, and the interval `{t, 0, 5}` becomes the vector of output times.
+- `NDSolve` chooses its method and tolerances automatically. `ode()` uses `lsoda` by default, which also switches methods automatically. The tolerances here are set tight, because the period is wanted to many digits.
+- `Plot[... /. sol]` becomes a ggplot of the table. `InterpolatingFunction` becomes `splinefun()`, and `FindRoot` with a starting guess becomes `uniroot()` with an interval.
+
+There is an exact answer to check against: $T = 4\sqrt{L/g}\,K(k)$, with $k = \sin(\theta_0/2)$ and $K$ the complete elliptic integral of the first kind. In Mathematica that is `4 Sqrt[len/g] EllipticK[Sin[Pi/4]^2]`, since `EllipticK` takes the parameter $m = k^2$. Base R has no elliptic integrals, but `integrate()` evaluates the definition directly:
+
+```{r}
+k_mod <- sin(pi / 4)
+elliptic_k <- integrate(\(phi) 1 / sqrt(1 - k_mod^2 * sin(phi)^2),
+                        0, pi / 2, rel.tol = 1e-12)$value
+period_exact_s <- 4 * sqrt(length_m / g_m_s2) * elliptic_k
+period_exact_s
+period_s - period_exact_s
+```
+
+The two agree to better than a nanosecond, and both agree with the 1.1803 quoted in @sec-simulation.
+
+## Working together
+
+The simplest bridge between the two is a file. Mathematica writes CSV with `Export`; give it a header row so `read_csv()` gets column names:
+
+```mathematica
+data = Table[{t, theta[t] /. sol}, {t, 0, 5, 0.01}];
+Export["pendulum_ndsolve.csv", Prepend[data, {"time_s", "theta_rad"}]]
+Export["fit_params.json", <|"omega0_rad_s" -> 7.746, "gamma_s" -> 0.08|>]
+```
+
+```{r}
+#| eval: false
+swing_mma <- read_csv("pendulum_ndsolve.csv")
+```
+
+JSON suits a handful of named numbers, such as the parameters of a model derived in Mathematica. jsonlite reads it into a named list. Here are the same two parameters as a JSON string:
+
+```{r}
+params <- jsonlite::fromJSON('{"omega0_rad_s": 7.746, "gamma_s": 0.08}')
+params$omega0_rad_s / (2 * params$gamma_s)    # quality factor Q
+```
+
+A quality factor of 48: the oscillator rings for about $Q/\pi$, or 15, cycles while its amplitude falls by a factor of $e$.
+
+For formulas, the bridge is text. `InputForm[expr]` prints a Mathematica expression as plain one-line text, which becomes R code after small edits: square brackets to parentheses and capitalized functions to lowercase.
+
+You can also run Mathematica from R. Wolfram offers the Wolfram Engine, the Mathematica kernel without the notebook interface, free for non-production software development (read Wolfram's licence for the details). It installs the command-line program `wolframscript`, which R can call through the shell and read back whatever it prints:
+
+```{r}
+#| eval: false
+system2("wolframscript",
+        args = c("-code", shQuote("Integrate[Sin[x]^2, {x, 0, Pi}]")),
+        stdout = TRUE)
+```
+
+The result comes back to R as a character string. This is fine for an occasional symbolic result inside an R workflow and too slow for anything in a loop. For heavy two-way traffic, write files.
+
+::: {.callout-tip title="Derive there, compute here"}
+A durable workflow: derive the model in Mathematica, check its limits symbolically, export the formula as text or the parameters as JSON, and do the fitting, the uncertainties, the figures, and the report in R. Keep the notebook with the project so the derivation is as reproducible as the analysis.
+:::
+
+## When to use which
+
+Use Mathematica when the answer is a formula: integrals and series you would otherwise look up in a table, perturbation expansions, exact eigenvalues of small symbolic matrices, special functions, and any calculation where you want to see the structure of the result rather than its value. Its notebooks are also excellent for exploring a model interactively with `Manipulate`.
+
+Use R when the answer is a number from data: reading and cleaning measurements, fitting models and reporting uncertainties honestly, statistics, simulation runs whose output is a table, publication figures, and reports that rebuild themselves. R is also the free option, which matters after graduation and when you share code with people who have no license.
+
+Most physicists who know both use Mathematica for the pencil-and-paper half of a problem and R, MATLAB, or Python for the data half. @sec-python covers the last of those, the language many of your collaborators will use.
+
+## Exercises
+
+1. Translate `Table[{n, 1/n^2}, {n, 1, 10}]` into R as a tibble, and compute the partial sum of $1/n^2$ for $n$ up to 1000. Compare it with the exact value $\pi^2/6$, which `Ryacas::yac_str("Sum(n, 1, Infinity, 1/n^2)")` confirms.
+2. The Mathematica one-liner `NestList[# - (#^2 - 2)/(2 #) &, 1., 5]` applies Newton's method to $\sqrt 2$. Translate it with `purrr::accumulate()` and with `Reduce()`, and count the correct digits at each step.
+3. A Mathematica user plots a triangular pulse with `Plot[If[Abs[t] < 1, 1 - Abs[t], 0], {t, -2, 2}]`. Write an R function for the same pulse that works with `geom_function()` and `integrate()`, plot it, and check that its area is 1.
+4. Generate 1000 samples of $x(t) = \cos(2\pi \cdot 50\,t)$ at 1 kHz. Compute the spectrum with `fft()`, convert it to Mathematica's default `Fourier` convention, and check the result against a direct sum for three frequency bins. At which bins do the peaks appear, and what are their magnitudes in each convention?
+5. Use `Ryacas::yac_str()` to find the first two nonzero terms of the series of $\cos\theta$ about 0 and of $\ln(1 + x)$ about 0. Then use `D()` on the potential of a charge near a grounded plane, $U(z) = -kq^2/(4z)$, to get the force, and evaluate it with `eval()` for an electron 1 nm from the plane.
+6. Translate this fit, from `NonlinearModelFit`, to `nls()` on `data/cooling.csv`: `NonlinearModelFit[data, tr + d Exp[-t/tau], {{tr, 20}, {d, 65}, {tau, 600}}, t]`. Report the parameter table with `broom::tidy()` and compare $\tau$ with the value in @sec-fitting.
+7. Extend the pendulum translation: compute the period for release angles from 10 to 170 degrees in steps of 10, plot the ratio to the small-angle period against angle, and add the exact elliptic-integral curve as a line.

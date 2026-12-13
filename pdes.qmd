@@ -1,0 +1,846 @@
+# Fields and Partial Differential Equations {#sec-pdes}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-simulation and @sec-odes followed a few numbers through time: a position, a velocity, an angle. A field has a value at every point in space: the electric potential inside a box, the temperature along a rod, the displacement of a guitar string. The laws for fields are partial differential equations, with derivatives in space as well as time, and only the simplest geometries have solutions you can write down.
+
+The computational idea is to put the field on a grid. The field becomes a matrix, as in @sec-data-structures; derivatives become differences between neighboring grid points; and the equation becomes either one large linear system, the subject of @sec-linear-algebra, or a time-stepping loop like those of @sec-odes. Time stepping brings a new hazard: a step only slightly too large makes the solution explode. This chapter works through the three classic equations of physics, Laplace's equation, the heat equation, and the wave equation, checking each method against an exact solution, many of them the Fourier series of @sec-fourier.
+
+## Prerequisites
+
+The tidyverse draws the fields. The Matrix package, which comes with every installation of R, provides the sparse matrices of @sec-linear-algebra. One aside uses deSolve, installed in @sec-odes.
+
+```{r}
+library(tidyverse)
+library(Matrix)
+library(deSolve)
+```
+
+## Fields on grids
+
+A scalar field $f(x, y)$ on a square grid with spacing $h$ is a matrix whose element `[i, j]` is the value at $x_i = x_1 + (i - 1)h$, $y_j = y_1 + (j - 1)h$. `outer()` builds exactly that matrix from two coordinate vectors and a function of two variables. Here is $f = \sin(\pi x)\sin(\pi y)$ on the unit square, with $h = 0.05$ m:
+
+```{r}
+h_m <- 0.05
+x_m <- seq(0, 1, by = h_m)
+y_m <- seq(0, 1, by = h_m)
+field <- outer(x_m, y_m, \(x, y) sin(pi * x) * sin(pi * y))
+dim(field)
+field[1:3, 1:3]
+```
+
+`\(x, y) ...` is shorthand for `function(x, y) ...`, available since R 4.1, convenient for a short function passed straight to another one.
+
+Keep two things straight. The **index** `[i, j]` counts grid points from 1, while the **coordinate** $(x_i, y_j)$ is a physical position; converting between them is the job of `x_m` and `y_m`. And the rows run along $x$, so a printed matrix shows $x$ increasing down the page and $y$ across it: the transpose of the picture you would draw. A plot has no such confusion once the matrix is a tidy data frame with one row per grid point. Matrices are stored column by column, so the $x$ coordinate repeats fastest:
+
+```{r}
+grid_to_tibble <- function(z, x, y) {
+  tibble(
+    x = rep(x, times = ncol(z)),
+    y = rep(y, each = nrow(z)),
+    value = as.vector(z)
+  )
+}
+```
+
+The basic operations of vector calculus become differences between shifted copies of the matrix. If `i` is the vector of interior row numbers, `z[i + 1, j]` is the whole interior shifted one step in $x$: every point's right-hand neighbor at once. The **five-point Laplacian**,
+
+$$
+\nabla^2 f \approx \frac{f_{i+1,j} + f_{i-1,j} + f_{i,j+1} + f_{i,j-1} - 4f_{i,j}}{h^2},
+$$
+
+is then one line with no loop. The edges, which lack a neighbor on one side, are left as `NA`:
+
+```{r}
+laplacian <- function(z, h) {
+  nx <- nrow(z)
+  ny <- ncol(z)
+  i <- 2:(nx - 1)
+  j <- 2:(ny - 1)
+  lap <- matrix(NA_real_, nx, ny)
+  lap[i, j] <- (z[i + 1, j] + z[i - 1, j] + z[i, j + 1] + z[i, j - 1] -
+                  4 * z[i, j]) / h^2
+  lap
+}
+
+gradient <- function(z, h) {
+  nx <- nrow(z)
+  ny <- ncol(z)
+  gx <- matrix(NA_real_, nx, ny)
+  gy <- matrix(NA_real_, nx, ny)
+  gx[2:(nx - 1), ] <- (z[3:nx, ] - z[1:(nx - 2), ]) / (2 * h)
+  gy[, 2:(ny - 1)] <- (z[, 3:ny] - z[, 1:(ny - 2)]) / (2 * h)
+  list(x = gx, y = gy)
+}
+```
+
+Check the Laplacian on the test field, whose exact Laplacian is $-2\pi^2 f$, at three grid spacings:
+
+```{r}
+laplacian_error <- function(h) {
+  x <- seq(0, 1, by = h)
+  z <- outer(x, x, \(x, y) sin(pi * x) * sin(pi * y))
+  max(abs(laplacian(z, h) + 2 * pi^2 * z), na.rm = TRUE)
+}
+sapply(c(0.1, 0.05, 0.025), laplacian_error)
+```
+
+Each halving of $h$ cuts the error by a factor of 4: the five-point formula is second-order accurate, like the centered derivatives of @sec-calculus.
+
+## Electrostatics by superposition
+
+The simplest field is one you can add up. The potential of point charges $q_k$ at positions $\mathbf r_k$ is $V = \sum_k q_k / (4\pi\varepsilon_0 |\mathbf r - \mathbf r_k|)$, and `outer()` evaluates one term on the whole grid. A dipole, $\pm 1$ nC charges 2 cm apart, and a square quadrupole of four 1 nC charges:
+
+```{r}
+k_e <- 8.988e9                                 # N m^2 / C^2, 1/(4 pi eps0)
+
+dipole <- tibble(x_m = c(-0.01, 0.01), y_m = c(0, 0), q_c = c(1e-9, -1e-9))
+quadrupole <- tibble(x_m = c(-0.01, 0.01, 0.01, -0.01),
+                     y_m = c(-0.01, -0.01, 0.01, 0.01),
+                     q_c = c(1e-9, -1e-9, 1e-9, -1e-9))
+
+potential_grid <- function(charges, x, y) {
+  v <- matrix(0, length(x), length(y))
+  for (k in seq_len(nrow(charges))) {
+    v <- v + outer(x, y, \(x, y) k_e * charges$q_c[k] /
+                     sqrt((x - charges$x_m[k])^2 + (y - charges$y_m[k])^2))
+  }
+  v
+}
+
+h_m <- 0.001
+x_m <- seq(-0.0495, 0.0495, by = h_m)          # no grid point on a charge
+v_dipole <- potential_grid(dipole, x_m, x_m)
+v_quad <- potential_grid(quadrupole, x_m, x_m)
+```
+
+The loop runs once per charge, and each pass handles all 10,000 grid points at once. The field is $\mathbf E = -\nabla V$. To check the numerical gradient, compare it with the exact Coulomb field, summed the same way, at every grid point more than 5 mm from both charges:
+
+```{r}
+coulomb_field <- function(charges, x, y) {
+  ex <- 0
+  ey <- 0
+  for (k in seq_len(nrow(charges))) {
+    dx <- x - charges$x_m[k]
+    dy <- y - charges$y_m[k]
+    r3 <- (dx^2 + dy^2)^1.5
+    ex <- ex + k_e * charges$q_c[k] * dx / r3
+    ey <- ey + k_e * charges$q_c[k] * dy / r3
+  }
+  list(x = ex, y = ey)
+}
+
+e_num <- gradient(-v_dipole, h_m)
+e_exact <- coulomb_field(dipole, outer(x_m, x_m, \(x, y) x),
+                         outer(x_m, x_m, \(x, y) y))
+rel_error <- sqrt((e_num$x - e_exact$x)^2 + (e_num$y - e_exact$y)^2) /
+  sqrt(e_exact$x^2 + e_exact$y^2)
+nearest_m <- outer(x_m, x_m, \(x, y) pmin(sqrt((x + 0.01)^2 + y^2),
+                                          sqrt((x - 0.01)^2 + y^2)))
+c(beyond_5_mm = max(rel_error[nearest_m > 0.005], na.rm = TRUE),
+  beyond_2_cm = max(rel_error[nearest_m > 0.02], na.rm = TRUE))
+```
+
+The numerical field is within 3.5% of the exact one everywhere more than 5 mm from a charge, and within 0.35% beyond 2 cm. The error grows near the charges, where the potential curves sharply on the scale of the grid. Now plot equipotentials and field directions. The field strength varies by orders of magnitude, so the arrows show direction only, on every sixth grid point:
+
+```{r}
+#| label: fig-pdes-multipoles
+#| fig-cap: "Equipotentials (colored by potential) and field directions (arrows) for a dipole and a square quadrupole of 1 nC charges."
+#| fig-alt: "Two square panels. In the dipole panel, closed equipotential loops surround the positive charge on the left (red) and the negative charge on the right (blue), and arrows run from left to right between them and loop around outside. In the quadrupole panel, four sets of loops of alternating sign sit at the corners of a square, and the arrows run from each positive charge to its two negative neighbors."
+#| fig-width: 7
+#| fig-height: 4
+field_plot_data <- function(v, name) {
+  e <- gradient(-v, h_m)
+  e_size <- sqrt(e$x^2 + e$y^2)
+  grid_to_tibble(v, x_m, x_m) |>
+    mutate(ex = as.vector(e$x / e_size), ey = as.vector(e$y / e_size),
+           config = name)
+}
+multipoles <- bind_rows(field_plot_data(v_dipole, "dipole"),
+                        field_plot_data(v_quad, "quadrupole"))
+arrows <- multipoles |>
+  filter(round((x + 0.0495) / h_m) %% 6 == 3,
+         round((y + 0.0495) / h_m) %% 6 == 3,
+         !is.na(ex), !is.na(ey))
+
+ggplot(multipoles, aes(100 * x, 100 * y)) +
+  geom_segment(data = arrows,
+               aes(xend = 100 * (x + 0.004 * ex),
+                   yend = 100 * (y + 0.004 * ey)),
+               arrow = arrow(length = unit(0.05, "cm")),
+               linewidth = 0.2, color = "gray55") +
+  geom_contour(aes(z = value, color = after_stat(level > 0)),
+               breaks = c(-800, -400, -200, -100, -50, -25,
+                          25, 50, 100, 200, 400, 800)) +
+  scale_color_manual(values = c("steelblue", "firebrick"),
+                     labels = c("V < 0", "V > 0")) +
+  coord_fixed() +
+  facet_wrap(vars(config)) +
+  labs(x = "x (cm)", y = "y (cm)", color = NULL)
+```
+
+@fig-pdes-multipoles shows the near field, where the individual charges dominate. Far from the charges, the dipole's potential falls as $1/r^2$ and its field as $1/r^3$; the quadrupole's are one power faster still, because its dipole moment is zero too. A log-log plot of the field strength along a line from the center, out to 10 m, measures the power:
+
+```{r}
+r_m <- 10^seq(-1, 1, length.out = 30)          # 10 cm to 10 m
+along_ray <- function(charges, name) {
+  e <- coulomb_field(charges, r_m * cos(pi / 6), r_m * sin(pi / 6))
+  tibble(r_m, e_v_m = sqrt(e$x^2 + e$y^2), config = name)
+}
+far_field <- bind_rows(along_ray(dipole, "dipole"),
+                       along_ray(quadrupole, "quadrupole"))
+
+far_field |>
+  summarise(slope = coef(lm(log10(e_v_m) ~ log10(r_m)))[2], .by = config)
+
+e_1m <- coulomb_field(dipole, cos(pi / 6), sin(pi / 6))
+sqrt(e_1m$x^2 + e_1m$y^2)                      # dipole field at 1 m, V/m
+```
+
+Slopes of $-3.00$ and $-4.00$. At 1 m the dipole's field is only 0.3 V/m, a reminder of why the fields of neutral objects are so short-ranged.
+
+## Laplace's equation by relaxation
+
+Superposition needs the charges. Most electrostatics problems give you conductors at fixed potentials instead, and ask for the potential in between, where there is no charge, so $\nabla^2 V = 0$. Set the five-point Laplacian to zero and solve for the middle point:
+
+$$
+V_{i,j} = \tfrac14 \left( V_{i+1,j} + V_{i-1,j} + V_{i,j+1} + V_{i,j-1} \right).
+$$
+
+At every interior point, the potential is the average of its four neighbors. That suggests the oldest method there is, **relaxation**: start from any guess, replace every interior value by the average of its neighbors, and repeat until nothing changes. Doing all points at once from the old values is the **Jacobi method**, and with shifted submatrices it has no inner loop. A logical matrix `fixed` marks the points held at a fixed potential, so the same function handles electrodes anywhere in the grid:
+
+```{r}
+jacobi <- function(v, fixed, tol = 1e-6, max_iter = 1e5) {
+  nx <- nrow(v)
+  ny <- ncol(v)
+  i <- 2:(nx - 1)
+  j <- 2:(ny - 1)
+  free <- !fixed[i, j]
+  for (iter in seq_len(max_iter)) {
+    avg <- (v[i + 1, j] + v[i - 1, j] + v[i, j + 1] + v[i, j - 1]) / 4
+    change <- max(abs(avg[free] - v[i, j][free]))
+    v[i, j][free] <- avg[free]
+    if (change < tol) break
+  }
+  attr(v, "iterations") <- iter
+  v
+}
+```
+
+`v[i, j][free] <- avg[free]` updates only the free points of the interior. The loop over iterations is unavoidable, since each sweep depends on the one before, but each sweep is a handful of whole-matrix operations. The function returns the number of sweeps as an attribute of the result (@sec-data-structures).
+
+The test problem is a long, square metal pipe of side $a$ whose top wall is held at $V_0 = 1$ V while the other three walls are grounded. Separation of variables gives the exact solution as a Fourier sine series over odd $n$,
+
+$$
+V(x, y) = \sum_{n \text{ odd}} \frac{4V_0}{n\pi} \sin\frac{n\pi x}{a} \, \frac{\sinh(n\pi y/a)}{\sinh(n\pi)} ,
+$$
+
+which on the top wall is exactly the square-wave series of @sec-fourier. There is also a neat check without any series. Superpose four copies of the problem, each with a different wall at $V_0$: the sum has every wall at $V_0$, so it is $V_0$ everywhere inside, and by symmetry each copy contributes equally at the center. The center of the box is at exactly $V_0/4$.
+
+```{r}
+box_problem <- function(n, v0 = 1) {
+  v <- matrix(0, n, n)
+  v[, n] <- v0                                 # top wall, y = a
+  fixed <- matrix(FALSE, n, n)
+  fixed[c(1, n), ] <- TRUE
+  fixed[, c(1, n)] <- TRUE
+  list(v = v, fixed = fixed)
+}
+
+box_exact <- function(x, y, a = 1, v0 = 1) {
+  total <- 0
+  for (n in seq(1, 199, by = 2)) {             # sinh() overflows past n = 225
+    total <- total + 4 * v0 / (n * pi) * sin(n * pi * x / a) *
+      sinh(n * pi * y / a) / sinh(n * pi)
+  }
+  total
+}
+
+box <- box_problem(41)
+v_box <- jacobi(box$v, box$fixed)
+attr(v_box, "iterations")
+v_box[21, 21]
+
+s <- seq(0, 1, length.out = 41)                # coordinates in units of a
+exact <- outer(s, s, box_exact)
+max(abs(v_box - exact)[2:40, s <= 0.75])
+```
+
+On a 41 × 41 grid, 2310 sweeps bring the center to 0.2497 V, and over the lower three quarters of the box the result agrees with the series to 0.0004 V. (Near the top corners, where the wall potential jumps from 0 to 1 V, the field is singular and no grid resolves it well.)
+
+```{r}
+#| fig-alt: "Square heat map of the potential in the box, bright yellow along the top wall at 1 V and fading to dark purple at the grounded bottom and sides. White contour lines every 0.1 V are U-shaped curves that all converge on the two top corners, where the wall potential jumps."
+#| fig-width: 5
+#| fig-height: 4.2
+grid_to_tibble(v_box, s, s) |>
+  ggplot(aes(x, y)) +
+  geom_raster(aes(fill = value)) +
+  geom_contour(aes(z = value), breaks = seq(0.1, 0.9, by = 0.1),
+               color = "white", linewidth = 0.3) +
+  scale_fill_viridis_c(name = "V (volts)") +
+  coord_fixed() +
+  labs(x = "x / a", y = "y / a")
+```
+
+Relaxation is slow. Information travels one grid point per sweep, and smoothing out an error spread over $N$ points takes of order $N^2$ sweeps. Count them:
+
+```{r}
+relaxation_cost <- tibble(n = c(11, 21, 41, 81)) |>
+  mutate(
+    result = map(n, \(n) {
+      box <- box_problem(n)
+      jacobi(box$v, box$fixed)
+    }),
+    iterations = map_int(result, \(v) attr(v, "iterations")),
+    center_error_v = map2_dbl(result, n,
+                              \(v, n) v[(n + 1) / 2, (n + 1) / 2] - 0.25)
+  ) |>
+  select(-result)
+relaxation_cost
+```
+
+Each doubling of the grid multiplies the number of sweeps by more than 3, and each sweep has four times as many points to update. The center errors show something worse. On the 81 × 81 grid the loop stopped because no point changed by more than $10^{-6}$ V in a sweep, yet the center is still off by $1.3 \times 10^{-3}$ V. That is also why the sweep count grows a little more slowly than $N^2$: the same tolerance stops a finer grid farther from the answer.
+
+::: {.callout-warning title="A small change is not a small error"}
+When each sweep removes only a tiny fraction of the remaining error, the change per sweep is tiny long before the error is. For Jacobi on an $N \times N$ grid, the error after the last sweep is roughly $2N^2/\pi^2$ times the last change, which for $N = 81$ is `r round(2 * 81^2 / pi^2)`. Test convergence against a known answer, or tighten the tolerance until the answer stops changing.
+:::
+
+### A capacitor in a grounded box
+
+Internal electrodes are just more fixed points. Put a parallel-plate capacitor, two plates 4 cm wide and 2 cm apart at $+1$ and $-1$ V, inside a grounded box 10 cm square. On a 61-point grid the spacing is 1/6 cm, so the plates sit on whole-numbered rows and columns:
+
+```{r}
+n <- 61
+s_m <- seq(0, 0.1, length.out = n)
+h_m <- s_m[2] - s_m[1]
+
+v <- matrix(0, n, n)
+fixed <- matrix(FALSE, n, n)
+fixed[c(1, n), ] <- TRUE
+fixed[, c(1, n)] <- TRUE
+plate <- 19:43                                 # x from 3 to 7 cm
+v[plate, 37] <- 1                              # top plate at y = 6 cm
+v[plate, 25] <- -1                             # bottom plate at y = 4 cm
+fixed[plate, c(25, 37)] <- TRUE
+
+capacitor <- jacobi(v, fixed, tol = 1e-7)
+attr(capacitor, "iterations")
+
+e_cap <- gradient(-capacitor, h_m)
+e_cap$y[31, 31]                                # center, V/m
+```
+
+At the center the field is 99.9 V/m, pointing from the positive plate to the negative one, against the ideal infinite-plate value of $2\text{ V}/0.02\text{ m} = 100$ V/m. Near the edges of the plates it is a different story:
+
+```{r}
+#| label: fig-pdes-capacitor
+#| fig-cap: "A parallel-plate capacitor (thick lines) at ±1 V inside a grounded box: equipotentials every 0.1 V, and field arrows whose length grows as the square root of the field strength."
+#| fig-alt: "Square box with two horizontal plates in the middle. Between the plates the equipotentials are evenly spaced straight lines and the arrows are long, uniform and point downward from the top plate to the bottom one. Beyond the ends of the plates the equipotentials bulge outward in rounded loops, and shorter arrows curve around the plate edges from the top plate to the bottom one."
+#| fig-width: 5
+#| fig-height: 4.6
+cap_df <- grid_to_tibble(capacitor, 100 * s_m, 100 * s_m) |>
+  mutate(i = rep(1:n, times = n), j = rep(1:n, each = n),
+         ex = as.vector(e_cap$x), ey = as.vector(e_cap$y),
+         e_size = sqrt(ex^2 + ey^2),
+         arrow_cm = 0.6 * sqrt(e_size / 100))  # 0.6 cm at 100 V/m
+cap_arrows <- cap_df |>
+  filter(i %% 4 == 3, j %% 4 == 3)
+
+ggplot(cap_df, aes(x, y)) +
+  geom_contour(aes(z = value), breaks = c(-9:-1, 1:9) / 10,
+               color = "gray60", linewidth = 0.3) +
+  geom_segment(data = cap_arrows,
+               aes(xend = x + arrow_cm * ex / e_size,
+                   yend = y + arrow_cm * ey / e_size),
+               arrow = arrow(length = unit(0.05, "cm")), linewidth = 0.3) +
+  annotate("segment", x = 3, xend = 7, y = c(4, 6), yend = c(4, 6),
+           linewidth = 1.5, color = c("steelblue", "firebrick")) +
+  coord_fixed() +
+  labs(x = "x (cm)", y = "y (cm)")
+```
+
+Between the plates the field is uniform (@fig-pdes-capacitor), as the textbook assumes. At the ends it bulges out and curls around from one plate to the other: the **fringing field** that the infinite-plate formula ignores. Its effect on capacitance is small for wide plates close together, and large for these, which are only twice as wide as their gap.
+
+## Faster relaxation, and no relaxation at all
+
+Jacobi's method is easy to vectorize and slow to converge. Two improvements are classic. **Gauss-Seidel** uses each new value as soon as it is computed, instead of waiting for the next sweep, and **successive over-relaxation** (SOR) goes further, overshooting the average by a factor $\omega$ between 1 and 2:
+
+$$
+V_{i,j} \leftarrow V_{i,j} + \omega\left(\bar V_{i,j} - V_{i,j}\right),
+$$
+
+where $\bar V_{i,j}$ is the neighbor average. Using new values as soon as they exist seems to demand a loop over grid points, which in R would cost a hundred times what the vectorized sweep does. The way out is **red-black ordering**. Color the grid like a checkerboard. The four neighbors of a red point are all black, so all the red points can be updated at once from the black ones, and then all the black points from the new red ones:
+
+```{r}
+sor_red_black <- function(v, fixed, omega, tol = 1e-6, max_iter = 1e5) {
+  nx <- nrow(v)
+  ny <- ncol(v)
+  i <- 2:(nx - 1)
+  j <- 2:(ny - 1)
+  red <- outer(i, j, "+") %% 2 == 0
+  free <- !fixed[i, j]
+  for (iter in seq_len(max_iter)) {
+    change <- 0
+    for (color in list(red, !red)) {
+      update <- free & color
+      avg <- (v[i + 1, j] + v[i - 1, j] + v[i, j + 1] + v[i, j - 1]) / 4
+      step <- omega * (avg[update] - v[i, j][update])
+      v[i, j][update] <- v[i, j][update] + step
+      change <- max(change, abs(step))
+    }
+    if (change < tol) break
+  }
+  attr(v, "iterations") <- iter
+  v
+}
+```
+
+With $\omega = 1$ this is Gauss-Seidel. For a square grid of $N$ points per side the best choice is $\omega = 2/[1 + \sin(\pi/(N - 1))]$. Compare the sweep counts with Jacobi's:
+
+```{r}
+sweeps <- tibble(n = c(41, 81)) |>
+  mutate(
+    jacobi = relaxation_cost$iterations[match(n, relaxation_cost$n)],
+    gauss_seidel = map_int(n, \(n) {
+      box <- box_problem(n)
+      attr(sor_red_black(box$v, box$fixed, omega = 1), "iterations")
+    }),
+    omega = 2 / (1 + sin(pi / (n - 1))),
+    sor = map2_int(n, omega, \(n, w) {
+      box <- box_problem(n)
+      attr(sor_red_black(box$v, box$fixed, omega = w), "iterations")
+    })
+  )
+sweeps
+```
+
+Gauss-Seidel needs about half as many sweeps as Jacobi; SOR needs 26 to 43 times fewer, and its count grows like $N$ rather than $N^2$. With SOR, an 81-point grid takes 172 sweeps. For problems that still need a point-by-point loop, such as irregular update orders, @sec-performance shows how to move the loop into C++ with Rcpp.
+
+The most direct method skips iteration altogether. The relaxation equations, one per interior point, are a linear system $A\mathbf v = \mathbf b$, where $A$ is the five-point Laplacian and $\mathbf b$ holds the boundary values that the edge points see. $A$ is huge and almost entirely zeros, which is what sparse matrices are for. On a line, the second difference is a tridiagonal matrix with $-2$ on the diagonal and 1 beside it. On a grid, the 2D Laplacian is the **Kronecker sum** of two copies of it, $I \otimes D_2 + D_2 \otimes I$, which `kronecker()` builds directly:
+
+```{r}
+second_difference <- function(m) {
+  ones <- rep(1, m)
+  bandSparse(m, k = -1:1, diagonals = list(ones[-1], -2 * ones, ones[-1]))
+}
+
+m <- 39                                        # interior points for n = 41
+d2 <- second_difference(m)
+d2[1:4, 1:4]
+eye <- Diagonal(m)
+lap_2d <- kronecker(eye, d2) + kronecker(d2, eye)
+dim(lap_2d)
+c(elements = prod(dim(lap_2d)), nonzero = nnzero(lap_2d))
+```
+
+The matrix has 1521 rows and 2.3 million elements, but only 7449 of them are not zero. `as.vector()` flattens the interior column by column, with $x$ changing fastest, so `kronecker(eye, d2)` differences along $x$ and `kronecker(d2, eye)` along $y$. The top wall at $V_0$ enters every equation for the last interior row of $y$, where it moves to the right-hand side:
+
+```{r}
+laplace_direct <- function(n, v0 = 1) {
+  m <- n - 2
+  d2 <- second_difference(m)
+  eye <- Diagonal(m)
+  lap_2d <- kronecker(eye, d2) + kronecker(d2, eye)
+  b <- matrix(0, m, m)
+  b[, m] <- -v0                                # top wall, moved to the right
+  v <- matrix(0, n, n)
+  v[, n] <- v0
+  v[2:(n - 1), 2:(n - 1)] <- as.vector(solve(lap_2d, as.vector(b)))
+  v
+}
+
+v_direct <- laplace_direct(41)
+v_direct[21, 21] - 0.25
+max(abs(v_direct - v_box))
+```
+
+`solve()` sees a sparse matrix and uses a sparse factorization. The center is $V_0/4$ to within $10^{-15}$ V: the four-box superposition argument holds for the discrete equations too, so the only error is rounding. The Jacobi result differs from the direct one by 0.0003 V, the error the convergence test let through. A 201 × 201 grid, almost 40,000 unknowns, takes a fraction of a second this way:
+
+```{r}
+v_fine <- laplace_direct(201)
+s_fine <- seq(0, 1, length.out = 201)
+max(abs(v_fine - outer(s_fine, s_fine, box_exact))[2:200, s_fine <= 0.75])
+```
+
+The error in the lower three quarters has fallen to 0.00002 V, 24 times smaller than on the 41-point grid for a grid spacing 5 times finer: second-order accuracy again. Relaxation still has its place for very large 3D grids and for nonlinear problems, but for a linear problem that fits in memory, build the sparse matrix and solve it once.
+
+## The heat equation
+
+Temperature in a rod obeys the **heat equation**, or diffusion equation,
+
+$$
+\frac{\partial u}{\partial t} = D\,\frac{\partial^2 u}{\partial x^2},
+$$
+
+where $D$ is the thermal diffusivity, $1.11 \times 10^{-4}$ m²/s for copper. Take a copper rod 10 cm long with both ends held at 20 °C. Replace the second derivative with the centered difference and step forward in time with Euler's method, as in @sec-simulation. That is the **FTCS** scheme (forward time, centered space):
+
+$$
+u_i^{n+1} = u_i^n + r\left(u_{i+1}^n - 2u_i^n + u_{i-1}^n\right), \qquad r = \frac{D\,\Delta t}{\Delta x^2}.
+$$
+
+One vectorized line advances the whole rod. The function stores every step as a column of a matrix, so that position runs down the rows and time across the columns:
+
+```{r}
+ftcs_rod <- function(u0, r, n_steps) {
+  u <- u0
+  i <- 2:(length(u) - 1)
+  history <- matrix(NA_real_, length(u), n_steps + 1)
+  history[, 1] <- u
+  for (step in seq_len(n_steps)) {
+    u[i] <- u[i] + r * (u[i + 1] - 2 * u[i] + u[i - 1])
+    history[, step + 1] <- u
+  }
+  history
+}
+
+d_m2_s <- 1.11e-4                              # copper
+rod_m <- 0.1
+x_m <- seq(0, rod_m, length.out = 51)
+dx_m <- x_m[2] - x_m[1]
+```
+
+The dimensionless number $r$ decides everything. Heat the middle 2 cm of the rod to 100 °C and run 15 steps with $r = 0.4$ and with $r = 0.6$:
+
+```{r}
+#| label: fig-pdes-unstable
+#| fig-cap: "FTCS for a rod with a hot middle section, at r = 0.4 (stable) and r = 0.6 (unstable). Note the different vertical scales."
+#| fig-alt: "Two panels of temperature along the rod at steps 0, 5, 10 and 15. With r equal to 0.4 the initial 100 degree block smooths into a rounded bump that sinks and spreads. With r equal to 0.6 the profile breaks into a sawtooth that flips sign every point, and by step 15 it swings between about minus 600 and plus 730 degrees."
+#| fig-height: 3.2
+hot_rod_c <- ifelse(abs(x_m - rod_m / 2) < 0.01, 100, 20)
+
+stability <- map(c(0.4, 0.6), \(r) {
+  history <- ftcs_rod(hot_rod_c, r = r, n_steps = 15)
+  grid_to_tibble(history[, c(1, 6, 11, 16)], 100 * x_m, c(0, 5, 10, 15)) |>
+    mutate(r = paste("r =", r))
+}) |>
+  bind_rows()
+
+ggplot(stability, aes(x, value, color = factor(y))) +
+  geom_line() +
+  facet_wrap(vars(r), scales = "free_y") +
+  labs(x = "Position (cm)", y = "Temperature (°C)", color = "Step")
+
+stability |> summarise(min_c = min(value), max_c = max(value), .by = c(r, y)) |>
+  filter(y == 15)
+```
+
+At $r = 0.4$ the hot block spreads smoothly (@fig-pdes-unstable). At $r = 0.6$ a zigzag appears, alternating in sign from one grid point to the next, and grows without limit: after 15 steps the "temperature" swings between $-600$ and $+730$ °C. This is a **numerical instability**, and it has nothing to do with the physics. The reason is a Fourier argument. Each sinusoidal mode $e^{ikx}$ on the grid is multiplied at every step by the amplification factor
+
+$$
+G = 1 - 4r\sin^2\frac{k\,\Delta x}{2} .
+$$
+
+For the shortest wavelength the grid can hold, $k\Delta x = \pi$, the factor is $1 - 4r$:
+
+```{r}
+1 - 4 * c(0.4, 0.6)
+```
+
+For $r = 0.4$ the zigzag mode shrinks at every step. For $r = 0.6$ it grows by 40% per step and flips sign each time. FTCS is stable only for
+
+$$
+r = \frac{D\,\Delta t}{\Delta x^2} \le \frac12 .
+$$
+
+The limit is harsh, because halving $\Delta x$ forces $\Delta t$ down by 4. Rounding error alone, at the $10^{-16}$ level, is enough to seed the zigzag mode, so an unstable run always blows up eventually, even from a perfectly smooth start.
+
+Within the limit, the method is accurate. The exact solution for an initial sine profile is a sine that decays as $e^{-D k^2 t}$ with $k = \pi/L$, a time constant of $L^2/(\pi^2 D)$:
+
+```{r}
+sine_rod_c <- 20 + 10 * sin(pi * x_m / rod_m)
+r <- 0.4
+dt_s <- r * dx_m^2 / d_m2_s
+n_steps <- round(20 / dt_s)
+history <- ftcs_rod(sine_rod_c, r = r, n_steps = n_steps)
+
+c(time_s = n_steps * dt_s,
+  ftcs_c = history[26, n_steps + 1] - 20,
+  exact_c = 10 * exp(-d_m2_s * (pi / rod_m)^2 * n_steps * dt_s),
+  decay_time_s = rod_m^2 / (pi^2 * d_m2_s))
+```
+
+After 20 s, about two decay times of 9.1 s, the excess temperature at the center has fallen from 10 K to 1.116 K, against 1.117 K exactly. The steps, about 0.014 s each, were set by stability, not accuracy: nothing in the solution changes on that time scale.
+
+### Spreading as 2Dt
+
+A narrow hot spot spreads into a Gaussian whose variance grows linearly in time, $\sigma^2 = \sigma_0^2 + 2Dt$. Check it on a rod 1 m long, so that the ends stay cold, starting from a Gaussian 1 cm wide. The variance of the profile is $\sum x^2 u / \sum u$ with $u$ the temperature excess:
+
+```{r}
+x_long_m <- seq(-0.5, 0.5, length.out = 401)
+dx_long_m <- x_long_m[2] - x_long_m[1]
+spot <- exp(-x_long_m^2 / (2 * 0.01^2))        # excess over the ends, K
+dt_s <- 0.4 * dx_long_m^2 / d_m2_s
+history <- ftcs_rod(spot, r = 0.4, n_steps = 2000)
+
+spreading <- tibble(step = seq(0, 2000, by = 200)) |>
+  mutate(time_s = step * dt_s,
+         variance_m2 = map_dbl(step, \(s) {
+           u <- history[, s + 1]
+           sum(x_long_m^2 * u) / sum(u)
+         }))
+coef(lm(variance_m2 ~ time_s, data = spreading))
+2 * d_m2_s
+```
+
+The variance grows at $2.22 \times 10^{-4}$ m²/s, which is $2D$, from an intercept of $1.0 \times 10^{-4}$ m², the initial $(1\text{ cm})^2$. Linear growth of the variance is the signature of diffusion; @sec-monte-carlo finds the same law in the positions of random walkers.
+
+### Implicit steps
+
+The stability limit can be removed altogether by evaluating the spatial derivative at the *new* time, or, in the **Crank-Nicolson** scheme, averaging the old and new:
+
+$$
+\left(I - \tfrac{r}{2} D_2\right)\mathbf u^{n+1} = \left(I + \tfrac{r}{2} D_2\right)\mathbf u^{n} + \mathbf b,
+$$
+
+where $D_2$ is the tridiagonal second-difference matrix and $\mathbf b$ carries the fixed end temperatures. Each step now needs a linear solve, but the matrix is tridiagonal, so the solve is fast:
+
+```{r}
+crank_nicolson_rod <- function(u0, r, n_steps) {
+  m <- length(u0) - 2
+  d2 <- second_difference(m)
+  lhs <- Diagonal(m) - (r / 2) * d2
+  rhs <- Diagonal(m) + (r / 2) * d2
+  ends <- numeric(m)
+  ends[c(1, m)] <- r * u0[c(1, m + 2)]         # fixed end temperatures
+  u <- u0
+  inner <- 2:(m + 1)
+  for (step in seq_len(n_steps)) {
+    u[inner] <- as.vector(solve(lhs, rhs %*% u[inner] + ends))
+  }
+  u
+}
+
+tibble(r = c(0.4, 5, 50)) |>
+  mutate(
+    dt_s = r * dx_m^2 / d_m2_s,
+    n_steps = round(20 / dt_s),
+    center_c = map2_dbl(r, n_steps, \(r, n) {
+      crank_nicolson_rod(sine_rod_c, r = r, n_steps = n)[26] - 20
+    }),
+    exact_c = 10 * exp(-d_m2_s * (pi / rod_m)^2 * n_steps * dt_s),
+    error_pct = 100 * (center_c / exact_c - 1)
+  )
+```
+
+At $r = 50$, a hundred times past the explicit limit, the step is 1.8 s and the whole run takes 11 steps, and the answer is still within 1% of exact. For a sharp initial profile, Crank-Nicolson's highest modes decay slowly and oscillate at very large $r$; the fully implicit backward Euler scheme, $(I - rD_2)\mathbf u^{n+1} = \mathbf u^n + \mathbf b$, damps them, at the price of first-order accuracy in time.
+
+::: {.callout-note title="Going further"}
+The **method of lines** discretizes only space, which turns the PDE into a system of ODEs, one per grid point, and hands it to an adaptive ODE solver. deSolve's `ode.1D()` is built for this, and chooses the time step for accuracy while handling the stiffness:
+
+```{r}
+rod_rhs <- function(t, u, parms) {
+  full <- c(20, u, 20)                         # fixed ends
+  list(d_m2_s * diff(full, differences = 2) / dx_m^2)
+}
+mol <- ode.1D(y = sine_rod_c[2:50], times = c(0, 20), func = rod_rhs,
+              parms = NULL, nspec = 1)
+mol[2, 1 + 25] - 20                            # center after 20 s
+10 * exp(-d_m2_s * (pi / rod_m)^2 * 20)        # exact
+```
+
+The remaining difference, under 0.1%, comes from the grid in space, which no time stepper can remove. The ReacTran package builds such models, with fluxes and boundary conditions, for transport problems in 1D to 3D (install it with `install.packages("ReacTran")`). Complicated geometries call for finite elements, which in physics usually means leaving R for FEniCS, deal.II, Elmer, or COMSOL. Problems on periodic domains are often fastest with spectral methods, which differentiate with the FFT of @sec-fourier.
+:::
+
+### Heat in a plate
+
+Nothing changes in two dimensions except the Laplacian, which is already written. A copper plate 6 cm square has its edges held at 20 °C and a disk 2 cm across heated to 100 °C at the center. In 2D the FTCS limit is $r \le 1/4$:
+
+```{r}
+#| fig-alt: "Four square heat maps of a 6 cm copper plate at 0, 0.5, 1 and 2 seconds. A bright 100 degree disk at the center spreads into a soft round glow that dims to about 49, 36 and 28 degrees at its center, while the edges stay at 20 degrees."
+#| fig-width: 7
+#| fig-height: 2.6
+plate_m <- seq(0, 0.06, by = 0.001)
+u <- outer(plate_m, plate_m,
+           \(x, y) ifelse((x - 0.03)^2 + (y - 0.03)^2 < 0.01^2, 100, 20))
+r <- 0.2
+dt_s <- r * 0.001^2 / d_m2_s
+save_at <- round(c(0, 0.5, 1, 2) / dt_s)
+inner <- 2:(length(plate_m) - 1)
+
+snapshots <- list()
+for (step in 0:max(save_at)) {
+  if (step %in% save_at) {
+    snapshots[[length(snapshots) + 1]] <-
+      grid_to_tibble(u, 100 * plate_m, 100 * plate_m) |>
+      mutate(time = sprintf("t = %.1f s", step * dt_s))
+  }
+  u[inner, inner] <- u[inner, inner] + d_m2_s * dt_s *
+    laplacian(u, 0.001)[inner, inner]
+}
+
+plate_temps <- bind_rows(snapshots)
+
+ggplot(plate_temps, aes(x, y, fill = value)) +
+  geom_raster() +
+  scale_fill_viridis_c(name = "°C", option = "inferno") +
+  coord_fixed() +
+  facet_wrap(vars(time), nrow = 1) +
+  labs(x = "x (cm)", y = "y (cm)")
+
+plate_temps |> summarise(hottest_c = max(value), .by = time)
+```
+
+`sprintf()` formats the time labels, as @sec-strings describes. Heat diffuses out of the disk in all directions and drains out through the cold edges, and the center falls from 100 °C to 28 °C in 2 s.
+
+## The wave equation on a string
+
+A string under tension $T$ with mass per length $\mu$ obeys the wave equation,
+
+$$
+\frac{\partial^2 y}{\partial t^2} = c^2 \frac{\partial^2 y}{\partial x^2}, \qquad c = \sqrt{T/\mu}.
+$$
+
+Centered differences in both time and space give the **leapfrog** scheme, which steps from two earlier time levels:
+
+$$
+y_i^{n+1} = 2y_i^n - y_i^{n-1} + C^2\left(y_{i+1}^n - 2y_i^n + y_{i-1}^n\right), \qquad C = \frac{c\,\Delta t}{\Delta x}.
+$$
+
+The **Courant number** $C$ is the number of grid spacings a wave travels in one time step. A string released from rest needs a special first step, $y^1 = y^0 + \tfrac12 C^2 \delta^2 y^0$, where $\delta^2 y$ is the second difference, because there is no level before $y^0$.
+
+```{r}
+leapfrog_string <- function(y0, courant, n_steps) {
+  i <- 2:(length(y0) - 1)
+  c2 <- courant^2
+  history <- matrix(NA_real_, length(y0), n_steps + 1)
+  history[, 1] <- y0
+  y_old <- y0
+  y <- y0
+  y[i] <- y0[i] + 0.5 * c2 * (y0[i + 1] - 2 * y0[i] + y0[i - 1])
+  history[, 2] <- y
+  for (step in 2:n_steps) {
+    y_new <- y
+    y_new[i] <- 2 * y[i] - y_old[i] + c2 * (y[i + 1] - 2 * y[i] + y[i - 1])
+    y_old <- y
+    y <- y_new
+    history[, step + 1] <- y
+  }
+  history
+}
+```
+
+The string is the A string of a classical guitar: 65 cm long, tuned to 110 Hz, so $c = 2Lf_1 = 143$ m/s, and plucked 3 mm sideways at one fifth of its length from the bridge:
+
+```{r}
+length_m <- 0.65
+f1_hz <- 110
+c_m_s <- 2 * length_m * f1_hz
+mu_kg_m <- 3.5e-3
+tension_n <- mu_kg_m * c_m_s^2
+c(c_m_s = c_m_s, tension_n = tension_n)
+
+x_m <- seq(0, length_m, length.out = 101)
+dx_m <- x_m[2] - x_m[1]
+pluck_m <- length_m / 5
+height_m <- 0.003
+y0_m <- ifelse(x_m <= pluck_m, height_m * x_m / pluck_m,
+               height_m * (length_m - x_m) / (length_m - pluck_m))
+```
+
+For a string of 3.5 g/m, the tension comes out at 72 N, typical of a classical guitar. Run four periods at three Courant numbers and look at the largest displacement at the end:
+
+```{r}
+sapply(c(1, 0.9, 1.02), \(courant) {
+  dt_s <- courant * dx_m / c_m_s
+  n_steps <- round(4 / (f1_hz * dt_s))
+  history <- leapfrog_string(y0_m, courant = courant, n_steps = n_steps)
+  max(abs(history[, n_steps + 1]))
+})
+```
+
+At $C = 1$ and $0.9$ the string still has its 3 mm amplitude. At $C = 1.02$ it has reached $10^{129}$ m. This is the **Courant-Friedrichs-Lewy (CFL) condition**, $c\,\Delta t \le \Delta x$: in one step a wave must not travel farther than one grid spacing, because the scheme only passes information between neighbors. A von Neumann analysis like the one for the heat equation gives the same limit.
+
+$C = 1$ exactly is special for the 1D wave equation: the leapfrog scheme then reproduces the exact solution at the grid points. The exact solution is d'Alembert's: the initial shape splits into two half-height copies traveling in opposite directions, which reflect upside down from the fixed ends. For a plucked string, that means the single kink at the pluck point splits into two kinks running apart at speed $c$, with the string straight between them. Snapshots over half a period:
+
+```{r}
+#| label: fig-pdes-string
+#| fig-cap: "A plucked string at eighth-period intervals, computed with the leapfrog scheme at C = 1."
+#| fig-alt: "Five stacked panels of string displacement in millimeters along 65 cm. At t = 0 the string is a triangle peaking at 3 mm, 13 cm from the left end. At 1.14 ms one kink has moved right to about 30 cm while the other has reflected from the left end, leaving a small dip below zero near 3 cm. At 2.27 and 3.41 ms the string is a zigzag of straight segments, partly above and partly below the axis, with the kinks still moving. At 4.55 ms, half a period, it is the original triangle upside down, lowest 13 cm from the right end."
+#| fig-height: 5
+courant <- 1
+dt_s <- courant * dx_m / c_m_s
+steps_per_period <- round(1 / (f1_hz * dt_s))
+steps_per_period
+history <- leapfrog_string(y0_m, courant = courant,
+                           n_steps = 8 * steps_per_period)
+
+snap_steps <- seq(0, steps_per_period / 2, by = steps_per_period / 8)
+grid_to_tibble(1000 * history[, snap_steps + 1], 100 * x_m, snap_steps) |>
+  mutate(time = factor(sprintf("t = %.2f ms", 1000 * y * dt_s))) |>
+  ggplot(aes(x, value)) +
+  geom_hline(yintercept = 0, color = "gray80") +
+  geom_line() +
+  facet_wrap(vars(time), ncol = 1) +
+  labs(x = "Position (cm)", y = "Displacement (mm)")
+
+max(abs(history[, steps_per_period / 2 + 1] + rev(y0_m)))
+```
+
+At half a period, the last panel of @fig-pdes-string, the string is the initial shape turned upside down and reversed end to end, $y(x, T/2) = -y_0(L - x)$, to $10^{-18}$ m.
+
+The sound of a guitar comes from the harmonics in this motion. Record the displacement at one point 6.5 cm from the bridge, as the pickup of an electric guitar would, for eight periods, and take its spectrum. Expanding the initial triangle in a Fourier sine series gives the amplitude of harmonic $n$ as
+
+$$
+b_n = \frac{2hL^2}{\pi^2 n^2\, p(L-p)} \sin\frac{n\pi p}{L},
+$$
+
+for a pluck of height $h$ at position $p$, and the pickup at $x_p$ sees each harmonic multiplied by $\sin(n\pi x_p/L)$, the shape of that mode at the pickup:
+
+```{r}
+pickup <- 11                                   # grid point at 6.5 cm
+signal_m <- history[pickup, 1:(8 * steps_per_period)]
+amplitude_m <- 2 * Mod(fft(signal_m)) / length(signal_m)
+
+b_n <- function(n) {
+  2 * height_m * length_m^2 / (pi^2 * n^2 * pluck_m * (length_m - pluck_m)) *
+    sin(n * pi * pluck_m / length_m)
+}
+harmonics <- tibble(n = 1:10) |>
+  mutate(
+    freq_hz = n * f1_hz,
+    measured_um = 1e6 * amplitude_m[8 * n + 1],
+    predicted_um = 1e6 * abs(b_n(n) * sin(n * pi * x_m[pickup] / length_m))
+  )
+harmonics |> mutate(across(ends_with("um"), \(a) round(a, 2)))
+```
+
+With exactly eight periods in the record, harmonic $n$ falls in element $8n + 1$ of the FFT, with no leakage. The measured amplitudes agree with the formula to better than 1%, and the 5th and 10th harmonics are missing altogether, because a pluck at one fifth of the length sits on a node of those modes. Guitarists use exactly this: plucking near the bridge (small $p$) brightens the tone, because $\sin(n\pi p/L)/n^2$ then falls off slowly with $n$.
+
+Finally, energy. The string's energy is kinetic plus elastic, $E = \int \left[\tfrac12\mu (\partial_t y)^2 + \tfrac12 T(\partial_x y)^2\right] dx$. For the leapfrog scheme the natural discrete version uses the velocity between two time levels and the product of the slopes at those two levels, and that quantity is conserved exactly:
+
+```{r}
+n_t <- ncol(history)
+velocity <- (history[, 2:n_t] - history[, 1:(n_t - 1)]) / dt_s
+slope <- diff(history) / dx_m                  # one row fewer than history
+kinetic_j <- colSums(0.5 * mu_kg_m * velocity^2) * dx_m
+elastic_j <- colSums(0.5 * tension_n * slope[, 1:(n_t - 1)] * slope[, 2:n_t]) *
+  dx_m
+energy_j <- kinetic_j + elastic_j
+range(energy_j)
+diff(range(energy_j)) / mean(energy_j)
+```
+
+The energy, 3.0 mJ, is constant to a part in $10^{14}$ over eight periods, the same no-drift behavior that made Euler-Cromer worth using in @sec-simulation. Both are examples of the symplectic integrators discussed in @sec-odes.
+
+## From fields to random walks
+
+Every method in this chapter replaced a continuous field with values on a grid and derivatives with differences between neighbors. The heat equation has a second, very different, interpretation: the spreading Gaussian with $\sigma^2 = 2Dt$ is what you get from many particles taking independent random steps. @sec-monte-carlo starts from that picture and builds a set of methods on random numbers instead of grids, including a way to solve problems in so many dimensions that no grid could hold them.
+
+## Exercises
+
+1. Change the box so that the top wall has the potential $V_0\sin(\pi x/a)$. The exact solution is then a single term of the series. Solve with `laplace_direct()` (modify `b`) for $n = 21, 41, 81$, and show that the maximum error falls as $h^2$.
+
+2. For the capacitor, compute the charge per unit length on the top plate from Gauss's law: sum the outward normal component of $\varepsilon_0\mathbf E$ around a rectangle that encloses the plate. Compare the capacitance per unit length, $\lambda/\Delta V$, with the ideal $\varepsilon_0 w/d$. How much does fringing add? Repeat with plates twice as wide.
+
+3. Add a source to the Jacobi update to solve Poisson's equation, $\nabla^2 V = -\rho/\varepsilon_0$: the update becomes the neighbor average plus $h^2\rho/(4\varepsilon_0)$. Model a line charge as charge in one grid cell, 2 cm above a grounded plane, and compare the potential with the method of images.
+
+4. Insulate the right end of the rod: replace the fixed temperature there by the condition $\partial u/\partial x = 0$, using a "ghost point" equal to its neighbor. Show that the total heat in the rod (with the left end at 20 °C) now drains through one end only, and find the new decay time of the slowest mode. Compare with $4L^2/(\pi^2 D)$.
+
+5. A piano hammer gives the string an initial velocity instead of a displacement. Start the string flat with $\partial y/\partial t = v_0$ over a 1 cm strip at $p = L/7$ (change the first leapfrog step). Show that the harmonic amplitudes now fall as $1/n$ rather than $1/n^2$, so a struck string sounds brighter than a plucked one. Which harmonic does $p = L/7$ suppress?
+
+6. Run the plucked string at $C = 0.5$ for several periods and plot the shape. The sharp kinks develop ripples that trail behind them. Explain with the leapfrog dispersion relation, $\sin(\omega\Delta t/2) = C\sin(k\Delta x/2)$: which wavelengths travel too slowly?
+
+7. Write a 2D version of `leapfrog_string()` for a square drumhead with fixed edges, using `laplacian()`. Strike it off center, record the displacement at one point, and identify the first few mode frequencies in its spectrum. They should be proportional to $\sqrt{m^2 + n^2}$, so unlike the string's, they are not harmonics.

@@ -1,0 +1,547 @@
+# Text, Formatting, and Regular Expressions {#sec-strings}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Physics is done with numbers, but the numbers arrive wrapped in text and leave as text. They arrive in file names like `run12_T300K_B0.50T.dat`, in instrument headers like `# Temperature (K): 273.4`, and in spreadsheet cells like `"12.3 mm"`. They leave as the line in your lab report that says $g = 9.84 \pm 0.02$ m/s², which has to be rounded correctly, every time, from a number with sixteen digits.
+
+@sec-calculator introduced character values, and @sec-reports showed how to put a computed number into a sentence with inline R. This chapter covers the rest: building strings, formatting numbers for people to read, a function that reports a value with its uncertainty the way a physicist should, the stringr package for working with vectors of text, and regular expressions, a small language for describing patterns in text that turns a folder of awkwardly named files into a tidy table.
+
+## Prerequisites
+
+stringr, which provides the `str_` functions, is part of the tidyverse, along with readr and tidyr, which this chapter also uses.
+
+```{r}
+library(tidyverse)
+```
+
+A few functions come from other packages and are called with `::`, so they need no `library()`. scales and stringi arrive with the tidyverse. testthat (@sec-functions-deep) and errors (@sec-uncertainty) may need installing:
+
+```{r}
+#| eval: false
+install.packages(c("testthat", "errors"))
+```
+
+## String basics
+
+A string is written between double quotes or single quotes. This book uses double quotes, as most R code does. To put a double quote inside a string, or a backslash, **escape** it with a backslash. `print()` shows a string as R stores it, with the escapes. `writeLines()` shows the text itself, as it would appear in a file:
+
+```{r}
+note <- "Timer \"B\" stopped; data in C:\\lab\\run1"
+print(note)
+writeLines(note)
+```
+
+Two more escapes are common: `\n` starts a new line and `\t` is a tab. And `\u` followed by four hexadecimal digits is any Unicode character, which is how to type physics symbols that are not on your keyboard:
+
+```{r}
+writeLines(c("Temperature (\u00b0C)", "Current (\u03bcA)",
+             "Resistance (\u03a9)", "Area (m\u00b2)"))
+```
+
+The four codes are the degree sign, the Greek letter mu, capital omega, and superscript two. The code for any character is easy to find by searching for its name. `nchar()` counts characters, not bytes, so each of these symbols counts as one:
+
+```{r}
+nchar(c("\u03bc", "m\u00b2", "kg"))
+```
+
+Backslashes pile up quickly in regular expressions (later in this chapter) and in LaTeX. A **raw string**, written `r"(...)"`, treats everything between `(` and `)` literally, backslashes included:
+
+```{r}
+writeLines(r"(\frac{1}{2} m v^2)")
+r"(\frac{1}{2} m v^2)"
+```
+
+`print()` shows the backslash doubled, because that is how you would have to type it in an ordinary string. The string itself contains one.
+
+## Combining strings
+
+`paste()` joins its arguments with a space between them, or with whatever you give as `sep`, and `paste0()` joins them with nothing between them. Both are vectorized, so they build many strings at once. `collapse` joins the elements of a vector into a single string:
+
+```{r}
+paste("run", 1:3)
+paste("T", 300, "K", sep = "_")
+paste0("run_", 1:3, ".csv")
+paste(c("Cu", "Al", "brass"), collapse = ", ")
+```
+
+When a string mixes text and several computed values, `str_glue()` is easier to read. Anything inside braces is evaluated as R code:
+
+```{r}
+period_s <- 2.006421
+length_m <- 1
+str_glue("A {length_m} m pendulum has a period of {round(period_s, 3)} s.")
+```
+
+(`glue::glue()` is the same function, from the glue package that stringr borrows it from.)
+
+File names are the classic job for `sprintf()`, which fills a template with values. `%03d` means "an integer, padded with zeros to three digits", so the names sort in the right order:
+
+```{r}
+sprintf("run_%03d.csv", c(1, 12, 123))
+```
+
+Without the padding, `run_12.csv` would sort between `run_1.csv` and `run_2.csv`.
+
+## Formatting numbers
+
+R prints numbers with seven significant digits by default, which is right for neither a report nor a table. Rounding with `round()` or `signif()` (@sec-calculator) changes the number. Formatting turns it into text that looks the way you want, and leaves the number alone. Base R has three tools.
+
+`format()` is the general one. `digits` sets significant digits, `nsmall` the minimum number of decimal places, `scientific` forces or forbids powers of ten, `big.mark` separates thousands, and `width` pads to a fixed width:
+
+```{r}
+format(pi, digits = 3)
+format(2.5, nsmall = 2)
+format(0.000012345, scientific = TRUE)
+format(1234567.891, big.mark = ",")
+```
+
+`formatC()` uses the conventions of C. `format = "f"` gives fixed decimals, `"e"` scientific notation, and `"g"` whichever is shorter, while `width` and `flag` control padding:
+
+```{r}
+formatC(pi, format = "f", digits = 3)
+formatC(6.62607015e-34, format = "e", digits = 3)
+formatC(c(3.14159, 314159, 0.000314159), format = "g", digits = 3)
+formatC(c(1, 10, 100), width = 6, flag = "0")
+```
+
+`sprintf()` is the most flexible, because one template can mix text and several numbers. Each `%` code describes one value:
+
+```{r}
+sprintf("%.3f", pi)                      # 3 decimal places
+sprintf("%e", 6.62607015e-34)            # scientific
+sprintf("%.2e", 6.62607015e-34)          # scientific, 2 decimals
+sprintf("%g", c(0.0001, 123456, 1234567))
+sprintf("%+.2f", c(0.5, -0.25))          # always show the sign
+sprintf("%.1f%%", 37.6)                  # %% is a literal percent sign
+sprintf("%s: %.2f m/s^2", c("Earth", "Moon"), c(9.81, 1.62))
+```
+
+`%e` alone gives six decimals, `%g` switches to scientific notation for very large or small numbers, and `%s` inserts a string. Put a number between `%` and the letter, as in `%8.3f`, to set a minimum width for lining up columns.
+
+For axis labels, the scales package has functions that make formatters, which ggplot2's scale functions accept as their `labels` argument (@sec-figures):
+
+```{r}
+scales::label_number(accuracy = 0.01, suffix = " m")(c(1.234, 10))
+scales::label_scientific(digits = 3)(c(6.62607015e-34, 1.380649e-23))
+```
+
+Note the two sets of parentheses: `label_number()` is a function factory (@sec-functions-deep), so it returns a function, which is then called on the numbers.
+
+### Powers of ten in a report
+
+`6.63e-34` is fine in code and wrong in a report, where it should read $6.63 \times 10^{-34}$. In a Quarto document, that means LaTeX. This helper writes a number in that form, using `sprintf()` to do the rounding and `sub()` to split the result at the `e`:
+
+```{r}
+sci_latex <- function(x, digits = 3) {
+  s <- sprintf("%.*e", digits - 1, x)        # e.g. "6.63e-34"
+  mantissa <- sub("e.*", "", s)              # everything before the e
+  exponent <- as.integer(sub(".*e", "", s))  # everything after it
+  paste0(mantissa, " \\times 10^{", exponent, "}")
+}
+
+sci_latex(6.62607015e-34, digits = 4)
+sci_latex(c(9.9996e5, 1.602177e-19))
+```
+
+The `*` in `%.*e` takes the number of decimals from an argument. Letting `sprintf()` round before splitting matters: 999,960 to three figures is $1.00 \times 10^6$, not $10.0 \times 10^5$. In a Quarto document you put the call inside math, as inline code:
+
+````{.markdown}
+Planck's constant is $h = `r knitr::inline_expr("sci_latex(h_j_s, digits = 4)")`$ J s.
+````
+
+```{r}
+#| include: false
+h_j_s <- 6.62607015e-34
+```
+
+which renders as: Planck's constant is $h = `r sci_latex(h_j_s, digits = 4)`$ J s.
+
+## Reporting a value with its uncertainty
+
+A measured value is reported with its uncertainty, and the two are rounded together. The usual convention:
+
+1. Round the uncertainty to one significant figure, or to two if its first digit is 1. (Rounded to one figure, an uncertainty that starts with 1 can change by up to a third: 0.014 would become 0.01.)
+2. Round the value to the same decimal place as the uncertainty.
+3. For very large or very small numbers, factor out a common power of ten, as in $(6.674 \pm 0.015) \times 10^{-11}$ m³ kg⁻¹ s⁻².
+
+Conventions vary. @sec-fitting rounded $g$'s uncertainty of 0.0158 m/s² to one figure, 0.02. The two-figure rule for a leading 1 gives 0.016. Some fields always use two figures. Choose one convention for a report and use it throughout. A compact alternative puts the uncertainty in the last digits in parentheses: 9.841(16) means $9.841 \pm 0.016$, the form CODATA uses for the fundamental constants.
+
+Rules like these are worth writing once as a function. It needs a helper to turn an exponent such as `-11` into Unicode superscripts. `chartr()` translates characters one for one:
+
+```{r}
+to_superscript <- function(x) {
+  chartr("-0123456789",
+         "\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079",
+         x)
+}
+
+to_superscript(c(-11, 23))
+```
+
+The function itself follows the three rules. Every step is vectorized (`ifelse()` rather than `if`, as @sec-functions-deep explained), so it works on whole columns:
+
+```{r}
+format_measurement <- function(value, uncertainty, unit = "",
+                               style = c("pm", "parens")) {
+  style <- match.arg(style)
+  stopifnot("uncertainty must be positive" = all(uncertainty > 0))
+
+  # Rule 3: a power of ten, only for very large or very small values
+  power <- floor(log10(abs(value)))
+  power <- ifelse(value != 0 & (abs(value) < 1e-3 | abs(value) >= 1e4),
+                  power, 0)
+  value <- value / 10^power
+  uncertainty <- uncertainty / 10^power
+
+  # Rule 1: one significant figure, or two if the first digit is 1
+  unc_power <- floor(log10(uncertainty))
+  first_digit <- floor(uncertainty / 10^unc_power)
+  digits <- ifelse(first_digit == 1, 2, 1) - 1 - unc_power
+  decimals <- pmax(digits, 0)
+
+  # Rule 2: round the value to the same decimal place
+  value_txt <- sprintf("%.*f", decimals, round(value, digits))
+  unc_txt <- sprintf("%.*f", decimals, round(uncertainty, digits))
+  last_digits <- sprintf("%.0f", round(uncertainty, digits) * 10^decimals)
+
+  number <- if (style == "pm") {
+    ifelse(power == 0,
+           paste(value_txt, "\u00b1", unc_txt),
+           paste0("(", value_txt, " \u00b1 ", unc_txt, ")"))
+  } else {
+    paste0(value_txt, "(", last_digits, ")")
+  }
+  number <- ifelse(power == 0, number,
+                   paste0(number, " \u00d7 10", to_superscript(power)))
+  str_trim(paste(number, unit))
+}
+```
+
+`digits` is the number of decimal places to round to. It is negative for large uncertainties, since `round(1234, -1)` rounds to the nearest ten. `decimals`, never negative, is how many decimal places to print. The symbols are written as escapes, `\u00b1` for ± and `\u00d7` for ×, so the code survives any editor.
+
+Test it on cases whose answers you know, including the awkward ones:
+
+```{r}
+results <- tribble(
+  ~quantity,       ~value,     ~uncertainty, ~unit,
+  "g",             9.8407,     0.0158,       "m/s²",
+  "tau",           599.3,      7.8,          "s",
+  "G",             6.674e-11,  0.015e-11,    "m³ kg⁻¹ s⁻²",
+  "k_B",           1.3809e-23, 0.0042e-23,   "J/K",
+  "count rate",    12346,      111,          "counts/min",
+  "peak position", 1234,       56,           "channels",
+  "voltage",       2.3456,     0.0096,       "V"
+)
+
+results |>
+  mutate(
+    report  = format_measurement(value, uncertainty, unit),
+    compact = format_measurement(value, uncertainty, unit, style = "parens")
+  ) |>
+  select(report, compact)
+```
+
+Every row, from $g$ at the top to the voltage at the bottom, follows the rules. The uncertainty of 7.8 s rounds to one figure, 8 s, and the value to the nearest second. The count rate gets a power of ten. The peak position's uncertainty of 56 channels rounds to 60, and the value to the nearest ten. The voltage's uncertainty of 0.0096 V rounds up to 0.010 V, written with the trailing zero because that zero is significant. Once the cases look right, pin them down with tests (@sec-functions-deep) that stay silent while they pass:
+
+```{r}
+testthat::expect_identical(format_measurement(9.8407, 0.0158, "m/s²"),
+                           "9.841 ± 0.016 m/s²")
+testthat::expect_identical(format_measurement(599.3, 7.8, "s"), "599 ± 8 s")
+testthat::expect_identical(format_measurement(6.674e-11, 0.015e-11,
+                                              style = "parens"),
+                           "6.674(15) × 10⁻¹¹")
+```
+
+In a Quarto report, the function goes in inline code, so the sentence is rounded correctly every time the data changes: `` `r knitr::inline_expr("format_measurement(g, g_se, 'm/s²')")` ``.
+
+::: {.callout-tip title="Let a package carry the uncertainty"}
+The errors package, used in @sec-uncertainty, attaches an uncertainty to a number and propagates it through arithmetic. It also formats the result, with one significant figure of uncertainty unless you ask for more:
+
+```{r}
+format(errors::set_errors(9.8407, 0.0158))
+format(errors::set_errors(9.8407, 0.0158), digits = 2, notation = "plus-minus")
+```
+:::
+
+## Working with text: stringr
+
+stringr's functions all start with `str_`, take the text as their first argument, and are vectorized. Here is a folder listing as it might come from a lab computer, with inconsistent capitals and stray spaces:
+
+```{r}
+files <- c("Run01_Cu_295K.csv", "run02_Al_77K.CSV", " run03_Cu_4K.csv",
+           "run10_Si_295K.dat", "run11_Cu_77K.csv  ")
+str_length(files)
+```
+
+Two of the names carry stray spaces, which `str_length()` counts like any other character. `str_trim()` removes spaces from both ends (`str_squish()` also collapses repeated spaces inside), and `str_to_lower()` makes the capitals consistent:
+
+```{r}
+files <- str_trim(files)
+str_to_lower(files)
+```
+
+`str_sub()` takes characters by position, with negative positions counting from the end:
+
+```{r}
+str_sub(files, 1, 5)
+str_sub(files, -3)
+```
+
+`str_detect()` asks whether each string contains a pattern and returns `TRUE` or `FALSE`, so it works inside `filter()`. `str_subset()` keeps the strings that match, and `str_count()` counts matches:
+
+```{r}
+str_detect(files, "Cu")
+str_subset(files, "Cu")
+str_count(files, "_")
+```
+
+`str_starts()` and `str_ends()` test the two ends, and `str_replace()`, `str_replace_all()`, and `str_remove()` edit:
+
+```{r}
+str_ends(str_to_lower(files), ".csv")
+str_replace_all(files, "_", " ")
+str_remove(files, "_.*")
+```
+
+`str_split()` breaks strings into pieces at a separator. Each string can give a different number of pieces, so it returns a list (@sec-data-structures):
+
+```{r}
+str_split(files[1:2], "_")
+```
+
+Finally, `str_pad()` pads to a fixed width, the stringr counterpart of `%03d`:
+
+```{r}
+str_pad(c(1, 12, 123), width = 3, pad = "0")
+```
+
+The patterns in `str_remove(files, "_.*")` and `str_detect(files, "Cu")` are not just text. They are regular expressions, the subject of the next section.
+
+## Regular expressions
+
+A **regular expression**, or regex, is a pattern that describes a set of strings. Most characters match themselves: the pattern `Cu` matches the text "Cu". A few are special:
+
+| Pattern | Matches |
+|:---|:---|
+| `.` | any single character |
+| `\d`, `\s`, `\w` | a digit, a space or tab, a letter, digit, or underscore |
+| `[abc]`, `[0-9]`, `[^0-9]` | one of the characters listed, one in a range, one *not* listed |
+| `?`, `*`, `+` | the item before it zero or one times, zero or more, one or more |
+| `{n}`, `{n,m}` | the item before it exactly $n$ times, from $n$ to $m$ times |
+| `^`, `$` | the start and the end of the string |
+| `(...)` | a group, treated as one item, and remembered |
+
+A vertical bar means "or": `csv|dat` matches either extension, and with a group around it, `\.(csv|dat)$` matches a file name that ends in either. And `_.*`, used above, means an underscore followed by any number of any characters: everything from the first underscore on.
+
+To match a special character literally, put a backslash before it: `\.` is a literal dot and `\(` a literal parenthesis. In an ordinary R string the backslash itself must be escaped, so the pattern `\d` is typed `"\\d"` and `\.` is typed `"\\."`. Raw strings avoid the doubling: `r"(\d)"` is the same pattern. `str_view()` shows exactly what a pattern matches, between angle brackets, which makes it the best way to develop one:
+
+```{r}
+str_view("run12_T300K_B0.50T.dat", "\\d+")
+```
+
+`\d+` is one or more digits, so it found four separate runs of digits, including the two halves of `0.50`.
+
+### A pattern for numbers
+
+A real number in a data file may have a sign, a decimal point, digits on either side of it, and an exponent. Built one piece at a time:
+
+- `[-+]?` an optional sign,
+- `(\d+\.?\d*|\.\d+)` digits with an optional decimal point and more digits, or a decimal point followed by digits (for `.5`),
+- `([eE][-+]?\d+)?` an optional exponent: `e` or `E`, an optional sign, and digits.
+
+```{r}
+number_regex <- r"([-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?)"
+
+candidates <- c("1.6e-19", "-3.2", "42", ".5", "+6.02E23", "e5", "1.2.3")
+str_detect(candidates, paste0("^", number_regex, "$"))
+```
+
+Anchoring the pattern with `^` and `$` asks whether the *whole* string is a number. The first five are. `"e5"` has no digits before its exponent, and `"1.2.3"` has two decimal points, so they are not.
+
+### Extracting what matches
+
+`str_extract()` returns the first match in each string, `str_extract_all()` every match (as a list, since each string may have a different number), and `str_match()` the match *and* the pieces inside its groups:
+
+```{r}
+str_extract("q = -1.602e-19 C", number_regex)
+str_extract_all("B = 0.50 T at T = 300 K", number_regex)
+str_match("iv_273K.csv", r"(iv_(\d+)K)")
+```
+
+`str_match()` returns a matrix. The first column is the whole match, and each later column is one group, in order. That makes groups the tool for taking apart structured names. Three files from a magnetoresistance run, each named for its run number, temperature, and field:
+
+```{r}
+runs <- c("run12_T300K_B0.50T.dat", "run13_T300K_B1.00T.dat",
+          "run14_T77K_B0.25T.dat")
+
+str_match(runs, r"(run(\d+)_T(\d+)K_B([\d.]+)T)")
+```
+
+`[\d.]+` is one or more characters that are digits or dots. Inside square brackets the dot is literal, so it needs no backslash. tidyr's `separate_wider_regex()` does the same job directly on a column of a tibble. You give it a vector of patterns, and every pattern with a name becomes a column:
+
+```{r}
+tibble(file = runs) |>
+  separate_wider_regex(
+    file,
+    patterns = c("run", run = r"(\d+)", "_T", temp_k = r"(\d+)",
+                 "K_B", field_t = r"([\d.]+)", r"(T\.dat)")
+  ) |>
+  mutate(across(everything(), as.numeric))
+```
+
+The unnamed patterns (`run`, `_T`, `K_B`, and `T\.dat`) must match but are thrown away. `across(everything(), as.numeric)` converts every column from text to numbers, a dplyr idiom covered in @sec-transform.
+
+### Numbers in instrument headers
+
+The diode files of @sec-iteration start with four lines of header:
+
+```{r}
+header <- read_lines("data/diode/iv_273K.csv", n_max = 4)
+header
+```
+
+`read_lines()` reads a file as a character vector, one element per line, and `n_max` stops it early. The measured temperature, 273.4 K, is in the header and nowhere else (the file name says only 273). Find the line, then extract the number:
+
+```{r}
+header |>
+  str_subset("Temperature") |>
+  str_extract(number_regex) |>
+  as.numeric()
+```
+
+Matching the label as well as the number is safer, in case another header line ever contains a number. The parentheses around `K` are literal, so they are escaped, and the group captures only the value:
+
+```{r}
+str_match(header, r"(Temperature \(K\): ([\d.]+))")[, 2]
+```
+
+The `NA`s are the lines that did not match.
+
+### parse_number()
+
+For the common case of one number surrounded by text, readr's `parse_number()` needs no pattern at all. It drops everything before the first number and after it, and understands grouping commas:
+
+```{r}
+parse_number(c("12.3 mm", "1,234.5 counts", "-0.5 V", "T = 300 K"))
+```
+
+It is the quick fix for a column that came in as text because of units, as in @sec-debugging. Many countries write a decimal comma, and `parse_number()` handles that through a `locale`:
+
+```{r}
+parse_number("1.234,5",
+             locale = locale(decimal_mark = ",", grouping_mark = "."))
+```
+
+`parse_number()` takes the *first* number it finds, so it is the wrong tool for `"run12_T300K_B0.50T.dat"`, where it would return 12. That is the job of `str_match()`.
+
+### Putting it together: a table of runs
+
+Every `str_` function is vectorized, so each one works on a column inside `mutate()` or `filter()`. Here the messy folder listing from the stringr section becomes a table of runs, one column per piece of information in the names:
+
+```{r}
+tibble(file = files) |>
+  filter(str_detect(file, regex(r"(\.csv$)", ignore_case = TRUE))) |>
+  mutate(
+    run      = parse_number(file),
+    material = str_match(file, "_([A-Za-z]+)_")[, 2],
+    temp_k   = parse_number(str_extract(file, r"(\d+K)"))
+  )
+```
+
+`regex(..., ignore_case = TRUE)` makes the match ignore capitals, so `.CSV` counts as `.csv`. The temperature needs two steps, because `parse_number()` alone would find the run number first: `str_extract()` isolates the piece that ends in `K`, and `parse_number()` reads the number from it. The opposite of `regex()` is `fixed()`, which matches its pattern as plain text, special characters and all: `str_detect(file, fixed("."))` looks for a literal dot. A table like this, joined to the data by file name (@sec-transform), is how a folder of runs becomes one data set.
+
+::: {.callout-warning title="Regular expressions are easy to get almost right"}
+A pattern that works on the three file names you tested can fail on the fourth. Test patterns with `str_view()` on real examples, including awkward ones, and check the result: `sum(is.na(...))` after `str_extract()` counts the strings that did not match.
+:::
+
+## Text in plots and files
+
+Strings built with this chapter's tools make good plot labels. Here are the four diode sweeps, with a legend label for each temperature built from the file name, and a Greek mu in the axis label:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Current in microamps on a logarithmic axis against voltage from 0.25 to 0.6 V for four temperatures, labeled 273 K, 296 K, 323 K, and 348 K. Each sweep is a straight line on the log axis; the hotter the diode, the higher the current at a given voltage, by more than three orders of magnitude between 273 K and 348 K."
+iv <- read_csv(list.files("data/diode", full.names = TRUE), id = "file",
+               comment = "#", show_col_types = FALSE) |>
+  rename(voltage_v = `Voltage (V)`, current_a = `Current (A)`) |>
+  mutate(temperature = str_glue("{parse_number(basename(file))} K"))
+
+ggplot(iv, aes(voltage_v, current_a * 1e6, color = temperature)) +
+  geom_line() +
+  scale_y_log10(labels = scales::label_log()) +
+  labs(x = "Voltage (V)", y = "Current (\u03bcA)", color = NULL)
+```
+
+`basename()` strips the folder from a path, leaving `iv_273K.csv`, and `parse_number()` takes the 273 from it. `scales::label_log()` writes the axis labels as powers of ten, $10^{-3}$ rather than `1e-03`. Unicode works in any ggplot2 label: superscripts for units (`"m/s\u00b2"`, `"s\u207b\u00b9"`), Greek letters, the degree sign. For anything more, such as subscripts, fractions, or a whole equation, use plotmath or the latex2exp package, both covered in @sec-figures.
+
+### Encodings
+
+A text file is a sequence of bytes, and an **encoding** says which bytes mean which characters. Almost everything now uses UTF-8, which can represent every character in every language, and readr assumes it. Older Windows software, including some instrument software, writes Latin-1 (or its relative Windows-1252) instead. ASCII characters (unaccented letters, digits, and punctuation) are the same in both, so the problem only shows up with symbols. Here is a file written in Latin-1, saved to a temporary file:
+
+```{r}
+latin1_file <- tempfile(fileext = ".csv")
+text <- "time (s),temperature (\u00b0C)\n0,85.0\n"
+writeBin(iconv(text, from = "UTF-8", to = "latin1", toRaw = TRUE)[[1]],
+         latin1_file)
+
+read_lines(latin1_file)
+```
+
+Read as UTF-8, the degree sign is the byte `\xb0`, which is not a valid UTF-8 character. Tell readr the encoding through `locale()` and it reads correctly:
+
+```{r}
+read_csv(latin1_file, locale = locale(encoding = "latin1"),
+         show_col_types = FALSE)
+```
+
+When you do not know a file's encoding, `guess_encoding()` makes an educated guess. Save your own files as UTF-8, which RStudio does by default.
+
+### Characters that look the same
+
+The micro sign and the Greek letter mu look identical, and they are different characters:
+
+```{r}
+units <- c("\u00b5A", "\u03bcA")
+units
+units[1] == units[2]
+sprintf("U+%04X", map_int(units, \(u) utf8ToInt(str_sub(u, 1, 1))))
+```
+
+(`\(u)` is shorthand for `function(u)`, from @sec-functions-deep.) Keyboards and older software tend to produce the micro sign, U+00B5. Greek text, and most symbol pickers, give mu, U+03BC. A filter for `"μA"` silently misses every row written with the other one. The ohm sign and capital omega, and the angstrom sign and Å, are two more such pairs, and the degree sign has several look-alikes. Unicode normalization maps such compatibility characters to one standard form:
+
+```{r}
+stringi::stri_trans_nfkc(units)
+stringi::stri_trans_nfkc(units)[1] == units[2]
+```
+
+stringi, which stringr is built on, was installed along with it. Normalize unit labels from mixed sources before you compare or group by them.
+
+Dates and times are text too, until you parse them. They have their own package, lubridate, and their own section in @sec-import.
+
+::: {.callout-note title="Going further"}
+The strings and regular expressions chapters of *R for Data Science* (<https://r4ds.hadley.nz>) go further into stringr and into regex features this chapter skipped, such as lookarounds and backreferences. `vignette("regular-expressions", package = "stringr")` is a compact reference. For pulling numbers out of large, messy instrument logs, readr's `read_lines()` and stringr usually suffice, and @sec-import shows the readr options that do most of the work before a regular expression is needed.
+:::
+
+This chapter ends Part II. You now have the language itself: numbers, vectors, data structures, functions, iteration, debugging, and text. Part III turns to data, starting with @sec-import on reading the files that real instruments produce.
+
+## Exercises
+
+1. Write `writeLines()` calls that print each of these exactly: `E = mc²`, `λ = 589 nm`, `ΔT = 5 °C`, and `C:\data\run1.csv` (the last using a raw string).
+
+2. Use `sprintf()` to make the file names `pendulum_L0.20m_trial1.csv` through `pendulum_L1.00m_trial3.csv` for the nine lengths and three trials of the pendulum data. (`expand_grid()` from @sec-iteration helps.) How many are there?
+
+3. Format the speed of light, Planck's constant, and Avogadro's number with `format()`, `formatC()`, and `sprintf()`, each to four significant figures. Which function do you find easiest to read, and why?
+
+4. Extend `format_measurement()` with an argument `two_digit_leading_one = TRUE` that switches off the two-figure rule, so that you can match @sec-fitting's convention. Check that it gives `"9.84 ± 0.02 m/s²"` for $g$ when switched off.
+
+5. Write a regular expression that matches times written as `mm:ss.s`, such as `02:31.4`, and use `str_match()` to convert a vector of them to seconds.
+
+6. Read all four diode headers with `map()` and `read_lines()`, and build a tibble with one row per file: the file name, the nominal temperature from the file name, the measured temperature from the header, and the date. How large is the largest difference between nominal and measured temperatures?
+
+7. The vector `c("2.5 kΩ", "470 Ω", "1.2 MΩ", "33 kΩ")` holds resistor values. Convert it to a numeric vector in ohms, using `parse_number()` for the number and `str_detect()` or `case_when()` for the prefix. Make sure your code still works when the omega is the ohm sign, U+2126.
+
+8. A spectrometer writes lines such as `"Peak 3: 661.7 keV, FWHM 46.2 keV, area 15230(140)"`. Write a function that turns a vector of such lines into a tibble with columns for the peak number, energy, width, area, and the area's uncertainty.

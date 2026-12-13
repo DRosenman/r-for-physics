@@ -1,0 +1,363 @@
+# Quick Reference {#sec-quick-reference}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+This appendix collects the R used most often in this book, one task per line, with the chapter that explains it. Keep it open next to RStudio. The code assumes `library(tidyverse)` has been run. Names such as `df`, `x`, `f`, and `fit` stand for your own data frame, vector, function, and fitted model, and column names such as `length_m` come from the book's data sets.
+
+## Getting around
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Install a package (once) | `install.packages("deSolve")` | @sec-install |
+| Load a package (every session) | `library(tidyverse)` | @sec-install |
+| Use one function without loading its package | `broom::tidy(fit)` | @sec-tidyverse |
+| Open a function's help page | `?seq` | @sec-install |
+| Search all help pages | `??"elliptic integral"` | @sec-debugging |
+| Run the current line or selection | Ctrl+Enter (Cmd+Enter on a Mac) | @sec-install |
+| Type the assignment arrow `<-` | Alt and minus (Option and minus) | @sec-calculator |
+| Type the pipe | Ctrl+Shift+M (Cmd+Shift+M) | @sec-tidyverse |
+| Cancel a command, or escape the `+` prompt | Esc | @sec-install |
+| Start again from a clean session | Session, then Restart R | @sec-reports |
+| Keep one course or lab together | File, then New Project | @sec-install |
+| See which folder R reads from | `getwd()` | @sec-data-frames |
+| See the type and shape of anything | `str(x)`, `class(x)` | @sec-data-frames |
+| "could not find function" | load its package, or fix the spelling | @sec-install |
+| "object not found" | create it first, or fix the spelling or capitals | @sec-install |
+| "unexpected symbol" | a missing operator, comma, or bracket | @sec-install |
+| Carry on after an error | `tryCatch(expr, error = \(e) NA)` | @sec-debugging |
+| Make a small example for a question | `reprex::reprex()` | @sec-debugging |
+| Record package versions for a project | `renv::init()`, then `renv::snapshot()` | @sec-workflow |
+
+## Numbers and vectors
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Scientific notation | `6.674e-11` | @sec-calculator |
+| Integer division, remainder | `200 %/% 60`, `200 %% 60` | @sec-calculator |
+| Natural and base-10 logarithms | `log(x)`, `log10(x)` | @sec-calculator |
+| Degrees to radians | `angle_deg * pi / 180` | @sec-calculator |
+| Round for a report | `round(x, digits = 2)`, `signif(x, digits = 3)` | @sec-calculator |
+| Compare computed numbers | `isTRUE(all.equal(a, b))` | @sec-calculator |
+| Complex numbers | `z <- 3 + 4i`, then `Mod(z)`, `Arg(z)`, `Re(z)`, `Im(z)`, `Conj(z)` | @sec-numbers |
+| Square root of a negative number | `sqrt(as.complex(-4))` | @sec-numbers |
+| Physical constants (CODATA) | `constants::syms$h`, `constants::syms$k` | @sec-numbers |
+| Attach units, convert them | `units::set_units(9.81, m/s^2)`, `units::set_units(g, ft/s^2)` | @sec-numbers |
+| Make a vector | `c(2.01, 1.98, 2.05)` | @sec-vectors |
+| Evenly spaced values | `seq(0, 2, by = 0.1)`, `seq(0, 1, length.out = 50)` | @sec-vectors |
+| 1 to n, safe when n is 0 | `seq_len(n)`, `seq_along(x)` | @sec-vectors-deep |
+| Repeat values | `rep(9.81, times = 3)` | @sec-vectors |
+| Elements by position | `x[1]`, `x[length(x)]`, `x[-1]` (all but the first) | @sec-vectors |
+| Elements by condition | `x[x > 0]`, `which(x > 0)`, `sum(x > 0)` | @sec-vectors |
+| Elements by name | `g_m_s2 <- c(earth = 9.81, moon = 1.62)`, `g_m_s2["moon"]` | @sec-vectors |
+| Summaries | `sum(x)`, `mean(x)`, `sd(x)`, `range(x)` | @sec-vectors |
+| Where the largest value is | `which.max(x)` | @sec-vectors |
+| Differences, running total | `diff(x)`, `cumsum(x)` | @sec-vectors |
+| Skip missing values | `mean(x, na.rm = TRUE)` | @sec-vectors |
+| Find missing values | `is.na(x)` | @sec-vectors-deep |
+| Sort, order, reverse | `sort(x)`, `order(x)`, `rev(x)` | @sec-vectors-deep |
+| Element-by-element minimum, maximum | `pmin(x, y)`, `pmax(x, 0)` | @sec-vectors-deep |
+| Bin and count | `cut(x, breaks = 10)`, `table(x)` | @sec-vectors-deep |
+| Every pairing of two vectors | `outer(x, y)`, `expand_grid(x = x, y = y)` | @sec-vectors-deep |
+| Magnitude and dot product | `sqrt(sum(f^2))`, `sum(f * d)` | @sec-vectors |
+| Quick plot of two vectors | `plot(t, y, type = "l")` | @sec-vectors |
+
+## Functions, loops, and lists
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Write a function | `period <- function(length_m, g = 9.81) 2 * pi * sqrt(length_m / g)` | @sec-functions |
+| Short anonymous function | `\(x) x^2` | @sec-functions-deep |
+| Stop on bad input | `stopifnot(length_m > 0)` | @sec-functions |
+| Choose element by element | `ifelse(v >= v_escape, "escapes", "falls back")` | @sec-functions |
+| Loop over positions | `for (i in seq_along(x)) { ... }` | @sec-functions |
+| Loop until a condition fails | `while (height_m >= 0.01) { ... }` | @sec-functions |
+| Let a one-number-at-a-time function take vectors | `vf <- Vectorize(f)` | @sec-functions-deep |
+| Apply a function to each element | `purrr::map_dbl(x, f)`, `sapply(x, f)` | @sec-iteration |
+| Keep every step of an iteration | `purrr::accumulate(seq_len(n), \(x, i) f(x), .init = x0)` | @sec-iteration |
+| Make a list, take an element | `run <- list(mass_kg = 0.05)`, `run$mass_kg`, `run[["mass_kg"]]` | @sec-data-frames |
+| Make a matrix | `matrix(1:6, nrow = 2)`, `matrix(v, nrow = 2, byrow = TRUE)` | @sec-data-structures |
+| Matrix shape, row, column | `dim(m)`, `m[2, ]`, `m[, 3]` | @sec-data-structures |
+| Column and row sums or means | `colSums(m)`, `rowMeans(m)`, `apply(m, 2, sd)` | @sec-data-structures |
+| Format numbers in text | `sprintf("g = %.2f m/s²", g)` | @sec-strings |
+| Join text | `paste0("iv_", 296, "K.csv")` | @sec-strings |
+| Pull a number out of text | `parse_number("273.4 K")` | @sec-strings |
+
+## Data frames and dplyr
+
+The pipe, `|>`, hands the table on its left to the function on its right, so a calculation reads as a list of steps (@sec-tidyverse). Every dplyr verb takes a data frame first and returns a new one. The standard summary, from @sec-dplyr:
+
+```{r}
+#| eval: false
+pendulum_summary <- read_csv("data/pendulum.csv") |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(
+    period_sd = sd(period_s),      # before period_s is replaced by its mean
+    n         = n(),
+    period_s  = mean(period_s),
+    .by = length_m
+  ) |>
+  mutate(period_se = period_sd / sqrt(n))
+```
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Make a tibble | `tibble(length_m = c(0.2, 0.4), time_10_s = c(8.98, 12.71))` | @sec-tidyverse |
+| Look at a table | `glimpse(df)`, `summary(df)` | @sec-tidyverse |
+| One column as a vector | `df$length_m`, `pull(df, length_m)` | @sec-data-frames |
+| Keep rows | `filter(df, length_m > 0.5, trial != 2)` | @sec-dplyr |
+| Match any of several values | `filter(df, length_m %in% c(0.2, 1.0))` | @sec-dplyr |
+| Keep, drop, rename columns | `select(df, length_m, time_10_s)`, `select(df, -trial)`, `rename(df, new = old)` | @sec-dplyr |
+| Add or change a column | `mutate(df, period_s = time_10_s / 10)` | @sec-dplyr |
+| Sort rows, largest first | `arrange(df, desc(g_m_s2))` | @sec-dplyr |
+| Summarize each group | `summarise(df, mean_s = mean(period_s), .by = length_m)` | @sec-dplyr |
+| Count rows in each group | `count(df, trial)` | @sec-dplyr |
+| First or last row | `slice_head(df, n = 1)`, `slice_tail(df, n = 1)` | @sec-simulation |
+| First or last value in a group | `first(x)`, `last(x)` | @sec-simulation |
+| Previous or next row | `lag(x)`, `lead(x)` | @sec-transform |
+| Several cases | `case_when(x < 0 ~ "below", .default = "above")` | @sec-transform |
+| Same change to many columns | `mutate(df, across(c(a, b), \(v) v / 1000))` | @sec-transform |
+| Weighted mean of a column | `weighted.mean(x, w = 1 / sigma^2)` | @sec-transform |
+| Add columns from another table | `left_join(df, benches, by = "length_m")` | @sec-dplyr |
+| Stack tables, recording the source | `bind_rows(euler = a, cromer = b, .id = "method")` | @sec-simulation |
+| Wide to long | `pivot_longer(df, cols = starts_with("trial"), names_to = "trial", values_to = "time_10_s")` | @sec-tidyverse |
+| Long to wide | `pivot_wider(df, names_from = trial, values_from = time_10_s)` | @sec-tidy-data |
+| Fill in missing combinations | `complete(df, length_m, trial)` | @sec-tidy-data |
+| One row (and one model) per group | `nest(df, .by = source)` | @sec-tidy-data |
+| Base R summary by group | `aggregate(period_s ~ length_m, data = df, FUN = mean)` | @sec-data-frames |
+
+## Reading and writing files
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Read a CSV file | `read_csv("data/pendulum.csv")` | @sec-tidyverse |
+| Silence the column report | `read_csv(file, show_col_types = FALSE)` | @sec-tidyverse |
+| Skip `#` comment lines in a header | `read_csv(file, comment = "#")` | @sec-import |
+| Skip lines, supply names | `read_csv(file, skip = 4, col_names = c("voltage_v", "current_a"))` | @sec-import |
+| Find files by pattern | `list.files("data/diode", pattern = "\\.csv$", full.names = TRUE)` | @sec-import |
+| Read many files into one table | `read_csv(files, id = "file", comment = "#")` | @sec-import |
+| Read an Excel sheet | `readxl::read_excel("data.xlsx", sheet = 1)` | @sec-import |
+| Read or write Parquet | `arrow::read_parquet(file)`, `arrow::write_parquet(df, file)` | @sec-import |
+| Save and reload one R object | `saveRDS(fit, "fit.rds")`, `readRDS("fit.rds")` | @sec-import |
+| Parse timestamps | `lubridate::ymd_hms("2026-10-21 14:03:00")` | @sec-import |
+| Read a MATLAB `.mat` file | `R.matlab::readMat("data.mat", fixNames = FALSE)` | @sec-matlab |
+| Base R reader | `read.csv("data/pendulum.csv")` | @sec-data-frames |
+| Write a CSV file | `write_csv(df, "results/summary.csv")` | @sec-dplyr |
+
+## Plotting with ggplot2
+
+Points with error bars and a theory curve, from @sec-ggplot2:
+
+```{r}
+#| eval: false
+ggplot(pendulum_summary, aes(x = length_m, y = period_s)) +
+  geom_function(fun = \(L) 2 * pi * sqrt(L / 9.81), color = "gray50") +
+  geom_errorbar(aes(ymin = period_s - period_se, ymax = period_s + period_se),
+                width = 0.02) +
+  geom_point() +
+  labs(x = "Length (m)", y = "Period (s)")
+```
+
+A log axis, facets, and saving to a file:
+
+```{r}
+#| eval: false
+ggplot(cooling, aes(time_s, temp_c - 21.5)) +
+  geom_point() +
+  scale_y_log10() +
+  labs(x = "Time (s)", y = "Temperature above room (°C)")
+
+ggplot(pendulum, aes(length_m, time_10_s / 10)) +
+  geom_point() +
+  facet_wrap(vars(trial))
+
+ggsave("figures/period.pdf", width = 6, height = 4)
+```
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Points, lines | `geom_point()`, `geom_line()` | @sec-ggplot2 |
+| Error bars | `geom_errorbar(aes(ymin = y - se, ymax = y + se))` | @sec-ggplot2 |
+| Curve of a function | `geom_function(fun = f)` | @sec-ggplot2 |
+| Straight-line fit | `geom_smooth(method = "lm", formula = y ~ x, se = FALSE)` | @sec-ggplot2 |
+| Reference line | `geom_hline(yintercept = 0, linetype = "dashed")` | @sec-fitting |
+| Histogram | `geom_histogram(binwidth = 1)` | @sec-visualize |
+| Shaded band | `geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.3)` | @sec-visualize |
+| Path in row order (phase space, orbits) | `geom_path()` | @sec-visualize |
+| Field on a grid | `geom_raster(aes(fill = v))`, `geom_contour(aes(z = v))` | @sec-visualize |
+| Color by a column (mapping) | `aes(color = factor(trial))` | @sec-ggplot2 |
+| One fixed color (setting) | `geom_line(color = "steelblue")` | @sec-ggplot2 |
+| Axis labels, title, caption | `labs(x = "Length (m)", y = "Period (s)", title = ...)` | @sec-ggplot2 |
+| Log axes | `scale_y_log10()`, `scale_x_log10()` | @sec-ggplot2 |
+| Zoom without dropping data | `coord_cartesian(xlim = c(0, 4))` | @sec-figures |
+| Equal scales on both axes | `coord_fixed()` | @sec-figures |
+| Math in a label | `latex2exp::TeX(r"($\omega_0$ (rad/s))")` | @sec-figures |
+| Change the overall look | `theme_minimal()`, `theme_bw()` | @sec-ggplot2 |
+| One panel per group | `facet_wrap(vars(trial))` | @sec-ggplot2 |
+| Plots side by side, stacked | `p1 + p2`, `p1 / p2` (patchwork) | @sec-figures |
+| Save the last plot | `ggsave("fig.pdf", width = 6, height = 4)` | @sec-ggplot2 |
+
+## Fitting
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Fit a straight line | `fit <- lm(y ~ x, data = df)` | @sec-fitting |
+| Force it through the origin | `lm(y ~ 0 + x, data = df)` | @sec-fitting |
+| Do arithmetic in the formula | `lm(period_s^2 ~ length_m, data = df)` | @sec-fitting |
+| Fit a polynomial | `lm(y ~ poly(x, 2, raw = TRUE), data = df)` | @sec-least-squares |
+| Weight by known uncertainties | `lm(y ~ x, data = df, weights = 1 / sigma^2)` | @sec-least-squares |
+| Fit a curve | `nls(temp_c ~ t_room + delta * exp(-time_s / tau), data = df, start = list(t_room = 20, delta = 65, tau = 600))` | @sec-fitting |
+| Coefficient table | `summary(fit)`, `broom::tidy(fit)` | @sec-fitting |
+| Estimates, 95% intervals, covariance | `coef(fit)`, `confint(fit)`, `vcov(fit)` | @sec-fitting |
+| Whole-fit statistics | `broom::glance(fit)` | @sec-fitting |
+| Data with fitted values and residuals | `broom::augment(fit)` | @sec-fitting |
+| Predict at new values | `predict(fit, newdata = tibble(x = 0.55))` | @sec-fitting |
+| Confidence or prediction interval (`lm` only) | `predict(fit, newdata, interval = "confidence")` or `"prediction"` | @sec-least-squares |
+| Chi-squared of a weighted `lm` fit, and reduced | `deviance(fit)`, `deviance(fit) / df.residual(fit)` | @sec-least-squares |
+| Compare nested models | `anova(fit_simple, fit_full)` | @sec-least-squares |
+| Maximum likelihood | `optim(start, negative_log_likelihood)` | @sec-likelihood |
+
+## Uncertainty
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Standard error of a mean | `sd(x) / sqrt(length(x))` | @sec-dplyr |
+| Standard error for each group | `summarise(df, se = sd(x) / sqrt(n()), .by = group)` | @sec-dplyr |
+| Weighted mean, and its uncertainty | `weighted.mean(x, w = 1 / sigma^2)`, `1 / sqrt(sum(1 / sigma^2))` | @sec-uncertainty |
+| Add independent relative uncertainties | `sqrt(rel_length^2 + (2 * rel_period)^2)` | @sec-fitting |
+| Partial derivative for propagation | `D(quote(4 * pi^2 * L / T^2), "T")` | @sec-uncertainty |
+| Monte Carlo propagation | `sd(4 * pi^2 * rnorm(1e5, length_m, s_length) / rnorm(1e5, period_s, s_period)^2)` | @sec-uncertainty |
+| Carry uncertainties through arithmetic | `errors::set_errors(0.500, 0.002)` | @sec-uncertainty |
+| Value ± uncertainty in text | `sprintf("%.2f ± %.2f m/s²", g, g_se)` | @sec-strings |
+| Uncertainty of a count | `sqrt(counts)` | @sec-probability |
+| Density, probability, quantile, random draw | `dnorm()`, `pnorm()`, `qnorm()`, `rnorm()`; also `dpois()`, `pt()`, `qt()` | @sec-probability |
+| Agreement of two results, in sigmas | `abs(a - b) / sqrt(s_a^2 + s_b^2)` | @sec-probability |
+
+## Numerical methods
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Definite integral | `integrate(f, 0, Inf)$value` | @sec-calculus |
+| Integral of sampled data | `pracma::trapz(x, y)` | @sec-calculus |
+| Root in an interval | `uniroot(f, c(a, b))$root` | @sec-calculus |
+| Roots of a polynomial (constant term first) | `polyroot(c(1, -2, 0, 1))` | @sec-calculus |
+| Minimum of one variable | `optimize(f, c(a, b))$minimum` | @sec-calculus |
+| Minimum of several variables | `optim(c(1, 1), f)$par` | @sec-calculus |
+| Symbolic derivative | `D(quote(x^2 * sin(x)), "x")` | @sec-calculus |
+| Symbolic algebra | `Ryacas::yac_str("Integrate(x) x*Exp(-x)")` | @sec-mathematica |
+| Interpolate | `approx(x, y, xout = 1.5)$y`, `splinefun(x, y)` | @sec-calculus |
+| Differential equations | `deSolve::ode(y0, times, func, parms)` | @sec-odes |
+| Solve a linear system | `solve(A, b)` | @sec-linear-algebra |
+| Matrix product, transpose | `A %*% B`, `t(A)` | @sec-linear-algebra |
+| Eigenvalues and eigenvectors (largest first) | `e <- eigen(A)`, then `e$values`, `e$vectors` | @sec-linear-algebra |
+| Sparse matrix | `Matrix::sparseMatrix(i, j, x = values)` | @sec-linear-algebra |
+| Discrete Fourier transform, power | `fft(x)`, `Mod(fft(x))^2` | @sec-fourier |
+| Inverse transform | `fft(X, inverse = TRUE) / length(X)` | @sec-fourier |
+| Time a calculation | `system.time(expr)`, `bench::mark(expr)` | @sec-performance |
+| Call Python | `reticulate::import("numpy")` | @sec-python |
+
+The shape of a deSolve model, from @sec-odes: a function of time, state, and parameters that returns the derivatives in a list.
+
+```{r}
+#| eval: false
+library(deSolve)
+
+spring <- function(t, y, parms) {
+  with(as.list(parms), list(c(y[2], -k / m * y[1])))
+}
+
+sol <- ode(y = c(x = 0.1, v = 0), times = seq(0, 10, by = 0.01),
+           func = spring, parms = c(k = 2, m = 0.5))
+as_tibble(as.data.frame(sol))
+```
+
+## Simulation
+
+The Euler-Cromer loop of @sec-simulation, for a mass on a spring. Only the acceleration line changes from problem to problem:
+
+```{r}
+#| eval: false
+k <- 2                          # N/m
+m <- 0.5                        # kg
+dt <- 0.01                      # s
+n_steps <- 2000
+
+x <- numeric(n_steps + 1)
+v <- numeric(n_steps + 1)
+x[1] <- 0.1                     # m, released from rest
+
+for (i in seq_len(n_steps)) {
+  a <- -k / m * x[i]            # the physics goes here
+  v[i + 1] <- v[i] + a * dt     # update the velocity first,
+  x[i + 1] <- x[i] + v[i + 1] * dt   # then the position with the new velocity
+}
+
+sim <- tibble(time_s = dt * (0:n_steps), x_m = x, v_m_s = v,
+              energy_j = 0.5 * m * v^2 + 0.5 * k * x^2)
+```
+
+| To do this | R code | Chapter |
+|---|---|---|
+| Make random numbers repeatable | `set.seed(42)` | @sec-probability |
+| Uniform, normal, Poisson draws | `runif(n)`, `rnorm(n, mean, sd)`, `rpois(n, lambda)` | @sec-probability |
+| Draw from a set of values | `sample(c(-1, 1), n, replace = TRUE)` | @sec-monte-carlo |
+| A random walk | `cumsum(sample(c(-1, 1), n, replace = TRUE))` | @sec-monte-carlo |
+| Monte Carlo estimate of an integral | `mean(f(runif(n, a, b))) * (b - a)` | @sec-monte-carlo |
+| Check energy conservation | `max(abs(energy_j / energy_j[1] - 1))` | @sec-simulation |
+| A grid of parameter values to sweep | `expand_grid(k = c(1, 2), m = c(0.5, 1))` | @sec-iteration |
+| Simulate gravitating bodies | `orbitr::simulate_system()` | @sec-orbitr |
+| Move a slow loop to C++ | `Rcpp::cppFunction()` | @sec-performance |
+
+## Quarto
+
+A lab report in one file, from @sec-reports: a YAML header, text with equations and cross-references, and chunks whose options start with `#|`.
+
+````{.markdown}
+---
+title: "Measuring g with a Simple Pendulum"
+format: html
+---
+
+```{{r}}
+#| label: setup
+#| include: false
+library(tidyverse)
+```
+
+## Results {#sec-results}
+
+The slope gives $g =$ `r knitr::inline_expr("round(g, 2)")` m/s², as @fig-fit shows.
+
+$$
+T = 2\pi\sqrt{L/g}
+$$ {#eq-period}
+
+```{{r}}
+#| label: fig-fit
+#| fig-cap: "Period squared against length."
+#| echo: false
+ggplot(pendulum_summary, aes(length_m, period_s^2)) + geom_point()
+```
+````
+
+The chunk options you will use most:
+
+- `#| echo: false` runs the code and shows only its output.
+- `#| include: false` runs the code and shows nothing.
+- `#| eval: false` shows the code without running it.
+- `#| label: fig-name` with `#| fig-cap: "..."` numbers a figure and makes it referable.
+- `#| fig-width: 6` and `#| fig-height: 4` set the figure size in inches.
+- `#| warning: false` and `#| message: false` hide warnings and messages.
+
+| To do this | Write this | Chapter |
+|---|---|---|
+| Put a computed number in a sentence | inline R, as in the example above | @sec-reports |
+| Refer to a figure, table, equation, section | `@fig-fit`, `@tbl-periods`, `@eq-period`, `@sec-results` | @sec-reports |
+| Inline and display equations | `$T = 2\pi\sqrt{L/g}$`, and `$$ ... $$` on lines of their own | @sec-reports |
+| A formatted table | `knitr::kable(df, digits = 3, col.names = c(...))` | @sec-reports |
+| Render | Render button, or Ctrl+Shift+K (Cmd+Shift+K) | @sec-reports |
+| PDF output | `format: pdf`, after `quarto install tinytex` once | @sec-reports |
+| Insert a chunk | Ctrl+Alt+I (Cmd+Option+I) | @sec-reports |
+| Citations, papers, theses, slides | `bibliography: refs.bib`, then `[@key]` in the text | @sec-quarto-deep |

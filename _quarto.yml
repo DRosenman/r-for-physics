@@ -2,12 +2,13 @@ project:
   type: book
   output-dir: _book
   resources:
-    - CNAME        # tells GitHub Pages the custom domain on every publish
-    - data/*.csv   # the book's data sets, downloadable from the site
+    - CNAME            # tells GitHub Pages the custom domain on every publish
+    - data/*.csv       # the book's data sets, downloadable from the site
+    - data/diode/*.csv
 
 book:
   title: "R for Physics"
-  subtitle: "A Whirlwind Tour of R for Physics Students"
+  subtitle: "A Whirlwind Tour and a Deep Dive for Physics Students"
   author: "Dave Rosenman"
   site-url: https://rforphysics.daverosenman.com
   repo-url: https://github.com/DRosenman/r-for-physics
@@ -34,30 +35,69 @@ book:
     left: "Copyright 2026 [Dave Rosenman](about.qmd). Free to read under CC BY-NC-ND 4.0."
     center: "[orbit-r.com](https://orbit-r.com) · [book.orbit-r.com](https://book.orbit-r.com) · [daverosenman.com](https://daverosenman.com)"
     right: "Built with [Quarto](https://quarto.org)."
+  # Part I is the weekend tour; Parts II-VII are the deep dive. Each part's
+  # .qmd file holds its title and a short introduction.
   chapters:
     - index.qmd
-    - part: "Getting Started"
+    - part: part-whole-picture.qmd
       chapters:
         - 01-install.qmd
         - 02-calculator.qmd
-    - part: "Base R"
-      chapters:
         - 03-vectors.qmd
         - 04-functions.qmd
         - 05-data-frames.qmd
-    - part: "The Tidyverse"
-      chapters:
         - 06-tidyverse.qmd
         - 07-dplyr.qmd
         - 08-ggplot2.qmd
         - 09-fitting.qmd
-    - part: "Doing Physics"
-      chapters:
         - 10-simulation.qmd
         - 11-orbitr.qmd
         - 12-lab-reports.qmd
         - 13-where-next.qmd
+    - part: part-language.qmd
+      chapters:
+        - numbers.qmd
+        - vectors-in-depth.qmd
+        - data-structures.qmd
+        - functions-in-depth.qmd
+        - iteration.qmd
+        - debugging.qmd
+        - strings.qmd
+    - part: part-data.qmd
+      chapters:
+        - import.qmd
+        - tidy-data.qmd
+        - transform.qmd
+        - visualize.qmd
+        - figures.qmd
+    - part: part-measurement.qmd
+      chapters:
+        - probability.qmd
+        - uncertainty.qmd
+        - least-squares.qmd
+        - likelihood.qmd
+    - part: part-computation.qmd
+      chapters:
+        - calculus.qmd
+        - odes.qmd
+        - linear-algebra.qmd
+        - quantum.qmd
+        - fourier.qmd
+        - pdes.qmd
+        - monte-carlo.qmd
+        - performance.qmd
+    - part: part-communicate.qmd
+      chapters:
+        - quarto-in-depth.qmd
+        - workflow.qmd
+    - part: part-other-tools.qmd
+      chapters:
+        - matlab.qmd
+        - mathematica.qmd
+        - python.qmd
   appendices:
+    - quick-reference.qmd
+    - further-reading.qmd
     - about.qmd
 
 # Every chapter is executed with R/knitr. `freeze: auto` caches results so a

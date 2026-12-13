@@ -1,0 +1,859 @@
+# Functions in Depth {#sec-functions-deep}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-functions showed you how to write a function: a name, some arguments, a body, and a value that comes back. @sec-simulation wrapped a whole integrator in one, so that a simulation became a single line. That is enough to write functions. This chapter is about writing functions you can trust with a lab report or a thesis: functions that refuse bad input, that work on a column of data as readily as on one number, that take other functions as arguments so that one integrator serves every force law in the course, and that do not quietly change their answers when something else in your script changes.
+
+Most of it is about how R itself treats functions: how it matches the arguments you supply, when it evaluates them, and where it looks for a name the function does not define. Those three rules explain several bugs that otherwise look like magic, including one that only physicists seem to hit: naming a temperature `T`.
+
+## Prerequisites
+
+The language itself is base R. The tidyverse supplies the tibbles that the simulation functions return, and the data-frame and plotting functions near the end.
+
+```{r}
+library(tidyverse)
+```
+
+The last section checks functions with testthat, called with `::` so it needs no `library()`. Install it once if you do not have it:
+
+```{r}
+#| eval: false
+install.packages("testthat")
+```
+
+## What a function is made of
+
+Here is the pendulum period from @sec-functions, with the unit added to the name of `g`:
+
+```{r}
+pendulum_period <- function(length_m, g_m_s2 = 9.81) {
+  2 * pi * sqrt(length_m / g_m_s2)
+}
+```
+
+A function is an object like any other, and it has three parts you can ask for. `formals()` returns the arguments with their defaults, `body()` the code, and `environment()` the place where the function was created:
+
+```{r}
+formals(pendulum_period)
+body(pendulum_period)
+environment(pendulum_period)
+```
+
+`length_m` has no default, which is why nothing is printed after it. `R_GlobalEnv` is the global environment, the workspace your script creates its variables in. The environment seems like trivia now. It is the key to the sections on closures and scope below.
+
+A function returns the value of the last expression it evaluates. To leave earlier, use `return()`. A ball thrown straight up at 12 m/s, as in @sec-vectors, reaches a height $h$ when $h = v_0 t - \tfrac12 g t^2$. The smaller root of that quadratic is the time on the way up, but only if the ball gets that high:
+
+```{r}
+time_to_height <- function(height_m, v0_m_s, g_m_s2 = 9.81) {
+  max_height_m <- v0_m_s^2 / (2 * g_m_s2)
+  if (height_m > max_height_m) {
+    return(NA_real_)            # the ball never gets there
+  }
+  (v0_m_s - sqrt(v0_m_s^2 - 2 * g_m_s2 * height_m)) / g_m_s2
+}
+
+time_to_height(5, v0_m_s = 12)
+time_to_height(8, v0_m_s = 12)
+```
+
+The ball passes 5 m after 0.53 s and never reaches 8 m, because its peak is 7.34 m. `NA_real_` is a missing value of type double, so the function returns the same type whichever branch runs. Use `return()` for exits like this one, at the top of a function, and let the normal result be the last line.
+
+A function called for what it does rather than what it returns should return its input with `invisible()`. The value is still returned, but it is not printed when you call the function on its own. This one reports on a data set and passes it along untouched, so it can sit in the middle of a pipeline:
+
+```{r}
+report_rows <- function(data) {
+  cat(nrow(data), "rows,", sum(is.na(data)), "missing values\n")
+  invisible(data)
+}
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE)
+
+pendulum_g <- pendulum |>
+  report_rows() |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / (time_10_s / 10)^2)
+```
+
+Without `invisible()`, calling `report_rows(pendulum)` at the Console would print the whole table after the one-line report. The assignment arrow works the same way, which is why `x <- 5` prints nothing.
+
+## How R matches arguments
+
+You can supply arguments by position, by name, or by a mixture:
+
+```{r}
+pendulum_period(1, 1.62)
+pendulum_period(g_m_s2 = 1.62, length_m = 1)
+pendulum_period(g_m_s2 = 1.62, 1)
+```
+
+All three give the period of a 1 m pendulum on the Moon. R matches in three passes: first arguments whose names match exactly, then names that match the beginning of an argument's name, then whatever is left, by position. The second pass, **partial matching**, means `pendulum_period(len = 1)` works and quietly sets `length_m`. It exists for typing speed at the Console. Do not rely on it in a script, because a later version of the function may add an argument that also starts with `len`. Setting `options(warnPartialMatchArgs = TRUE)` makes R warn whenever it happens.
+
+The convention in this book, and in most R code, is to give the first one or two arguments by position, since they are obvious from the function's name, and to name everything after that.
+
+### Defaults can depend on other arguments
+
+A default is an expression, and it can use the other arguments. @sec-simulation suggested a hundred or so time steps per period of an oscillator. That rule can be the default:
+
+```{r}
+simulate_oscillator <- function(x0_m, v0_m_s, k_n_m, mass_kg,
+                                dt_s = 2 * pi * sqrt(mass_kg / k_n_m) / 100,
+                                t_max_s = 10 * 2 * pi * sqrt(mass_kg / k_n_m),
+                                method = c("euler-cromer", "euler")) {
+  method <- match.arg(method)
+  n <- round(t_max_s / dt_s)
+  x <- numeric(n + 1)
+  v <- numeric(n + 1)
+  x[1] <- x0_m
+  v[1] <- v0_m_s
+
+  for (i in 1:n) {
+    a <- -k_n_m / mass_kg * x[i]
+    v[i + 1] <- v[i] + a * dt_s
+    if (method == "euler") {
+      x[i + 1] <- x[i] + v[i] * dt_s
+    } else {
+      x[i + 1] <- x[i] + v[i + 1] * dt_s
+    }
+  }
+
+  tibble(
+    time_s   = dt_s * (0:n),
+    x_m      = x,
+    v_m_s    = v,
+    energy_j = 0.5 * mass_kg * v^2 + 0.5 * k_n_m * x^2
+  )
+}
+```
+
+This is the function from @sec-simulation with three changes. The arguments carry their units. The time step defaults to a hundredth of the period, and the run length to ten periods, so you can leave both out. And `method` is handled by `match.arg()`, which the next few paragraphs explain.
+
+```{r}
+simulate_oscillator(0.1, 0, k_n_m = 2, mass_kg = 0.5) |>
+  slice_tail(n = 1)
+```
+
+The period is $2\pi\sqrt{0.5/2} \approx 3.14$ s, so the default step is about 0.031 s and the run lasts about 31 s, a thousand steps. The final energy is the 0.01 J the mass started with, to within the small wobble @sec-simulation described.
+
+Dependent defaults work because of **lazy evaluation**: R evaluates an argument only when the body first uses it, and it evaluates a default inside the function, where the other arguments are visible. An argument that is never used is never evaluated at all:
+
+```{r}
+lazy_demo <- function(x, y) {
+  x * 2
+}
+
+lazy_demo(3, y = stop("this is never evaluated"))
+```
+
+### One of several methods: match.arg()
+
+The version in @sec-simulation tested `if (method == "euler")` and used Euler-Cromer otherwise. So `method = "Euler"`, with a capital E, silently ran Euler-Cromer, and you would have compared Euler-Cromer with itself. The fix is to list the allowed values as the default, `method = c("euler-cromer", "euler")`, and to call `match.arg(method)` on the first line. If you leave `method` out, you get the first value in the list. If you give one of the others, you get that one. Anything else is an error that lists the choices:
+
+```{r}
+#| error: true
+simulate_oscillator(0.1, 0, k_n_m = 2, mass_kg = 0.5, method = "Euler")
+```
+
+With a valid choice, the comparison takes one line each:
+
+```{r}
+simulate_oscillator(0.1, 0, k_n_m = 2, mass_kg = 0.5, method = "euler") |>
+  slice_tail(n = 1)
+```
+
+Ten periods of Euler's method at a hundred steps per period multiply the energy by about 51. This is the drift from @sec-simulation, made worse by the larger time step, 0.031 s instead of 0.02 s.
+
+### Was it supplied? missing() and NULL
+
+Sometimes a function should accept one of two equivalent inputs. An angular frequency can come from a period or from a frequency, and `missing()` tells you which one the caller gave:
+
+```{r}
+angular_frequency <- function(period_s, freq_hz) {
+  if (!missing(period_s)) {
+    2 * pi / period_s
+  } else {
+    2 * pi * freq_hz
+  }
+}
+
+angular_frequency(period_s = 2.006)
+angular_frequency(freq_hz = 60)
+```
+
+The 1 m pendulum swings at about 3.13 rad/s, and North American mains voltage oscillates at 377 rad/s.
+
+The other way to make an argument optional is a default of `NULL`, R's value for "nothing". Test it with `is.null()`. This suits an input that changes what the function does when it is present, such as the uncertainties in a fit. Without them, the fit is unweighted. With them, each point is weighted by $1/\sigma^2$, as @sec-fitting described:
+
+```{r}
+fit_line <- function(x, y, sigma_y = NULL) {
+  w <- if (is.null(sigma_y)) NULL else 1 / sigma_y^2
+  coef(lm(y ~ x, weights = w))
+}
+```
+
+`lm()` treats `weights = NULL` as no weights, so `NULL` passes straight through. Here is the pendulum's $T^2$ against $L$, fitted both ways. The uncertainty in $T^2$ is $2T\sigma_T$:
+
+```{r}
+pendulum_summary <- pendulum |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(
+    period_se = sd(period_s) / sqrt(n()),
+    period_s  = mean(period_s),
+    .by = length_m
+  ) |>
+  mutate(
+    period_sq_s2    = period_s^2,
+    period_sq_se_s2 = 2 * period_s * period_se
+  )
+
+slopes_s2_m <- c(
+  unweighted = fit_line(pendulum_summary$length_m,
+                        pendulum_summary$period_sq_s2)[["x"]],
+  weighted   = fit_line(pendulum_summary$length_m,
+                        pendulum_summary$period_sq_s2,
+                        sigma_y = pendulum_summary$period_sq_se_s2)[["x"]]
+)
+
+4 * pi^2 / slopes_s2_m
+```
+
+The unweighted slope gives the $g = 9.84$ m/s² of @sec-fitting. Weighting gives 9.82 m/s², because the most precise points now count for more. Which to believe, and how to get the uncertainty, is a question for @sec-least-squares.
+
+## Passing arguments on with `...`
+
+The loop in `simulate_oscillator()` knows about springs only through one line, the acceleration. Everything else (the vectors, the Euler-Cromer update, the tibble) would be the same for a pendulum or a falling ball. So take the acceleration out, and pass it in as an argument. That needs two ideas: a function can be an argument (the next section takes this further), and `...`, pronounced "dot-dot-dot", can carry the parameters that the acceleration function needs.
+
+```{r}
+simulate_1d <- function(accel, x0, v0, ..., dt, n_steps) {
+  x <- numeric(n_steps + 1)
+  v <- numeric(n_steps + 1)
+  x[1] <- x0
+  v[1] <- v0
+
+  for (i in 1:n_steps) {
+    v[i + 1] <- v[i] + accel(x[i], v[i], ...) * dt
+    x[i + 1] <- x[i] + v[i + 1] * dt
+  }
+
+  tibble(time = dt * (0:n_steps), x = x, v = v)
+}
+```
+
+`accel` is a function of the position and the velocity: the force divided by the mass. Any arguments you give `simulate_1d()` that it does not recognize are collected in `...` and handed on unchanged to every call of `accel()`. The columns of the result have no units in their names because `simulate_1d()` does not know them: meters for a spring, radians for a pendulum.
+
+Here are three accelerations. Each takes `x` and `v` first, even when it ignores one of them, because that is how `simulate_1d()` calls it. Upward is positive for the falling ball.
+
+```{r}
+spring_accel <- function(x, v, k_n_m, mass_kg) {
+  -k_n_m / mass_kg * x
+}
+
+pendulum_accel <- function(x, v, length_m, g_m_s2 = 9.81) {
+  -g_m_s2 / length_m * sin(x)
+}
+
+drag_accel <- function(x, v, b_kg_s, mass_kg, g_m_s2 = 9.81) {
+  -g_m_s2 - b_kg_s / mass_kg * v
+}
+```
+
+The spring from @sec-simulation, released 10 cm from equilibrium:
+
+```{r}
+spring <- simulate_1d(spring_accel, x0 = 0.1, v0 = 0,
+                      k_n_m = 2, mass_kg = 0.5, dt = 0.02, n_steps = 1000)
+max(abs(spring$x))
+```
+
+The amplitude stays at 0.1 m, as Euler-Cromer's did there. The pendulum released at 90 degrees, timed by its first pass through the bottom:
+
+```{r}
+swing <- simulate_1d(pendulum_accel, x0 = pi / 2, v0 = 0,
+                     length_m = 1, dt = 0.001, n_steps = 5000)
+4 * swing$time[which(swing$x < 0)[1]]
+```
+
+That is the 2.368 s of @sec-simulation. And the ball from @sec-functions, falling from rest with linear drag:
+
+```{r}
+fall <- simulate_1d(drag_accel, x0 = 0, v0 = 0,
+                    b_kg_s = 0.5, mass_kg = 0.5, dt = 0.01, n_steps = 1000)
+last(fall$v)
+```
+
+After 10 s it falls at 9.81 m/s, the terminal speed $mg/b$. Three physical systems, one integrator: a bug fixed in `simulate_1d()` is fixed for all of them.
+
+Two rules come with `...`. First, arguments that come after `...` in the definition, here `dt` and `n_steps`, can only be given by their full names. There is no way to reach them by position or by partial matching, since anything unnamed or misspelled lands in `...`. Second, whatever lands in `...` must be something `accel()` accepts:
+
+```{r}
+#| error: true
+simulate_1d(spring_accel, x0 = 0.1, v0 = 0, k_n_m = 2, mass_kg = 0.5,
+            g_m_s2 = 9.81, dt = 0.02, n_steps = 1000)
+```
+
+The spring has no use for `g_m_s2`, so the call fails. The message names the function that was called, `accel()`, and the argument it did not expect.
+
+## Functions are objects
+
+In R a function is a value, like a number or a data frame. You can store it under a second name, put it in a list, pass it to another function, and return it from one. You have been doing the third already: `simulate_1d()` takes a function, and so do several base R tools, such as `integrate()` (definite integrals), `uniroot()` (roots), `optimize()` (minima), and `sapply()` (apply a function to each element of a vector). All of them call your function many times with different inputs, and most have a `...` for passing extra parameters along.
+
+The molecules of a gas at temperature $T$ have a spread of speeds, described by the Maxwell-Boltzmann distribution. The probability density for a molecule of mass $m$ to have speed $v$ is
+
+$$
+f(v) = 4\pi \left(\frac{m}{2\pi k_B T}\right)^{3/2} v^2 \, e^{-mv^2/2k_B T}.
+$$
+
+```{r}
+maxwell <- function(speed_m_s, mass_kg, temp_k) {
+  k_b <- 1.380649e-23                  # J/K
+  a <- mass_kg / (2 * k_b * temp_k)    # s^2/m^2
+  4 * pi * (a / pi)^1.5 * speed_m_s^2 * exp(-a * speed_m_s^2)
+}
+
+mass_n2_kg <- 28.014 * 1.66053907e-27   # a nitrogen molecule
+
+integrate(maxwell, lower = 0, upper = Inf, mass_kg = mass_n2_kg, temp_k = 300)
+```
+
+`integrate()` calls `maxwell()` with a vector of speeds, and passes `mass_kg` and `temp_k` through its own `...`. A probability density must integrate to 1 over all speeds, and this one does, to the accuracy `integrate()` reports. The same call over a smaller range answers a physics question: what fraction of the nitrogen molecules in a room at 300 K move faster than 1 km/s?
+
+```{r}
+fraction_faster <- function(speed_m_s, mass_kg, temp_k) {
+  integrate(maxwell, lower = speed_m_s, upper = Inf,
+            mass_kg = mass_kg, temp_k = temp_k)$value
+}
+
+fraction_faster(1000, mass_kg = mass_n2_kg, temp_k = 300)
+```
+
+About 1%. (@sec-calculus covers `integrate()` properly, including how far to trust it.)
+
+`integrate()` needs only the name of a function. When the function you want to integrate has no name, because you need it only once, you can write it in place. `function(v) v^2` is a complete function. R 4.1 added a shorthand for exactly this: `\(v)` means `function(v)`, so `\(v) v^2` is the same function in fewer characters. This book uses it for short functions that are passed straight to another function. The mean speed is $\int_0^\infty v f(v)\,dv$, and the integrand $v f(v)$ is just such a function:
+
+```{r}
+integrate(\(v) v * maxwell(v, mass_kg = mass_n2_kg, temp_k = 300),
+          lower = 0, upper = Inf)
+
+sqrt(8 * 1.380649e-23 * 300 / (pi * mass_n2_kg))   # textbook formula, m/s
+```
+
+The mean speed is 476 m/s, in agreement with the formula $\sqrt{8k_BT/\pi m}$.
+
+`sapply()` calls a function once for each element of a vector and collects the results. That turns `fraction_faster()`, which handles one mass at a time, into something that handles several. Here is the fraction of hydrogen atoms and nitrogen molecules faster than Earth's escape speed, 11.2 km/s, at about 1000 K, a typical temperature in the upper atmosphere:
+
+```{r}
+masses_kg <- c(hydrogen = 1.00784, nitrogen = 28.014) * 1.66053907e-27
+
+sapply(masses_kg, \(m) fraction_faster(11186, mass_kg = m, temp_k = 1000))
+```
+
+One hydrogen atom in 600 is fast enough to escape, against about one nitrogen molecule in $10^{90}$. That is why Earth has lost nearly all its free hydrogen and kept its nitrogen. @sec-iteration covers `sapply()` and its relatives properly.
+
+Since functions are values, they can live in lists. And `do.call()` turns the logic around: it takes a function and a *list of arguments*, and calls the function with them. That suits parameters that are stored as data, such as the settings of one run:
+
+```{r}
+spring_run <- list(accel = spring_accel, x0 = 0.1, v0 = 0,
+                   k_n_m = 2, mass_kg = 0.5, dt = 0.02, n_steps = 1000)
+
+do.call(simulate_1d, spring_run) |>
+  slice_tail(n = 1)
+```
+
+The list's names become the argument names. That is the same spring run as before. After 20 s the mass is at −0.068 m, close to the exact $0.1\cos(2t) = -0.067$ m.
+
+## Functions that make functions
+
+A function can also return a function. One that does is called a **function factory**, and it is a clean way to fix the parameters of a force law once:
+
+```{r}
+make_spring <- function(k_n_m, mass_kg) {
+  \(x, v) -k_n_m / mass_kg * x
+}
+
+make_drag <- function(b_kg_s, mass_kg, g_m_s2 = 9.81) {
+  \(x, v) -g_m_s2 - b_kg_s / mass_kg * v
+}
+
+soft  <- make_spring(k_n_m = 2, mass_kg = 0.5)
+stiff <- make_spring(k_n_m = 50, mass_kg = 0.5)
+
+soft(0.1, 0)
+stiff(0.1, 0)
+```
+
+`soft()` and `stiff()` take only `x` and `v`, yet each knows its own spring constant: 10 cm of stretch gives 0.4 m/s² on the soft spring and 10 m/s² on the stiff one. A function together with the environment it was created in is called a **closure**. When `make_spring()` runs, R creates a fresh environment holding `k_n_m` and `mass_kg`, builds the new function inside it, and returns it. The new function's environment is that one, and that is where it finds the spring constant:
+
+```{r}
+environment(soft)$k_n_m
+environment(stiff)$k_n_m
+```
+
+Since every closure from these factories has the same form, `\(x, v)`, they can go in one list and be treated alike:
+
+```{r}
+force_laws <- list(
+  soft_spring  = make_spring(k_n_m = 2, mass_kg = 0.5),
+  stiff_spring = make_spring(k_n_m = 50, mass_kg = 0.5),
+  falling_ball = make_drag(b_kg_s = 0.5, mass_kg = 0.5)
+)
+
+sapply(force_laws, \(accel) accel(x = 0.1, v = 0))
+```
+
+Each force law, evaluated at the same state. Passing one of them to `simulate_1d()` now needs no extra arguments at all.
+
+### A gotcha: lazy arguments in a loop
+
+Lazy evaluation has one trap for factories. Build three springs in a loop and look at their accelerations at $x = 1$ m:
+
+```{r}
+k_values_n_m <- c(1, 2, 4)
+springs <- vector("list", length(k_values_n_m))
+
+for (i in seq_along(k_values_n_m)) {
+  springs[[i]] <- make_spring(k_values_n_m[i], mass_kg = 0.5)
+}
+
+sapply(springs, \(accel) accel(x = 1, v = 0))
+```
+
+They should be −2, −4, and −8 m/s². All three springs think $k = 4$ N/m. `make_spring()` never used `k_n_m`, so R never evaluated it. Each closure kept the unevaluated expression `k_values_n_m[i]`, and evaluated it the first time the closure ran, after the loop, when `i` was 3. The fix is `force()`, which does nothing but evaluate its argument, at the moment the factory runs:
+
+```{r}
+make_spring <- function(k_n_m, mass_kg) {
+  force(k_n_m)
+  force(mass_kg)
+  \(x, v) -k_n_m / mass_kg * x
+}
+
+for (i in seq_along(k_values_n_m)) {
+  springs[[i]] <- make_spring(k_values_n_m[i], mass_kg = 0.5)
+}
+
+sapply(springs, \(accel) accel(x = 1, v = 0))
+```
+
+Any factory you write should `force()` its arguments, or check them with `stopifnot()`, which evaluates them as a side effect. (The apply functions of @sec-iteration force their arguments themselves, so the trap is specific to `for` loops.)
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+`\(x) x^2` is MATLAB's `@(x) x.^2` and Python's `lambda x: x**2`. Python closures created in a loop have the same late-binding surprise as above, for a different reason.
+:::
+
+## Where a function looks for names
+
+When a function uses a name, R looks for it first among the function's own arguments and local variables, then in the environment where the function was *defined*, then in that environment's parent, and so on out to the global environment and the loaded packages. This is called **lexical scoping**: what a name means depends on where the function was written, not where it was called. It is why a closure sees its spring constant, and why `pendulum_period()` can see `pi` and `sqrt()`.
+
+It also means a function can quietly read a variable from your script:
+
+```{r}
+g_m_s2 <- 9.81
+
+fall_time <- function(height_m) {
+  sqrt(2 * height_m / g_m_s2)
+}
+
+fall_time(10)
+```
+
+The function works. Forty lines later, the problem set moves to the Moon:
+
+```{r}
+g_m_s2 <- 1.62
+
+fall_time(10)
+```
+
+The same call, a different answer, and nothing in `fall_time(10)` tells you why. Every number this function produces depends on the last line of the script that happened to set `g_m_s2`. The cure is the one @sec-functions gave: anything a function needs comes in as an argument, with a default if there is a sensible one. Then the call says everything.
+
+The operator `<<-` is the mirror image. Inside a function, `x <<- value` assigns to an `x` in an enclosing environment, usually the global one, instead of creating a local variable. A function that does this changes your workspace in a way its call does not show. Avoid it: return the value and assign it at the call. Its one respectable use is inside a closure, to update a variable the closure owns. This factory wraps a function and counts how often it is called, and at how many points:
+
+```{r}
+make_counted <- function(f) {
+  n_calls <- 0
+  n_points <- 0
+  function(x, ...) {
+    n_calls <<- n_calls + 1
+    n_points <<- n_points + length(x)
+    f(x, ...)
+  }
+}
+
+counted_maxwell <- make_counted(maxwell)
+total <- integrate(counted_maxwell, lower = 0, upper = Inf,
+                   mass_kg = mass_n2_kg, temp_k = 300)
+c(calls  = environment(counted_maxwell)$n_calls,
+  points = environment(counted_maxwell)$n_points)
+```
+
+To show that the distribution integrates to 1, `integrate()` called `maxwell()` 21 times and evaluated it at 315 speeds, 15 per call. Each call passed a vector of speeds, not a single number, which is why an integrand must be vectorized, a point the next section returns to.
+
+### Physics names that R already uses
+
+The usual symbols of physics collide with names R already uses:
+
+| Physics | In R |
+|:---|:---|
+| `T`, temperature or period | shortcut for `TRUE` |
+| `F`, force | shortcut for `FALSE` |
+| `c`, speed of light | `c()`, combine values |
+| `t`, time | `t()`, transpose a matrix |
+| `pi` | the constant $\pi$ |
+| `gamma`, Lorentz factor | `gamma()`, the gamma function |
+| `beta`, $v/c$ | `beta()`, the beta function |
+| `D`, diffusion coefficient | `D()`, symbolic derivative |
+| `I`, current or moment of inertia | `I()`, "as is" in model formulas |
+| `q`, charge | `q()`, quit R |
+| `dt`, time step | `dt()`, the t distribution's density |
+
+Creating a variable with one of these names puts it in the global environment, which R searches before the packages, so your version hides R's. What happens next depends on the name.
+
+`T` and `F` are the dangerous ones. They are ordinary variables that base R sets to `TRUE` and `FALSE`, and plenty of code uses them as shorthand. Store a period in `T`, and that shorthand changes meaning:
+
+```{r}
+trial_s <- c(2.01, NA, 1.99)
+T <- 2.006                     # a period, s
+
+mean(trial_s, na.rm = T)
+```
+
+`na.rm = T` now means `na.rm = 2.006`, which `mean()` does not count as true, so it returns `NA` with no warning. `rm()` removes your variable, and the shortcut comes back:
+
+```{r}
+rm(T)
+mean(trial_s, na.rm = T)
+```
+
+::: {.callout-warning title="Write TRUE and FALSE in full"}
+`TRUE` and `FALSE` are reserved words, and R refuses to let you reassign them. `T` and `F` are not, and any script that uses them as shorthand changes meaning the day someone stores a temperature or a force under those names.
+:::
+
+Function names are safer, because when a name is followed by `(`, R skips any variable that is not a function. After `c <- 2.998e8`, `c(1, 2)` still combines 1 and 2. The protection stops when the function is passed as a value rather than called:
+
+```{r}
+#| error: true
+c <- 2.998e8                   # speed of light, m/s
+
+c(1, 2)
+do.call(c, list(1, 2))
+```
+
+```{r}
+#| include: false
+rm(c)
+```
+
+`pi` has no such protection: `pi <- 3.14` changes every later use of `pi` in the session, and `rm(pi)` undoes it. The defense against all of these is the naming style this book uses throughout. `temp_k`, `period_s`, `force_n`, `speed_light_m_s`, and `time_s` cannot collide with anything, and they say what they hold.
+
+## Vectorizing your functions
+
+@sec-functions noted that `pendulum_period()` works on a whole vector of lengths for free, because its arithmetic is vectorized. That stops being free the moment a function contains `if`. A finite square well, 10 eV deep and 1 nm wide, is the textbook potential with an `if` in it:
+
+```{r}
+#| error: true
+square_well <- function(x_nm, depth_ev = 10, half_width_nm = 0.5) {
+  if (abs(x_nm) < half_width_nm) -depth_ev else 0
+}
+
+square_well(0.2)
+square_well(c(-1, -0.25, 0, 0.25, 1))
+```
+
+One position works. A vector fails, because `if` needs a single `TRUE` or `FALSE`. The vectorized choice is `ifelse()`:
+
+```{r}
+square_well <- function(x_nm, depth_ev = 10, half_width_nm = 0.5) {
+  ifelse(abs(x_nm) < half_width_nm, -depth_ev, 0)
+}
+
+square_well(c(-1, -0.25, 0, 0.25, 1))
+```
+
+dplyr's `if_else()` is a stricter version: it insists that both choices have the same type, and has a `missing` argument for what to return where the condition is `NA`. For three or more regions, nested `ifelse()` calls get unreadable and `case_when()` takes over. Each line is a condition, a tilde, and the value to use. Lines are tried in order, and `.default` covers whatever is left. A particle with an infinite wall at $x = 0$, a flat floor 1 nm wide, and a 5 eV step beyond it:
+
+```{r}
+step_well <- function(x_nm, width_nm = 1, step_ev = 5) {
+  case_when(
+    x_nm < 0        ~ Inf,
+    x_nm < width_nm ~ 0,
+    .default        = step_ev
+  )
+}
+
+step_well(c(-0.5, 0, 0.5, 1, 1.5))
+```
+
+`Inf` is a perfectly good number in R, which suits an infinite wall.
+
+Some piecewise functions need no condition at all. The gravitational field of a uniform-density Earth grows linearly with $r$ inside, $g_0 r/R$, and falls as $g_0 (R/r)^2$ outside. The two expressions are equal at the surface and the field is always the smaller of them, so `pmin()`, the element-by-element minimum, is the whole function:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Gravitational field of a uniform Earth against distance from the center in Earth radii. It rises in a straight line from zero to 9.81 m/s² at one radius, then falls off as one over r squared to about 0.6 m/s² at four radii."
+earth_field <- function(r_m, radius_m = 6.371e6, g0_m_s2 = 9.81) {
+  g0_m_s2 * pmin(r_m / radius_m, (radius_m / r_m)^2)
+}
+
+tibble(r_earth = seq(0, 4, by = 0.02)) |>
+  mutate(field_m_s2 = earth_field(r_earth * 6.371e6)) |>
+  ggplot(aes(r_earth, field_m_s2)) +
+  geom_line() +
+  labs(x = "Distance from center (Earth radii)", y = "Field (m/s²)")
+```
+
+`pmax()` is the partner: `pmax(x, 0)` replaces every negative value with zero, as for a normal force that cannot pull.
+
+### Functions that cannot be vectorized
+
+Some functions are not vectorizable by rearranging their arithmetic. The exact period of a pendulum released from rest at amplitude $\theta_0$ is
+
+$$
+T = 4\sqrt{\frac{L}{g}} \int_0^{\pi/2} \frac{d\phi}{\sqrt{1 - k^2 \sin^2\phi}}, \qquad k = \sin\frac{\theta_0}{2}.
+$$
+
+The integral is a complete elliptic integral, and `integrate()` evaluates it for one value of $k$ at a time:
+
+```{r}
+pendulum_period_exact <- function(amplitude_rad, length_m = 1,
+                                  g_m_s2 = 9.81) {
+  k <- sin(amplitude_rad / 2)
+  integrand <- \(phi) 1 / sqrt(1 - k^2 * sin(phi)^2)
+  4 * sqrt(length_m / g_m_s2) * integrate(integrand, 0, pi / 2)$value
+}
+
+pendulum_period_exact(pi / 2) / pendulum_period(1)
+```
+
+This is the exact ratio, 1.1803, that @sec-simulation quoted for a 90-degree release. Its simulation gave 1.18, as close as its time step allowed. Now give the function three amplitudes:
+
+```{r}
+pendulum_period_exact(c(0.1, 1, 2))
+```
+
+Three amplitudes in, one number out, and no error or warning. Inside `integrate()` the three values of `k` were recycled along the 21 values of `phi`, so the integrand mixed all three amplitudes. The answer is meaningless.
+
+`Vectorize()` takes such a function and returns a version that loops over the arguments you name, calling the original once per element:
+
+```{r}
+pendulum_period_vec <- Vectorize(pendulum_period_exact, "amplitude_rad")
+
+pendulum_period_vec(c(0.1, 1, 2))
+```
+
+The three periods are now 2.007, 2.139, and 2.666 s. `sapply(c(0.1, 1, 2), pendulum_period_exact)` gives the same numbers. `Vectorize()` is a convenient way to bake the `sapply()` into the function, so that it works inside `mutate()`:
+
+```{r}
+tibble(amplitude_deg = c(10, 30, 60, 90, 120, 150, 170)) |>
+  mutate(ratio = pendulum_period_vec(amplitude_deg * pi / 180) /
+           pendulum_period(1))
+```
+
+The table shows how far the small-angle formula can be trusted: the period is within 2% of it up to 30 degrees, and 18% longer at 90 degrees. Toward 180 degrees it grows without limit, since a pendulum balanced upside down takes forever to start falling. @sec-calculus plots this ratio against the amplitude and compares it with a series approximation.
+
+## Checking inputs
+
+A function that gets a negative length should say so at once, not return `NaN` three steps later. @sec-functions introduced `stopifnot()`. Give each condition a name and the name becomes the error message, which is far more useful than R's restatement of the condition:
+
+```{r}
+#| error: true
+pendulum_period <- function(length_m, g_m_s2 = 9.81) {
+  stopifnot(
+    "length must be positive" = all(length_m > 0),
+    "g must be one positive number" = length(g_m_s2) == 1 && g_m_s2 > 0
+  )
+  2 * pi * sqrt(length_m / g_m_s2)
+}
+
+pendulum_period(-0.5)
+```
+
+`stop()` gives you complete control over the message, and the most useful messages include the bad value. Recycling is the classic silent failure for a function of two vectors: two masses and four speeds would pair up without complaint, because 4 is a multiple of 2. This check refuses:
+
+```{r}
+#| error: true
+kinetic_energy <- function(mass_kg, speed_m_s) {
+  stopifnot("mass must be positive" = all(mass_kg > 0))
+  if (length(mass_kg) != 1 && length(mass_kg) != length(speed_m_s)) {
+    stop("got ", length(mass_kg), " masses for ", length(speed_m_s),
+         " speeds; give one mass, or one per speed")
+  }
+  0.5 * mass_kg * speed_m_s^2
+}
+
+kinetic_energy(c(0.145, 0.057), c(40, 50, 60, 70))
+```
+
+`warning()` is for input that is legal but suspicious. The computation goes on, and R reports the warning when it finishes. A time step that is a large fraction of the period is a good example:
+
+```{r}
+#| error: true
+#| warning: true
+check_time_step <- function(dt_s, period_s) {
+  if (!is.numeric(dt_s) || length(dt_s) != 1 || dt_s <= 0) {
+    stop("time step must be one positive number, not ", toString(dt_s))
+  }
+  if (dt_s > period_s / 20) {
+    warning("time step of ", dt_s, " s is more than 1/20 of the period (",
+            signif(period_s, 3), " s)")
+  }
+  invisible(dt_s)
+}
+
+check_time_step(0.5, period_s = 3.14)
+check_time_step(-0.01, period_s = 3.14)
+```
+
+Physics supplies most of the checks worth writing: masses, lengths, time steps, and absolute temperatures are positive; probabilities lie between 0 and 1; paired vectors have equal lengths; an angle given in degrees is unlikely to be 0.0174. Put the checks on the first lines of the function, so a reader sees the function's assumptions before its working. @sec-debugging shows how to catch these errors and warnings when you are running a function many times.
+
+## Functions for data frames and plots
+
+Sooner or later you will write the same `summarise()` for the third time and want to make it a function. The obvious version fails:
+
+```{r}
+#| error: true
+pendulum <- pendulum |>
+  mutate(period_s = time_10_s / 10)
+
+summarise_mean <- function(data, var) {
+  data |>
+    summarise(mean = mean(var))
+}
+
+pendulum |>
+  summarise_mean(period_s)
+```
+
+dplyr looks for a column called `var`, finds none, and then looks for an ordinary variable called `var`. That is the argument, whose value is the expression `period_s`, evaluated in the global environment, where there is no `period_s`. The column names you type in dplyr calls are not variables, and an argument that should be read as a column name has to be marked as one. Wrap it in double braces, `{{ }}`, which tidyverse documentation calls "embracing":
+
+```{r}
+summarise_mean_se <- function(data, var, by) {
+  data |>
+    summarise(
+      mean = mean({{ var }}),
+      se   = sd({{ var }}) / sqrt(n()),
+      n    = n(),
+      .by  = {{ by }}
+    )
+}
+
+pendulum |>
+  summarise_mean_se(period_s, by = length_m)
+```
+
+`{{ var }}` means "the column the caller named". It works in any argument that takes column names, including `.by`. The same function works on the Geiger counter data, `decay.csv`, which records the counts from a decaying source in consecutive 10 s intervals. Summarized by minute, it gives the mean count per interval:
+
+```{r}
+decay <- read_csv("data/decay.csv", show_col_types = FALSE)
+
+decay |>
+  mutate(minute = start_s %/% 60) |>
+  summarise_mean_se(counts, by = minute) |>
+  head(4)
+```
+
+The count rate falls by about a quarter each minute: this is a short-lived isotope.
+
+ggplot2 works the same way, because `aes()` also takes column names. Here is an error-bar plot as a function:
+
+```{r}
+plot_with_errors <- function(data, x, y, se) {
+  ggplot(data, aes(x = {{ x }}, y = {{ y }})) +
+    geom_errorbar(aes(ymin = {{ y }} - {{ se }}, ymax = {{ y }} + {{ se }}),
+                  width = 0, color = "gray50") +
+    geom_point(size = 0.8)
+}
+```
+
+Counts in an interval follow Poisson statistics, so the uncertainty in $N$ counts is $\sqrt{N}$. The function returns a ggplot, and you can keep adding to it with `+`:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Counts per 10-second interval against time on a logarithmic axis, falling along a straight line from about 1200 at the start to about 10 after 20 minutes, with error bars that are small at first and widen, relative to the counts, as the counts drop."
+decay |>
+  mutate(counts_se = sqrt(counts)) |>
+  plot_with_errors(start_s, counts, counts_se) +
+  scale_y_log10() +
+  labs(x = "Time (s)", y = "Counts per 10 s")
+```
+
+The points fall along a straight line on the log axis, the signature of exponential decay. The error bars grow relative to the counts as the counts fall, since $\sqrt{N}/N$ is about 3% for 1000 counts and about 30% for 10.
+
+When the column name arrives as a string, say from a vector of names, use `.data[[name]]` instead of braces. `.data` stands for the data frame being worked on:
+
+```{r}
+column <- "time_10_s"
+
+pendulum |>
+  summarise(mean = mean(.data[[column]]), .by = length_m) |>
+  head(3)
+```
+
+`aes(x = .data[[column]])` works the same way in ggplot2. This is the form to use when you loop over a vector of column names, making one summary or one plot for each.
+
+## Writing good functions
+
+A few habits make the difference between a function you use once and one you trust a year later.
+
+- **One job.** `simulate_1d()` integrates. It does not plot, print, or save. A function that does one thing can be tested and reused, and it composes with others.
+- **A name that says what it returns or does.** Nouns for quantities (`pendulum_period()`, `fraction_faster()`), verbs for actions (`simulate_1d()`, `fit_line()`, `plot_with_errors()`).
+- **Units in the argument names.** `length_m` and `g_m_s2` document themselves at every call. A function that takes `angle` invites degrees and radians at random. One that takes `angle_rad` does not.
+- **Everything it needs comes in through arguments,** with defaults where a default is sensible. No reading of global variables.
+- **Simulations return a tibble,** one row per time step, with units in the column names. Then dplyr and ggplot2 take it from there, as @sec-simulation showed.
+- **A header comment** saying what each argument is, in what units, and what comes back.
+
+R packages document their functions with comments in a fixed format, read by the roxygen2 package. The format works just as well for a function in your analysis script:
+
+```{r}
+#' Exact period of a simple pendulum at any amplitude
+#'
+#' @param amplitude_rad Release angle from the vertical, in rad, from 0 to pi.
+#' @param length_m Length from the pivot to the center of mass, in m.
+#' @param g_m_s2 Gravitational acceleration, in m/s^2.
+#' @return The period in s, one value per amplitude.
+pendulum_period_exact <- Vectorize(function(amplitude_rad, length_m = 1,
+                                            g_m_s2 = 9.81) {
+  stopifnot("amplitude must be between 0 and pi" =
+              amplitude_rad > 0 && amplitude_rad < pi)
+  k <- sin(amplitude_rad / 2)
+  integrand <- \(phi) 1 / sqrt(1 - k^2 * sin(phi)^2)
+  4 * sqrt(length_m / g_m_s2) * integrate(integrand, 0, pi / 2)$value
+}, "amplitude_rad")
+```
+
+The last habit is to **test the function against answers you know**. For the pendulum there are two: at small amplitude it must agree with $2\pi\sqrt{L/g}$, and at 90 degrees with the ratio 1.1803. testthat's `expect_equal()` compares with a tolerance, says nothing when the test passes, and stops with an error when it fails:
+
+```{r}
+testthat::expect_equal(pendulum_period_exact(0.001),
+                       pendulum_period(1), tolerance = 1e-6)
+testthat::expect_equal(pendulum_period_exact(pi / 2) / pendulum_period(1),
+                       1.1803, tolerance = 1e-4)
+```
+
+Silence means both passed. Keep tests like these next to the function and rerun them whenever you change it. @sec-debugging collects the physics checks worth automating (limiting cases, conservation laws, symmetry), and @sec-workflow covers organizing a project as it grows.
+
+::: {.callout-note title="Going further"}
+*Advanced R* by Hadley Wickham (<https://adv-r.hadley.nz>) has chapters on functions, environments, and function factories that go well beyond this one. When your functions outgrow a single script, the next step is to put them in a package, even a private one. *R Packages* by Wickham and Bryan (<https://r-pkgs.org>) explains how, including the roxygen2 comments above and testthat for tests.
+:::
+
+Functions are half of programming in R. The other half is applying them over and over: to every file in a folder, every parameter value in a sweep, every step of a simulation. @sec-iteration covers loops, the apply family, and purrr's map functions, and puts `simulate_1d()`-style functions to work on parameter sweeps.
+
+## Exercises
+
+1. Write `relativistic_gamma(speed_m_s)` returning the Lorentz factor $1/\sqrt{1 - v^2/c^2}$. Check its input with named `stopifnot()` conditions (speeds must be non-negative and less than $c$), and do not call any variable `c` or `gamma`. Evaluate it for speeds of 0.1c, 0.9c, and 0.99c in one call.
+
+2. Add a `method` argument with `match.arg()` to `simulate_1d()`, offering `"euler-cromer"` (the default) and `"euler"`. Run the spring with both methods and compare `max(abs(x))` after 1000 steps of 0.02 s.
+
+3. Write `make_pendulum(length_m, g_m_s2 = 9.81)`, a factory that returns an acceleration function `\(x, v)` for a pendulum, using `force()`. Build a list of pendulums of length 0.25, 1, and 4 m, simulate each with `simulate_1d()` from a release angle of 10 degrees, and check that the period doubles each time the length quadruples.
+
+4. Add linear damping to the spring: write `damped_spring_accel(x, v, k_n_m, b_kg_s, mass_kg)` and pass it to `simulate_1d()` with $k = 2$ N/m, $m = 0.5$ kg, and $b = 0.1$ kg/s. Plot $x$ against time and check that the amplitude decays as $e^{-bt/2m}$.
+
+5. The electric field of a uniformly charged sphere of radius $R$ and charge $Q$ is $kQr/R^3$ inside and $kQ/r^2$ outside. Write it as a vectorized function with `pmin()`, then again with `case_when()`, and check that the two agree on `seq(0, 3, by = 0.1)` times $R$.
+
+6. Write `plot_xy(data, x, y)`, a ggplot2 helper that uses `{{ }}` to draw a line plot of any two columns. Use it to plot the spring simulation from this chapter as position against time, and then as velocity against position (a phase-space plot). Then write a second version that takes the column names as strings and uses `.data[[ ]]`.
+
+7. The function below reads `G` from the global environment. Write a short script in which a later line changes its answer without any change to the call, explain what happened using this chapter's vocabulary, and rewrite the function so that it cannot happen. Add input checks for the mass and radius.
+   `escape_speed <- function(mass_kg, radius_m) sqrt(2 * G * mass_kg / radius_m)`
+
+8. Give `fraction_faster()` a roxygen-style header and three checks with testthat's `expect_*()` functions: the fraction is 1 for a speed of zero, it falls as the speed rises, and the most probable speed, where `maxwell()` peaks, is $\sqrt{2k_BT/m}$ (find the peak with `optimize()`, which takes a function and an interval, like `integrate()`).

@@ -1,0 +1,992 @@
+# Layers: Plotting Physics Data {#sec-visualize}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+@sec-ggplot2 built one figure in stages: points, error bars, a theory curve, a log axis, a set of facets. That is enough for a first-year lab, where the data is a short table and the plot is a scatter plot. Data from an upper-level lab comes in more shapes. A motion sensor gives you a trajectory, which you may want to see in phase space rather than against time. A scintillation detector gives you a spectrum of a thousand channels with features spread over three decades of counts. A Geiger counter gives you counts that should follow a Poisson distribution, and an electrostatics problem gives you a potential defined at every point of a plane.
+
+ggplot2 has a layer for each of these. This chapter works through them by the shape of the data: lines and paths, uncertainties, distributions, functions and annotations, fields on a grid, and small multiples. It ends with exploratory data analysis, the habit of plotting a data set several ways before you fit anything to it. Its companion, @sec-figures, covers the other half of the grammar (scales, coordinates, labels, themes, and export), which turns a plot that shows the right thing into a figure fit for a report.
+
+## Prerequisites
+
+Everything here is in ggplot2, which the tidyverse loads, plus broom from @sec-fitting for two fits. Two data sets are used throughout: the pendulum trials from @sec-dplyr and the gamma-ray spectra in `data/gamma.csv`. The others are read where they are first needed.
+
+```{r}
+library(tidyverse)
+library(broom)
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE) |>
+  mutate(period_s = time_10_s / 10)
+
+spectra <- read_csv("data/gamma.csv", show_col_types = FALSE)
+```
+
+## The layered grammar
+
+@sec-ggplot2 described a plot as data, aesthetic mappings, and geoms. Those are three of the parts of ggplot2's *layered grammar of graphics*. The full list:
+
+| Part | Decides | Example |
+|:---|:---|:---|
+| Data | the table to plot | `ggplot(pendulum)` |
+| Aesthetics | which column becomes which visual property | `aes(x = length_m, color = source)` |
+| Geoms | what is drawn | `geom_point()`, `geom_errorbar()` |
+| Stats | what is computed before drawing | `stat_bin()`, `stat_summary()` |
+| Positions | how overlapping objects are moved | `position_jitter()` |
+| Facets | how the data is split into panels | `facet_wrap()` |
+| Scales | how values become positions, colors, and axis labels | `scale_y_log10()` |
+| Coordinates | the space the panel is drawn in | `coord_fixed()` |
+| Themes | everything not driven by the data | `theme_bw()` |
+
+This chapter covers the first six, which decide what is drawn. @sec-figures covers the last three, plus labels, which decide how it looks.
+
+A **layer** is a geom, a stat, and a position adjustment, together with the data and mappings they use. `geom_point()` is a layer whose stat is `"identity"` (plot the numbers as they are) and whose position is `"identity"` (leave each point where it falls). `geom_histogram()` is a layer whose stat, `stat_bin()`, counts the data in bins before anything is drawn, and whose geom is a bar. Every geom has a default stat and every stat a default geom, so you can start from either end: `geom_histogram()` and `stat_bin()` draw the same plot.
+
+The data and mappings given to `ggplot()` are defaults. Every layer inherits them, and any layer can override them: it can bring its own `data`, add or change mappings in its own `aes()`, or decline the plot's mappings altogether with `inherit.aes = FALSE`. That is how a theory curve and a table of means end up on the same axes as the raw trials:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Pendulum period against length. A gray theory curve rises from about 0.8 s at 0.15 m to just over 2 s at 1.05 m. Nine open circles, the means, sit on the curve, each with the small dots of its three trials inside it."
+pendulum_summary <- pendulum |>
+  summarise(
+    period_se = sd(period_s) / sqrt(n()),
+    period_s  = mean(period_s),
+    .by = length_m
+  )
+
+theory <- tibble(length_m = seq(0.15, 1.05, by = 0.01)) |>
+  mutate(period_s = 2 * pi * sqrt(length_m / 9.81))
+
+ggplot(pendulum, aes(x = length_m, y = period_s)) +
+  geom_line(data = theory, color = "gray60") +
+  geom_point(data = pendulum_summary, shape = 21, size = 3, fill = "white") +
+  geom_point(size = 0.8) +
+  labs(x = "Length (m)", y = "Period (s)")
+```
+
+Three layers, three tables. The gray curve comes from `theory`, the open circles from `pendulum_summary`, and the small dots from `pendulum`, the plot's own data. All three tables have columns called `length_m` and `period_s`, so all three layers can use the inherited `aes()`. Shape 21 is a circle with a separate outline (`color`) and interior (`fill`).
+
+A layer whose table lacks a mapped column fails. Map color to the trial number in `ggplot()`, and the theory layer has no `trial` column to color by:
+
+```{r}
+#| error: true
+ggplot(pendulum, aes(x = length_m, y = period_s, color = factor(trial))) +
+  geom_line(data = theory) +
+  geom_point()
+```
+
+The message names the layer and the missing column. Either move `color = factor(trial)` into the `aes()` of `geom_point()`, the only layer that needs it, or give the theory layer `inherit.aes = FALSE` and a complete `aes()` of its own. The rule: put a mapping in `ggplot()` only if every layer needs it.
+
+A layer's `data` can also be a function, which receives the plot's data and returns the table to draw. That is the shortest way to highlight a subset: `geom_point(data = \(d) filter(d, trial == 1), color = "firebrick")` redraws the first trial in red on top of the others. The `\(d)` is R's shorthand for `function(d)`, available since R 4.1. It defines a small function without naming it, which is all a one-line argument like this needs.
+
+## Lines and paths
+
+Three geoms join points with lines, and they differ in the order they join them. `geom_line()` sorts the rows by `x` first. `geom_path()` joins the rows in the order they appear in the table. `geom_step()` sorts by `x` and joins the points with horizontal and vertical segments, a staircase.
+
+For data recorded against time, line and path give the same picture, because the rows are already in time order. The file `data/oscillator.csv` is an example: an ultrasonic motion sensor logging the distance to a mass bouncing on a spring, 50 times a second for 20 s.
+
+```{r}
+oscillator <- read_csv("data/oscillator.csv", show_col_types = FALSE)
+oscillator
+```
+
+The displacement from equilibrium is the position minus its mean. The velocity is a numerical derivative, and the central difference $v_i \approx (x_{i+1} - x_{i-1})/(t_{i+1} - t_{i-1})$ is more accurate than the one-sided `diff()` of @sec-vectors. dplyr's `lead()` and `lag()` give the next and the previous row's value, so the central difference is one line (@sec-transform has more on these window functions):
+
+```{r}
+oscillator <- oscillator |>
+  mutate(
+    displacement_m = position_m - mean(position_m),
+    velocity_m_s   = (lead(position_m) - lag(position_m)) /
+                     (lead(time_s) - lag(time_s))
+  ) |>
+  filter(!is.na(velocity_m_s))
+```
+
+The first and last rows have no neighbor on one side, so their velocity is `NA`, and `filter()` drops them. Against time, the motion is a decaying oscillation:
+
+```{r}
+#| fig-height: 3
+#| fig-alt: "Displacement against time over 20 s: about 25 oscillations whose amplitude shrinks smoothly from 8 cm at the start to under 2 cm at the end."
+ggplot(oscillator, aes(x = time_s, y = displacement_m)) +
+  geom_line() +
+  labs(x = "Time (s)", y = "Displacement (m)")
+```
+
+A **phase portrait** plots velocity against position and leaves time implicit. Here `geom_line()` goes wrong:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Velocity against displacement drawn with geom_line: a dense black band of vertical zigzags filling an oval region about 0.15 m wide and 1.2 m/s tall, with no trajectory visible."
+ggplot(oscillator, aes(x = displacement_m, y = velocity_m_s)) +
+  geom_line() +
+  labs(x = "Displacement (m)", y = "Velocity (m/s)")
+```
+
+`geom_line()` sorted the rows by displacement and joined each point to the one with the next larger displacement, which almost always belongs to a different swing. The trajectory is in the row order, so it needs `geom_path()`. Mapping color to time shows which way it runs:
+
+```{r}
+#| label: fig-visualize-phase
+#| fig-cap: "Phase portrait of the damped oscillator, drawn with geom_path(). Color runs from dark (start) to light (end)."
+#| fig-width: 5.5
+#| fig-height: 3.5
+#| fig-alt: "Velocity against displacement drawn with geom_path: a spiral that starts on a dark blue outer loop spanning about plus or minus 0.08 m and plus or minus 0.6 m/s and winds inward, loop by loop, to a small light-blue loop at the end of the run. The loops are slightly jagged from sensor noise."
+ggplot(oscillator, aes(x = displacement_m, y = velocity_m_s, color = time_s)) +
+  geom_path() +
+  labs(x = "Displacement (m)", y = "Velocity (m/s)", color = "Time (s)")
+```
+
+@fig-visualize-phase is the picture a mechanics course draws by hand. The state moves clockwise, one loop per oscillation, and the loops shrink because damping removes energy on every swing; an undamped oscillator would retrace one ellipse forever. The ratio of each ellipse's axes, $v_\text{max}/x_\text{max}$, is the angular frequency, nearly 8 rad/s, so with the velocity divided by $\omega$ the loops would be circles. The jaggedness is the sensor's half-millimeter noise, amplified by the differentiation.
+
+`geom_step()` suits data that is already a histogram. `data/gamma.csv` holds three spectra from a sodium iodide scintillation detector, each counted for 600 s: a Cs-137 source, a Co-60 source, and the room background with no source present. A multichannel analyzer sorted every detected gamma ray by the size of its pulse into one of 1024 channels, so each spectrum is the number of counts in each channel:
+
+```{r}
+spectra |>
+  count(source)
+```
+
+Here is the Cs-137 spectrum near its tallest peak:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Counts per channel for channels 425 to 485 of the Cs-137 spectrum, drawn as a staircase. A single roughly symmetric peak rises from about 250 counts at the left edge to a maximum of about 1870 counts at channel 454 and falls to about 100 at the right edge."
+cs137 <- spectra |>
+  filter(source == "Cs-137")
+
+cs137 |>
+  filter(between(channel, 425, 485)) |>
+  ggplot(aes(x = channel, y = counts)) +
+  geom_step(direction = "mid") +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+`between(channel, 425, 485)` is dplyr's shorthand for `channel >= 425 & channel <= 485`. With `direction = "mid"` the steps change height halfway between channels, so each channel's count is a flat segment centered on the channel, as a histogram bar would be. `geom_line()` would join the centers with sloping lines, as if the count varied smoothly within a channel; it does not, because a channel is a bin. The peak is the Cs-137 photopeak, made by gamma rays that left all 662 keV of their energy in the crystal.
+
+## Uncertainty
+
+@sec-ggplot2 drew error bars on the pendulum periods and found them shorter than the points. A quantity derived from each trial makes a better example: every trial gives its own estimate of $g = 4\pi^2 L/T^2$, as in @sec-dplyr.
+
+```{r}
+pendulum <- pendulum |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2)
+
+g_by_length <- pendulum |>
+  summarise(
+    g_se   = sd(g_m_s2) / sqrt(n()),
+    g_m_s2 = mean(g_m_s2),
+    .by = length_m
+  )
+
+g_by_length
+```
+
+`geom_errorbar()` takes `ymin` and `ymax`. Its `width` sets the width of the caps in the units of the x axis, here meters:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Mean g at each of nine pendulum lengths with standard-error bars, against length. The points lie between about 9.80 and 9.86 m/s^2 around a dashed horizontal line at 9.81; the bars range from about plus or minus 0.01 to plus or minus 0.07. Only the bar at 0.9 m misses the line."
+ggplot(g_by_length, aes(x = length_m, y = g_m_s2)) +
+  geom_hline(yintercept = 9.81, linetype = "dashed", color = "gray50") +
+  geom_errorbar(
+    aes(ymin = g_m_s2 - g_se, ymax = g_m_s2 + g_se),
+    width = 0.02
+  ) +
+  geom_point() +
+  labs(x = "Length (m)", y = "g (m/s²)")
+```
+
+A filter finds the lengths that disagree with 9.81 m/s² by more than one standard error:
+
+```{r}
+g_by_length |>
+  mutate(z = (g_m_s2 - 9.81) / g_se) |>
+  filter(abs(z) > 1)
+```
+
+Only 0.9 m, about two standard errors high. That is the length whose point sat lowest in the residual plot of @sec-fitting: a period measured slightly short makes $T^2$ low and $g$ high. Notice also how much the bars differ, from about ±0.01 to ±0.07 m/s². A standard error estimated from three trials is itself uncertain by roughly half its value, so do not read much into the length of any one bar.
+
+Three relatives take the same `ymin` and `ymax`. `geom_linerange()` draws the bar without caps, which is cleaner when there are many points. `geom_pointrange()` draws the point and the bar in one layer. `geom_crossbar()` draws a box with a line across it at `y`.
+
+### Error bars straight from the trials
+
+The summary table is not necessary. `stat_summary()` computes a summary of `y` at each `x` and draws it. Its `fun.data` argument is a function that turns a vector into a center and limits, and ggplot2 provides `mean_se()`, which returns the mean and the mean plus or minus one standard error:
+
+```{r}
+mean_se(c(9.79, 9.84, 9.81))
+```
+
+The default geom of `stat_summary()` is `geom_pointrange()`, so one layer gives the means with their error bars:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "The 27 individual g estimates as gray points, three at each length, spread between about 9.66 and 9.90 m/s^2, with the mean and standard error at each length drawn as a red point and bar, matching the previous figure."
+ggplot(pendulum, aes(x = length_m, y = g_m_s2)) +
+  geom_hline(yintercept = 9.81, linetype = "dashed", color = "gray50") +
+  geom_point(color = "gray60") +
+  stat_summary(fun.data = mean_se, color = "firebrick") +
+  labs(x = "Length (m)", y = "g (m/s²)")
+```
+
+The red points and bars are the numbers in `g_by_length`, computed by the plot instead of by you, and the gray points behind them are the trials they summarize. For bars of two standard errors, add `fun.args = list(mult = 2)`.
+
+### Horizontal error bars
+
+When the categories go on the y axis, the bars run horizontally. In ggplot2 4.0 and later, `geom_errorbar()` draws horizontal bars when you give it `xmin` and `xmax` instead of `ymin` and `ymax` (add `orientation = "y"` if it guesses wrong); the older `geom_errorbarh()` is deprecated. The classic use is a comparison of several measurements of one quantity, one row each. Combine the nine lengths into one result and add it as a tenth row:
+
+```{r}
+g_all <- g_by_length |>
+  summarise(g_se = sd(g_m_s2) / sqrt(n()), g_m_s2 = mean(g_m_s2)) |>
+  mutate(label = "All nine")
+
+g_rows <- g_by_length |>
+  mutate(label = paste(length_m, "m")) |>
+  bind_rows(g_all) |>
+  mutate(label = fct_rev(fct_inorder(label)))
+```
+
+`fct_inorder()` (from forcats) orders the levels of `label` as the rows appear, and `fct_rev()` reverses them so that the first row is drawn at the top.
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.5
+#| fig-alt: "Ten horizontal error bars, one per row: the nine pendulum lengths from 0.2 m at the top to 1 m, then a row labeled All nine at the bottom. A dashed vertical line marks 9.81 m/s^2. The bottom bar, centered near 9.818, is the shortest."
+ggplot(g_rows, aes(x = g_m_s2, y = label)) +
+  geom_vline(xintercept = 9.81, linetype = "dashed", color = "gray50") +
+  geom_errorbar(aes(xmin = g_m_s2 - g_se, xmax = g_m_s2 + g_se), width = 0.3) +
+  geom_point() +
+  labs(x = "g (m/s²)", y = NULL)
+```
+
+The combined result is $g = `r sprintf("%.3f", g_all$g_m_s2)` \pm `r sprintf("%.3f", g_all$g_se)`$ m/s², a shorter bar than any single row's, and `r sprintf("%.1f", (g_all$g_m_s2 - 9.81) / g_all$g_se)` of its own standard errors above 9.81 m/s².
+
+### Bands
+
+`geom_ribbon()` fills the area between `ymin` and `ymax` along `x`, the natural geom for a band around a curve. The band most often wanted is the confidence band of a fitted line, the region where the true line could plausibly lie. For an `lm()` fit (@sec-fitting), `predict()` computes it when you ask for `interval = "confidence"`:
+
+```{r}
+pendulum_summary <- pendulum_summary |>
+  mutate(period_sq_s2 = period_s^2)
+
+fit <- lm(period_sq_s2 ~ length_m, data = pendulum_summary)
+
+band <- tibble(length_m = seq(0.2, 1.0, by = 0.01))
+band <- band |>
+  bind_cols(as_tibble(predict(fit, newdata = band, interval = "confidence")))
+
+band
+```
+
+`predict()` returns a matrix with columns `fit`, `lwr`, and `upr`, the line and the edges of the 95% band; `as_tibble()` and `bind_cols()` attach them to the lengths. The band's half-width, from the line to either edge, varies along it:
+
+```{r}
+band |>
+  summarise(narrowest_s2 = min(upr - fit), widest_s2 = max(upr - fit))
+```
+
+Drawn over $T^2$ against $L$, which runs from 0.8 to 4 s², a band about a hundredth of a square second wide hides behind the line. Plot everything relative to the line instead: subtract the fitted value from the band, and show the data as residuals.
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Residuals of the T-squared fit against length: nine points between about -0.010 and +0.006 square seconds, over a blue band centered on zero that is narrowest, about plus or minus 0.004, near 0.6 m and widens to about plus or minus 0.007 at both ends. Several points lie outside the band, the lowest at 0.9 m."
+ggplot(band, aes(x = length_m)) +
+  geom_ribbon(aes(ymin = lwr - fit, ymax = upr - fit),
+              fill = "steelblue", alpha = 0.3) +
+  geom_hline(yintercept = 0) +
+  geom_point(data = augment(fit), aes(y = .resid)) +
+  labs(x = "Length (m)", y = "T² minus fitted line (s²)")
+```
+
+The band is narrowest at the mean length, 0.6 m, and nearly twice as wide at the ends, where a small change of slope moves the line most. Several points lie outside it, which is no contradiction: the band is the uncertainty of the line, not the scatter of the points. The wider band that should contain about 95% of new measurements is the *prediction* band, `interval = "prediction"`, and @sec-least-squares takes up both. `geom_smooth(method = "lm")` draws the confidence band by default; `geom_ribbon()` draws any band you compute yourself.
+
+## Distributions of repeated measurements
+
+Repeat a measurement and you get a distribution, and its shape is data too. The file `data/background.csv` holds the counts recorded by a Geiger counter in sixty consecutive 10 s intervals with no source nearby.
+
+```{r}
+background <- read_csv("data/background.csv", show_col_types = FALSE)
+```
+
+`geom_histogram()` with no arguments chooses 30 bins and prints a message suggesting you choose better. On integer data the default goes wrong in an instructive way:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3
+#| fig-alt: "Default histogram of the background counts: ten thin bars at the integer values from 1 to 10 separated by empty gaps, like the teeth of a comb. The tallest bar, at 6, reaches 15."
+ggplot(background, aes(x = counts)) +
+  geom_histogram()
+```
+
+The counts are whole numbers from 1 to 10, and 30 bins across that range are each about a third of a count wide, so two bins in three are empty. A count needs one bin per integer, `binwidth = 1`, and with integer data ggplot2 then centers each bar on an integer.
+
+Counting statistics predicts the shape. For a steady background with a mean of $\mu$ counts per interval, the number of counts in one interval follows the Poisson distribution, and `dpois(k, lambda)` gives the probability of exactly $k$ counts (@sec-probability). Multiplied by the number of intervals, it gives the expected number of intervals with $k$ counts:
+
+```{r}
+mean(background$counts)
+
+poisson <- tibble(counts = 0:12) |>
+  mutate(
+    expected = nrow(background) *
+      dpois(counts, lambda = mean(background$counts))
+  )
+
+poisson
+```
+
+The prediction goes on as a second layer with its own data:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Histogram of the 60 background counts with one bar per integer from 1 to 10, tallest at 6 with 15 intervals, overlaid with red points for the Poisson prediction, which rises from near zero at 0 to about 10 at 4 and 5 and falls back to near zero at 12."
+ggplot(background, aes(x = counts)) +
+  geom_histogram(binwidth = 1, fill = "gray75", color = "white") +
+  geom_point(data = poisson, aes(y = expected), color = "firebrick") +
+  scale_x_continuous(breaks = 0:12) +
+  labs(x = "Counts in 10 s", y = "Number of intervals")
+```
+
+The bars follow the points about as well as sixty intervals allow. The height of each bar is itself a count, uncertain by about the square root of its expected value, so near the peak, where about 10 intervals are expected, differences of 3 are routine. The largest misfit, 15 intervals with 6 counts against 9.0 expected, is two of those. (`scale_x_continuous(breaks = 0:12)` puts a tick at every integer; see @sec-figures.)
+
+### Bin edges
+
+For bins wider than the spacing of the data, where the edges fall matters as much as the width. `boundary` puts a bin edge at a given value and `center` puts a bin center there. Here are the same sixty counts in bins two counts wide, binned two ways. Each layer gets the data with a label attached by a function, and faceting on the label (@sec-visualize-facets) gives each layer its own panel:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 2.8
+#| fig-alt: "Two histograms of the same background counts in bins two counts wide. Left, edges at 0.5, 2.5, 4.5 and so on: the tallest bar covers 5 and 6, with 27 intervals, and the shape is nearly symmetric. Right, edges at 1.5, 3.5, 5.5: the tallest bar covers 6 and 7, with 22 intervals, and the shape leans to the left."
+ggplot(background, aes(x = counts)) +
+  geom_histogram(
+    data = \(d) mutate(d, edges = "Edges at 0.5, 2.5, 4.5, ..."),
+    binwidth = 2, boundary = 0.5, fill = "gray60", color = "white"
+  ) +
+  geom_histogram(
+    data = \(d) mutate(d, edges = "Edges at 1.5, 3.5, 5.5, ..."),
+    binwidth = 2, boundary = 1.5, fill = "gray60", color = "white"
+  ) +
+  facet_wrap(vars(edges)) +
+  scale_x_continuous(breaks = seq(0, 12, by = 2)) +
+  labs(x = "Counts in 10 s", y = "Number of intervals")
+```
+
+The left panel peaks on the bin covering 5 and 6 counts and looks symmetric; the right panel peaks on the bin covering 6 and 7 and leans to the left. Neither shows anything the one-count bins did not. With few data a choice of bins can manufacture a feature or hide one, so try more than one before you believe a bump.
+
+### A continuous distribution
+
+A continuous quantity has no natural bin width. The noise in the motion-sensor data is an example. Fit the damped oscillation $x(t) = x_0 + A e^{-\gamma t}\cos(\omega t + \phi)$ with `nls()` (@sec-fitting), reading the start values off the time plot: about 25 cycles in 20 s gives $\omega \approx 7.9$ rad/s, and an amplitude that falls by a factor of five in 20 s gives $\gamma \approx \ln 5/20 \approx 0.08$ s⁻¹.
+
+```{r}
+osc_fit <- nls(
+  position_m ~ x0 + amp * exp(-gamma * time_s) * cos(omega * time_s + phase),
+  data  = oscillator,
+  start = list(x0 = 0.51, amp = 0.08, gamma = 0.08, omega = 7.9, phase = 1)
+)
+
+tidy(osc_fit)
+```
+
+The fit measures the damping rate, $\gamma = 0.0800 \pm 0.0001$ s⁻¹, and the angular frequency, $\omega = `r sprintf("%.4f", coef(osc_fit)[["omega"]])` \pm 0.0001$ rad/s. What it leaves over is noise:
+
+```{r}
+osc_resid <- augment(osc_fit) |>
+  mutate(resid_mm = .resid * 1000)
+
+sigma_mm <- sd(osc_resid$resid_mm)
+sigma_mm
+```
+
+The residuals scatter by 0.49 mm, the sensor's noise. To compare their histogram with a probability density, the histogram must have unit area. Every stat computes more than it draws: `stat_bin()` computes a `density` column alongside the counts, and `after_stat(density)` maps `y` to it:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Histogram of the 999 residuals in millimeters, scaled to unit area, bell-shaped and centered on zero with nearly all values between -1.5 and +1.5 mm and a peak density of about 0.8 per mm. A red normal curve with the same standard deviation and a blue kernel density estimate both follow the bars closely."
+ggplot(osc_resid, aes(x = resid_mm)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 0.2, fill = "gray80", color = "white"
+  ) +
+  geom_density(color = "steelblue") +
+  geom_function(
+    fun = dnorm, args = list(mean = 0, sd = sigma_mm),
+    color = "firebrick"
+  ) +
+  labs(x = "Residual (mm)", y = "Probability density (1/mm)")
+```
+
+The red curve is the normal distribution with the same standard deviation, drawn by `geom_function()` with the extra arguments of `dnorm()` passed in `args`. The blue curve, `geom_density()`, is a *kernel density estimate*, made by replacing each data point with a small normal curve and adding them up. The width of those curves, the bandwidth, plays the part of the bin width. It is chosen from the data unless you set it with `bw`, in the units of `x`, or scale it with `adjust`: `adjust = 0.25` gives a wiggly curve that follows the noise in the sample, and `adjust = 4` smears out real structure. For data with a hard limit, such as counts, which cannot be negative, `bounds = c(0, Inf)` stops the estimate leaking past it.
+
+A histogram is a weak test of whether a distribution is normal, because the eye forgives a lot in a bell shape. The quantile-quantile plot is stronger. It sorts the data and plots each value against the value a standard normal distribution would put at the same rank. Normal data fall on a straight line whose slope is the standard deviation:
+
+```{r}
+#| fig-width: 4.5
+#| fig-height: 3.2
+#| fig-alt: "Normal quantile-quantile plot of the oscillator residuals: the points lie along a straight red line from about -1.6 mm at quantile -3 to about +1.5 mm at quantile +3, with only the last few points at each end straying slightly toward the middle."
+ggplot(osc_resid, aes(sample = resid_mm)) +
+  geom_qq(size = 0.6) +
+  geom_qq_line(color = "firebrick") +
+  labs(x = "Standard normal quantile", y = "Residual (mm)")
+```
+
+`geom_qq()` uses the `sample` aesthetic, not `x` or `y`, and `geom_qq_line()` draws the line through the first and third quartiles. The residuals follow the line from end to end, so the sensor noise is Gaussian. Points that curl away from the line at both ends would mean heavy tails, occasional wild readings; a bow would mean skew. Least squares assumes normal errors, so either would matter (@sec-least-squares).
+
+### Comparing groups
+
+To compare distributions you need several of them. Suppose three students time single swings of the same pendulums with hand stopwatches, ten swings at each of three lengths. The data below are simulated, with the kinds of error people really make: Ana's errors are random, Ben anticipates the end of the swing and stops early, and Cai is accurate most of the time but misses the moment about one swing in four and stops 0.1 to 0.25 s late. `case_when()` (@sec-transform) picks the error model for each student:
+
+```{r}
+set.seed(31)
+
+timing <- expand_grid(
+  student  = c("Ana", "Ben", "Cai"),
+  length_m = c(0.25, 0.50, 1.00),
+  trial    = 1:10
+) |>
+  mutate(
+    theory_s = 2 * pi * sqrt(length_m / 9.81),
+    error_s  = case_when(
+      student == "Ana" ~ rnorm(n(), sd = 0.04),
+      student == "Ben" ~ rnorm(n(), mean = -0.06, sd = 0.04),
+      student == "Cai" ~ rnorm(n(), sd = 0.03) +
+        if_else(runif(n()) < 0.25, runif(n(), 0.10, 0.25), 0)
+    ),
+    period_s = round(theory_s + error_s, 2),   # the stopwatch reads 0.01 s
+    error_s  = period_s - theory_s
+  )
+
+timing
+```
+
+`expand_grid()` (from tidyr) makes every combination of its arguments, here 3 × 3 × 10 = 90 rows. The column to compare is `error_s`, the measured period minus $2\pi\sqrt{L/g}$, and the obvious summaries already differ:
+
+```{r}
+timing |>
+  summarise(
+    mean_s   = mean(error_s),
+    median_s = median(error_s),
+    sd_s     = sd(error_s),
+    .by = student
+  )
+```
+
+`geom_freqpoly()` is a histogram drawn as a line through the tops of the bars, and lines can be overlaid where bars cannot:
+
+```{r}
+#| fig-width: 5.5
+#| fig-height: 3.2
+#| fig-alt: "Frequency polygons of the timing error for the three students. Ana's is centered on zero, Ben's is shifted left by about 0.06 s, and Cai's peaks just above zero with a long low tail to the right reaching about 0.27 s."
+ggplot(timing, aes(x = error_s, color = student)) +
+  geom_freqpoly(binwidth = 0.03) +
+  labs(
+    x = "Measured minus predicted period (s)",
+    y = "Number of swings",
+    color = "Student"
+  )
+```
+
+With thirty swings each the polygons are ragged, but Ben's distribution sits to the left of zero and Cai's has a tail to the right. Two geoms summarize groups side by side. `geom_boxplot()` draws the median, a box from the first to the third quartile, whiskers reaching to the most extreme points within 1.5 box-lengths of the box, and anything beyond them as an outlier. `geom_violin()` draws a kernel density estimate mirrored about a vertical axis, so you see the whole shape. They combine well:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Violin plots of the timing error for Ana, Ben, and Cai, each with a narrow boxplot inside. Ana's is symmetric about zero; Ben's is symmetric about -0.06 s; Cai's is wide just above zero and tapers into a long thin tail reaching about 0.27 s, with outlier points at the top."
+ggplot(timing, aes(x = student, y = error_s)) +
+  geom_hline(yintercept = 0, color = "gray60") +
+  geom_violin(fill = "gray90") +
+  geom_boxplot(width = 0.12) +
+  labs(x = NULL, y = "Measured minus predicted period (s)")
+```
+
+Ana's errors are symmetric about zero. Ben's are just as tight but centered about 0.06 s low, a systematic error that no amount of averaging removes. Cai's median is close to zero, but the violin trails a long thin tail upward and the boxplot marks the worst swings as outliers. The table said the same in numbers, Cai's mean of 0.052 s being more than twice the median of 0.022 s, but the picture says it at a glance.
+
+The empirical cumulative distribution function avoids bins altogether. At each value of `x`, `stat_ecdf()` plots the fraction of the data at or below it, a staircase that climbs from 0 to 1:
+
+```{r}
+#| fig-width: 5.5
+#| fig-height: 3.2
+#| fig-alt: "Empirical cumulative distributions of the timing error for the three students: three staircases climbing from 0 to 1. Ben's is shifted about 0.06 s to the left of Ana's along its whole length; Cai's rises steeply near zero, reaches about 0.75, and then creeps up to 1 at about 0.27 s."
+ggplot(timing, aes(x = error_s, color = student)) +
+  stat_ecdf() +
+  labs(
+    x = "Measured minus predicted period (s)",
+    y = "Fraction of swings",
+    color = "Student"
+  )
+```
+
+A shift shows as a horizontal offset between curves, as between Ben's and Ana's; a tail shows as a curve that takes a long time to reach 1, as Cai's does. Every data point is in the plot, and nothing depends on a choice of bins.
+
+## Positions {#sec-visualize-positions}
+
+A position adjustment moves objects that would otherwise sit on top of each other. Two of them matter for physics data.
+
+The stopwatch reads to 0.01 s, so some of a student's swings have identical readings and would be drawn on top of each other. `position_jitter()` moves each point by a small random amount, here only sideways, along the student axis. Its `seed` makes the random shifts, and therefore the figure, the same every time the document is rendered:
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3.2
+#| fig-alt: "Boxplots of the timing error for Ana, Ben, and Cai, with every individual swing drawn as a semi-transparent point spread sideways around its box. Swings with identical readings appear as points side by side at the same height."
+ggplot(timing, aes(x = student, y = error_s)) +
+  geom_boxplot(width = 0.5, outliers = FALSE) +
+  geom_point(
+    position = position_jitter(width = 0.15, height = 0, seed = 1),
+    alpha = 0.5
+  ) +
+  labs(x = NULL, y = "Measured minus predicted period (s)")
+```
+
+`outliers = FALSE` stops the boxplot from drawing its outliers, which the point layer draws anyway.
+
+::: {.callout-warning title="Jitter the category, not the measurement"}
+Unless told otherwise, `position_jitter()` moves points in both directions, by up to 40% of the smallest spacing between distinct values. Vertical jitter here would add a random amount to every measured period, changing the very numbers the plot exists to show. Jitter only along an axis that carries no information, and set `height = 0` (or `width = 0`) for the other.
+:::
+
+`position_dodge()` places objects that share an `x` value side by side. The natural use is error bars for several groups at each `x`, such as each student's mean $g$, with its standard error, at each length:
+
+```{r}
+g_students <- timing |>
+  mutate(g_m_s2 = 4 * pi^2 * length_m / period_s^2) |>
+  summarise(
+    g_se   = sd(g_m_s2) / sqrt(n()),
+    g_m_s2 = mean(g_m_s2),
+    .by = c(student, length_m)
+  )
+
+g_students
+```
+
+```{r}
+#| fig-width: 5.5
+#| fig-height: 3.2
+#| fig-alt: "Mean g with standard-error bars for three students at three lengths, dodged side by side at each length, with a dashed line at 9.81 m/s^2. Ben's points are well above the line at every length, highest at 0.25 m; Cai's are below it; Ana's straddle it."
+ggplot(g_students, aes(x = factor(length_m), y = g_m_s2, color = student)) +
+  geom_hline(yintercept = 9.81, linetype = "dashed", color = "gray50") +
+  geom_pointrange(
+    aes(ymin = g_m_s2 - g_se, ymax = g_m_s2 + g_se),
+    position = position_dodge(width = 0.4)
+  ) +
+  labs(x = "Length (m)", y = "g (m/s²)", color = "Student")
+```
+
+`width = 0.4` is how far apart, as a fraction of the spacing between categories, the three points at each length are spread. Ben's $g$ is too high at every length, because a period measured short makes $4\pi^2L/T^2$ large, and his excess shrinks from 11.1 m/s² at 0.25 m to 10.4 m/s² at 1 m, because a fixed timing error is a smaller fraction of a longer period. Cai's late swings make the period long and $g$ low. This is why the pendulum data of @sec-dplyr timed ten swings at once: the reaction-time error is the same for one swing or ten, so it does a tenth of the damage to the period.
+
+## Functions and annotations
+
+Theory often arrives as a formula rather than a table. `geom_function()` evaluates a function across the x range of the plot and draws the result; extra arguments to the function go in `args`, a list. Planck's law for the spectral radiance of a blackbody at temperature $T$,
+
+$$
+B_\lambda(\lambda, T) = \frac{2hc^2}{\lambda^5} \, \frac{1}{e^{hc/\lambda k_B T} - 1} ,
+$$
+
+is a function of wavelength with temperature as a parameter, exactly that shape:
+
+```{r}
+planck_kw <- function(wavelength_nm, temp_k) {
+  h_j_s <- 6.62607015e-34
+  c_m_s <- 2.99792458e8
+  k_j_k <- 1.380649e-23
+  lambda_m <- wavelength_nm * 1e-9
+  radiance <- 2 * h_j_s * c_m_s^2 / lambda_m^5 /
+    (exp(h_j_s * c_m_s / (lambda_m * k_j_k * temp_k)) - 1)  # W sr^-1 m^-3
+  radiance * 1e-9 / 1e3                         # kW sr^-1 m^-2 nm^-1
+}
+```
+
+Wien's displacement law puts the peak at $\lambda_\text{max} = b/T$ with $b = 2.898 \times 10^{-3}$ m K, which is $2.898 \times 10^6$ nm K. A small table of the peaks gives labels to place:
+
+```{r}
+peaks <- tibble(temp_k = c(3000, 4000, 5000)) |>
+  mutate(
+    wavelength_nm = 2.898e6 / temp_k,
+    radiance      = planck_kw(wavelength_nm, temp_k),
+    label         = paste(temp_k, "K")
+  )
+
+peaks
+```
+
+```{r}
+#| label: fig-visualize-planck
+#| fig-cap: "Blackbody spectra at three temperatures. The shaded area is the part of the 5000 K spectrum the eye can see; the dashed curve passes through the peak of every blackbody spectrum."
+#| fig-alt: "Spectral radiance against wavelength from 100 to 2500 nm for blackbodies at 3000, 4000, and 5000 K. Each curve rises steeply from near zero, peaks, and falls slowly; the peaks are at about 966, 724, and 580 nm with heights of about 1, 4, and 13 kilowatts per steradian per square meter per nanometer, each marked with a point and labeled with its temperature. The visible band from 380 to 750 nm under the 5000 K curve is shaded yellow, and a dashed curve through the three peaks falls steeply to the right."
+ggplot() +
+  stat_function(
+    fun = planck_kw, args = list(temp_k = 5000),
+    geom = "area", xlim = c(380, 750), fill = "gold", alpha = 0.5
+  ) +
+  geom_function(
+    fun = \(x) planck_kw(x, temp_k = 2.898e6 / x),
+    xlim = c(560, 1400), linetype = "dashed"
+  ) +
+  geom_function(fun = planck_kw, args = list(temp_k = 5000)) +
+  geom_function(fun = planck_kw, args = list(temp_k = 4000)) +
+  geom_function(fun = planck_kw, args = list(temp_k = 3000)) +
+  geom_point(data = peaks, aes(x = wavelength_nm, y = radiance)) +
+  geom_text(
+    data = peaks, aes(x = wavelength_nm, y = radiance, label = label),
+    hjust = -0.2, vjust = -0.3
+  ) +
+  annotate("text", x = 565, y = 2, label = "visible") +
+  xlim(100, 2500) +
+  labs(
+    x = "Wavelength (nm)",
+    y = "Spectral radiance (kW sr⁻¹ m⁻² nm⁻¹)"
+  )
+```
+
+The hotter the body, the more it radiates at every wavelength, and the further its peak moves toward the blue: from 966 nm, in the infrared, at 3000 K to 580 nm at 5000 K. The peak height grows as $T^5$, so the 5000 K peak, at 12.8 kW sr⁻¹ m⁻² nm⁻¹, is $(5/3)^5 \approx 13$ times the 3000 K one. Even at 5000 K, most of the spectrum is invisible to the eye.
+
+Each layer of @fig-visualize-planck uses a different tool. `geom_function()` is `stat_function()` with the geom fixed to a line; with `geom = "area"`, `stat_function()` fills the area under the curve instead, and its `xlim` restricts it to the visible band. The dashed curve is `geom_function()` given an anonymous function that evaluates Planck's law, at each wavelength, for the temperature whose peak lies there, so it passes through the top of every blackbody curve. `geom_point()` and `geom_text()` draw the peaks and their labels from the `peaks` table, one per row; `hjust` and `vjust` shift the text off its point, and `geom_label()` would put it in a box.
+
+`annotate()` adds a single object with values typed in place, like the word "visible". Its first argument names the geom (`"text"`, `"segment"`, `"rect"`, `"point"`, ...), and the rest are that geom's aesthetics as fixed values. Reference lines have their own geoms, which span the panel: `geom_hline(yintercept = )`, `geom_vline(xintercept = )`, and `geom_abline(slope = , intercept = )`, for a theory line such as $T^2 = (4\pi^2/g)\,L$. All three accept vectors, so `geom_vline(xintercept = peaks$wavelength_nm)` would mark the three peaks at once. The gamma-ray spectrum in @sec-visualize-eda uses most of these.
+
+## Fields on a grid
+
+A potential, a temperature distribution, or a wavefunction in two dimensions is a value at every point of a plane. In a data frame that is three columns, `x`, `y`, and the value, with one row per grid point, and `expand_grid()` builds the grid.
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+MATLAB's `meshgrid()` and `contour()`, like NumPy's `meshgrid()` and Matplotlib's `contour()`, work on matrices. ggplot2 wants the same grid as a long table with one row per point, which is what `expand_grid()` builds. `quiver()` becomes `geom_segment()` with arrows.
+:::
+
+Take an electric dipole: a charge of +1 nC at $x = +0.1$ m and −1 nC at $x = -0.1$ m. The potential is the sum of two point-charge potentials, $V = kq(1/r_+ - 1/r_-)$:
+
+```{r}
+k_n_m2_c2 <- 8.988e9   # Coulomb constant
+q_c       <- 1e-9      # charge, C
+d_m       <- 0.2       # separation, m
+
+dipole_potential <- function(x_m, y_m) {
+  r_plus  <- sqrt((x_m - d_m / 2)^2 + y_m^2)
+  r_minus <- sqrt((x_m + d_m / 2)^2 + y_m^2)
+  k_n_m2_c2 * q_c * (1 / r_plus - 1 / r_minus)
+}
+
+potential <- expand_grid(
+  x_m = seq(-0.5, 0.5, by = 0.005),
+  y_m = seq(-0.4, 0.4, by = 0.005)
+) |>
+  mutate(
+    potential_v = dipole_potential(x_m, y_m),
+    potential_v = pmin(pmax(potential_v, -50), 50)
+  )
+
+nrow(potential)
+```
+
+The potential goes to infinity at the charges, and a color scale stretched over thousands of volts would show nothing but two dots, so `pmin()` and `pmax()` clip it to ±50 V. `geom_raster()` colors each grid cell by its value, and `geom_contour()` draws lines of constant value, here the equipotentials. A diverging color scale suits a signed quantity: red for positive, blue for negative, white for zero (@sec-figures explains the choice):
+
+```{r}
+#| label: fig-visualize-dipole
+#| fig-cap: "Potential of an electric dipole, clipped at ±50 V, with equipotentials at 0, ±2, ±5, ±10, and ±20 V."
+#| fig-width: 6
+#| fig-height: 4.2
+#| fig-alt: "Map of the dipole potential over a 1 m by 0.8 m region. A dark red disk surrounds the positive charge at x = 0.1 m and a dark blue disk the negative charge at x = -0.1 m, fading to white far away and along the vertical line x = 0. Black equipotentials form nested loops around each charge, the outer ones running off the edge of the plot, plus a straight vertical line at x = 0."
+ggplot(potential, aes(x = x_m, y = y_m)) +
+  geom_raster(aes(fill = potential_v)) +
+  geom_contour(
+    aes(z = potential_v),
+    breaks = c(-20, -10, -5, -2, 0, 2, 5, 10, 20),
+    color = "black", linewidth = 0.3
+  ) +
+  scale_fill_distiller(palette = "RdBu", limits = c(-50, 50)) +
+  coord_fixed() +
+  labs(x = "x (m)", y = "y (m)", fill = "V (V)")
+```
+
+`geom_contour()` uses the `z` aesthetic for the value to contour and `breaks` for the levels. `coord_fixed()` makes one meter the same length on both axes, so that circles look like circles (@sec-figures). Close to each charge the equipotentials in @fig-visualize-dipole are nearly circles, because there that charge's own potential dominates, and the plane midway between the charges is at zero potential: the straight contour at $x = 0$.
+
+`geom_contour_filled()` fills the regions between levels instead, turning the potential into bands that survive a photocopier. With `-Inf` and `Inf` as the outer breaks, the first and last bands collect everything beyond ±20 V:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4.2
+#| fig-alt: "Filled contour map of the same dipole potential in ten bands, from dark blue for below -20 V around the negative charge, through pale colors near zero along x = 0, to dark red for above 20 V around the positive charge. The legend lists the bands from (-Inf, -20] to (20, Inf]."
+ggplot(potential, aes(x = x_m, y = y_m, z = potential_v)) +
+  geom_contour_filled(
+    breaks = c(-Inf, -20, -10, -5, -2, 0, 2, 5, 10, 20, Inf)
+  ) +
+  scale_fill_brewer(palette = "RdBu", direction = -1) +
+  coord_fixed() +
+  labs(x = "x (m)", y = "y (m)", fill = "V (V)")
+```
+
+The field is a vector at every point, $\mathbf{E} = -\nabla V$. For a point charge it is $kq\,\mathbf{r}/r^3$, with $\mathbf{r}$ measured from the charge, and the dipole's field is the sum of two such terms. Arrows on the full grid would be a black smear, so use a coarser grid, every 5 cm, and drop the points within 3 cm of a charge:
+
+```{r}
+field <- expand_grid(
+  x_m = seq(-0.45, 0.45, by = 0.05),
+  y_m = seq(-0.35, 0.35, by = 0.05)
+) |>
+  mutate(
+    r_plus  = sqrt((x_m - d_m / 2)^2 + y_m^2),
+    r_minus = sqrt((x_m + d_m / 2)^2 + y_m^2),
+    ex_v_m  = k_n_m2_c2 * q_c *
+      ((x_m - d_m / 2) / r_plus^3 - (x_m + d_m / 2) / r_minus^3),
+    ey_v_m  = k_n_m2_c2 * q_c * (y_m / r_plus^3 - y_m / r_minus^3),
+    e_v_m   = sqrt(ex_v_m^2 + ey_v_m^2)
+  ) |>
+  filter(r_plus > 0.03, r_minus > 0.03)
+
+range(field$e_v_m)
+```
+
+The field strength varies by a factor of more than two hundred across the plot, so arrows drawn to scale would be invisible in one place and overlapping in another. Normalize them instead: every arrow gets the same length, 4 cm, and shows only the direction. `geom_segment()` draws a line from (`x`, `y`) to (`xend`, `yend`), and `arrow = arrow()` puts a head on it:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4.2
+#| fig-alt: "Arrows of equal length showing the direction of the dipole's electric field on a 5 cm grid, over gray equipotentials. Arrows point away from the red positive charge at x = 0.1 m and toward the blue negative charge at x = -0.1 m, following curved paths from one to the other, and cross every equipotential at a right angle."
+arrow_m <- 0.04
+
+ggplot(field, aes(x = x_m, y = y_m)) +
+  geom_contour(
+    data = potential, aes(z = potential_v),
+    breaks = c(-20, -10, -5, -2, 0, 2, 5, 10, 20), color = "gray70"
+  ) +
+  geom_segment(
+    aes(
+      x    = x_m - arrow_m / 2 * ex_v_m / e_v_m,
+      y    = y_m - arrow_m / 2 * ey_v_m / e_v_m,
+      xend = x_m + arrow_m / 2 * ex_v_m / e_v_m,
+      yend = y_m + arrow_m / 2 * ey_v_m / e_v_m
+    ),
+    arrow = arrow(length = unit(0.1, "cm"))
+  ) +
+  annotate("point", x = c(0.1, -0.1), y = 0, size = 3,
+           color = c("firebrick", "steelblue")) +
+  coord_fixed() +
+  labs(x = "x (m)", y = "y (m)")
+```
+
+Each arrow is centered on its grid point. The field leaves the positive charge and ends on the negative one, and every arrow crosses the gray equipotentials at a right angle, as $\mathbf{E} = -\nabla V$ requires. Where the field is strong the equipotentials crowd together, which is how this figure shows magnitude now that the arrows do not.
+
+### Two-dimensional histograms
+
+The two-dimensional histogram counts points in rectangular bins and colors each bin by its count. It is the way to plot thousands of points that as a scatter plot would make a solid blob. Here are 20,000 simulated hits of a particle beam on a position-sensitive detector:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.6
+#| fig-alt: "Two-dimensional histogram of 20,000 beam hits in 0.2 mm square bins, colored from dark purple for a few hits to yellow for about 250. The spot is an ellipse about twice as wide as it is tall, centered slightly right of and below the origin, with scattered single hits around its edge."
+set.seed(12)
+
+beam <- tibble(
+  x_mm = rnorm(20000, mean = 0.4, sd = 1.0),
+  y_mm = rnorm(20000, mean = -0.2, sd = 0.5)
+)
+
+ggplot(beam, aes(x = x_mm, y = y_mm)) +
+  geom_bin_2d(binwidth = 0.2) +
+  scale_fill_viridis_c() +
+  coord_fixed() +
+  labs(x = "x (mm)", y = "y (mm)", fill = "Hits")
+```
+
+`geom_bin_2d()` takes a `binwidth` (one number, or two for different widths in `x` and `y`) or a number of `bins`. The spot is twice as wide as it is tall and sits off the detector's center. `geom_hex()` does the same job with hexagonal bins, but it needs the hexbin package; without it, ggplot2 warns that the computation failed and draws an empty panel.
+
+::: {.callout-note title="Going further"}
+Several packages extend ggplot2 in directions physicists need. metR adds labeled contours (`geom_text_contour()`) and proper vector-field arrows (`geom_arrow()`); it was written for atmospheric science but works on any grid. ggrepel places text labels so that they avoid each other and the data, which saves the hand-tuning of label positions you will see in @fig-visualize-cs137. ggdist draws distributions and intervals, several confidence levels at once, which suits bootstrap and Bayesian results (@sec-likelihood). None comes with the tidyverse; install each with `install.packages()`.
+:::
+
+## Facets in depth {#sec-visualize-facets}
+
+@sec-ggplot2 split the pendulum data into one panel per trial with `facet_wrap()`. Facets are worth more when the groups differ, and the three gamma-ray spectra differ a great deal:
+
+```{r}
+#| fig-height: 5
+#| fig-alt: "The three gamma-ray spectra in three stacked panels, labeled background, Co-60, and Cs-137, each with its own y axis. Background falls from about 260 counts at low channels toward zero, with a small bump near channel 1000. Co-60 has a peak near channel 140, a broad continuum, and two peaks near channels 810 and 915. Cs-137 has a tall peak near channel 20, a continuum ending near channel 330, and a tall peak at channel 454."
+ggplot(spectra, aes(x = channel, y = counts)) +
+  geom_step() +
+  facet_wrap(vars(source), ncol = 1, scales = "free_y") +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+By default every panel shares both axes, which keeps comparisons honest and here would flatten the background and Co-60 spectra against the scale set by the Cs-137 peak. `scales = "free_y"` gives each panel its own y axis (`"free_x"` and `"free"` do the obvious things), and `ncol = 1` stacks the panels on one x axis. With free scales, read the axis labels before comparing heights. The Co-60 photopeaks, at 1173 and 1333 keV, are near channels 810 and 915; the small background peak near channel 1000 is potassium-40 in the building, at 1461 keV.
+
+`facet_grid()` lays out panels by two variables, one for the rows and one for the columns. The timing data has two, student and length:
+
+```{r}
+#| fig-height: 4.5
+#| fig-alt: "A three by three grid of histograms of measured period, rows for Ana, Ben, and Cai and columns for lengths of 0.25, 0.5, and 1 m, each with a red vertical line at the predicted period. Ben's histograms sit left of the line in every column; Cai's have a few swings well to the right of it."
+ggplot(timing, aes(x = period_s)) +
+  geom_histogram(binwidth = 0.01) +
+  geom_vline(
+    data = distinct(timing, length_m, theory_s),
+    aes(xintercept = theory_s), color = "firebrick", linewidth = 0.8
+  ) +
+  facet_grid(
+    rows = vars(student), cols = vars(length_m),
+    scales = "free_x",
+    labeller = labeller(length_m = \(x) paste("L =", x, "m"))
+  ) +
+  labs(x = "Measured period (s)", y = "Swings")
+```
+
+Each column has its own x range because the periods differ by a factor of two, and each row is one student, so the eye can run along a row and see that Ben is early at every length. The red lines come from a three-row table, one predicted period per length. It has a `length_m` column but no `student` column, so each line is drawn in its own column and repeated down all three rows: a layer whose data lacks a faceting variable appears in every panel along that variable.
+
+The `labeller` argument controls the strip labels. Plain values are the default; `label_both` prefixes the variable name, as in "length_m: 0.25"; and `labeller()` takes a separate function for each variable, here one that adds the symbol and the unit. `label_parsed` turns labels into mathematical notation (@sec-figures).
+
+The I-V curves in `data/diode` are four files from a diode-connected transistor, one per temperature. Given a vector of paths, `read_csv()` reads and stacks them all; `id = "file"` records which file each row came from, and `comment = "#"` skips the instrument's header lines (@sec-import has the details):
+
+```{r}
+diode_files <- list.files("data/diode", full.names = TRUE)
+diode_files
+
+diode <- read_csv(diode_files, id = "file", comment = "#",
+                  show_col_types = FALSE) |>
+  rename(voltage_v = `Voltage (V)`, current_a = `Current (A)`) |>
+  mutate(temp_k = parse_number(basename(file)))
+```
+
+`basename()` strips the folder from a path, and `parse_number()` pulls out the first number in what is left, so `"iv_273K.csv"` becomes 273, the nominal temperature (@sec-strings). An ideal diode passes a current $I = I_s(e^{qV/k_BT} - 1)$, which at these voltages is a pure exponential, so a log scale straightens it:
+
+```{r}
+#| fig-height: 2.8
+#| fig-alt: "Four panels side by side, labeled 273 K, 296 K, 323 K, and 348 K, each showing diode current on a log scale against voltage from 0.25 to 0.6 V as a straight line of points. From the coldest panel to the hottest, the line starts higher and climbs less steeply."
+ggplot(diode, aes(x = voltage_v, y = current_a)) +
+  geom_point(size = 0.6) +
+  scale_y_log10() +
+  facet_wrap(
+    vars(temp_k), nrow = 1,
+    labeller = labeller(temp_k = \(x) paste(x, "K"))
+  ) +
+  labs(x = "Voltage (V)", y = "Current (A)")
+```
+
+The slope of $\ln I$ against $V$ is $q/k_BT$, so the lines get shallower as the temperature rises, while the saturation current $I_s$, which sets the height of the line, grows steeply with temperature. With only four curves and a question about how their slopes compare, one panel with color mapped to temperature would serve as well; @sec-figures draws it that way, with labels on the lines instead of a legend.
+
+## Exploratory data analysis {#sec-visualize-eda}
+
+Every plot so far was drawn to show something already known. Exploratory data analysis runs the other way: you plot a data set to find out what is in it, notice something, ask a question, and make the next plot to answer it. There is no fixed procedure, only a loop of look, ask, and look again, kept up until the data hold no more surprises. Physicists do it before every fit, because a fit answers only the question you put to it.
+
+Here is the loop on the Cs-137 spectrum. Start with the overview:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.2
+#| fig-alt: "The full Cs-137 spectrum on linear axes: a tall narrow peak of about 1750 counts near channel 20, a plateau of 350 to 600 counts from channel 30 to 320 with a bump near 120, a steep drop near channel 330 into a near-empty valley, the main peak of about 1870 counts at channel 454, and nothing visible above channel 500."
+ggplot(cs137, aes(x = channel, y = counts)) +
+  geom_step() +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+Two tall peaks, a plateau that ends in a cliff, and apparently nothing above channel 500. On a linear scale, "apparently nothing" means only "less than a few percent of the tallest peak". The first question is what is hiding down there, and a log scale answers it. A channel with zero counts has no logarithm, so drop those first; they are the channels below the detector's threshold and a few scattered at the top end.
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.2
+#| fig-alt: "The Cs-137 spectrum with a logarithmic count axis. The low-energy structure is compressed into one decade near 500 counts; between channels 350 and 410 there is a valley at about 30 counts; above the main peak at channel 454 the counts drop to about 10 per channel and stay between 1 and 20 out to channel 1023, with a bump near channel 1000."
+cs137_nonzero <- cs137 |>
+  filter(counts > 0)
+
+ggplot(cs137_nonzero, aes(x = channel, y = counts)) +
+  geom_step() +
+  scale_y_log10() +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+There are counts above the photopeak, about ten per channel, with a bump near channel 1000. Cs-137 emits no gamma ray above 662 keV, so the next question is whether those counts come from the room. The background spectrum was recorded for the same 600 s, so it can go on the same axes as a layer with its own data:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.2
+#| fig-alt: "The Cs-137 spectrum in black and the room background in red on a log count axis. Above channel 500 the two coincide, including the bump near channel 1000, and they nearly coincide in the valley between channels 350 and 410; elsewhere below channel 500 the Cs-137 spectrum is far above the background."
+background_spectrum <- spectra |>
+  filter(source == "background", counts > 0)
+
+ggplot(cs137_nonzero, aes(x = channel, y = counts)) +
+  geom_step() +
+  geom_step(data = background_spectrum, color = "firebrick") +
+  scale_y_log10() +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+Above channel 500 the two spectra lie on top of each other: everything there is room background, including the bump, which is the 1461 keV line of potassium-40 in the building. The valley just below the photopeak is mostly background too. Everywhere else the source dominates, which raises the next question: what are the features of the source's own spectrum? Zoom in on the first 500 channels with `coord_cartesian()`, which narrows the view without discarding any data (@sec-figures explains why that matters):
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.2
+#| fig-alt: "The Cs-137 spectrum zoomed to channels 0 to 500 on linear axes. A narrow peak near channel 19 reaches about 1750 counts; a broad bump near channel 120 rises to about 630 counts above a plateau of about 500; the plateau sags to about 350 near channel 200, rises to a shoulder of about 580 near channel 305, then falls steeply between channels 310 and 350 to a valley of about 30 counts before the main peak at 454."
+ggplot(cs137, aes(x = channel, y = counts)) +
+  geom_step() +
+  coord_cartesian(xlim = c(0, 500)) +
+  labs(x = "Channel", y = "Counts per channel")
+```
+
+Besides the photopeak there are three features: a narrow peak near channel 19, a broad bump near channel 120, and the plateau itself, which rises to a shoulder near channel 305 and then falls steeply. Physics can explain each one.
+
+The last step turns channels into energies, with the detector's calibration $E = 5 + 1.45 \times \text{channel}$ keV, and compares the features with predictions. A gamma ray of energy $E$ that Compton-scatters through 180° leaves with energy $E' = E/(1 + 2E/m_ec^2)$. If it scatters off the shielding behind the source and then enters the crystal, it deposits $E'$, which makes the backscatter peak. If it scatters in the crystal and escapes, it leaves behind the electron's share, at most $E - E'$, which is the Compton edge, the upper end of the plateau:
+
+```{r}
+e_gamma_kev <- 661.7
+mec2_kev    <- 511.0
+
+e_backscatter_kev <- e_gamma_kev / (1 + 2 * e_gamma_kev / mec2_kev)
+e_edge_kev        <- e_gamma_kev - e_backscatter_kev
+
+c(backscatter = e_backscatter_kev, compton_edge = e_edge_kev)
+```
+
+Put the predicted energies in a table, together with the barium K x-rays near 32 keV (Cs-137 decays to Ba-137, and the excited barium atom often emits its K x-rays) and the potassium line. Label them from the table, and annotate the regions the exploration identified:
+
+```{r}
+#| label: fig-visualize-cs137
+#| fig-cap: "The Cs-137 spectrum against energy, with the predicted positions of its features."
+#| fig-width: 7
+#| fig-height: 4
+#| fig-alt: "The Cs-137 spectrum against energy from 0 to 1500 keV on a log count axis, with dashed vertical lines and boxed labels at the predicted energies: Ba K x-rays at 32 keV, Backscatter at 184 keV, Compton edge at 477 keV, Photopeak at 662 keV, and K-40 at 1461 keV. Each line falls on the corresponding feature, the Compton edge halfway down the cliff. A double-headed arrow below the plateau marks the Compton continuum, and a lightly shaded region above 750 keV is labeled room background only."
+features <- tibble(
+  feature    = c("Ba K x-rays", "Backscatter", "Compton edge",
+                 "Photopeak", "K-40"),
+  energy_kev = c(32, e_backscatter_kev, e_edge_kev, e_gamma_kev, 1460.8),
+  label_y    = c(8000, 3000, 8000, 3000, 3000)
+)
+
+cs137_nonzero |>
+  mutate(energy_kev = 5 + 1.45 * channel) |>
+  ggplot(aes(x = energy_kev, y = counts)) +
+  annotate("rect", xmin = 750, xmax = Inf, ymin = 1, ymax = Inf,
+           fill = "gray50", alpha = 0.1) +
+  annotate("text", x = 1100, y = 100, label = "room background only",
+           size = 3) +
+  geom_vline(data = features, aes(xintercept = energy_kev),
+             linetype = "dashed", color = "gray50") +
+  geom_step() +
+  geom_label(data = features,
+             aes(x = energy_kev, y = label_y, label = feature),
+             size = 3, hjust = 0, nudge_x = 10) +
+  annotate("segment", x = 50, xend = e_edge_kev, y = 150, yend = 150,
+           arrow = arrow(ends = "both", length = unit(0.15, "cm"))) +
+  annotate("text", x = (50 + e_edge_kev) / 2, y = 100,
+           label = "Compton continuum", size = 3) +
+  scale_y_log10() +
+  labs(x = "Energy (keV)", y = "Counts per channel")
+```
+
+Every predicted energy in @fig-visualize-cs137 lands on a feature. The backscatter line goes through the bump at 184 keV, and the Compton edge at 477 keV falls halfway down the cliff, where an edge blurred by the detector's resolution should appear. The labels come from the `features` table through `geom_vline()` and `geom_label()`, so adding a feature means adding a row; `nudge_x` moves each label 10 keV off its line, and `label_y` staggers them so neighbors do not collide. The one-off annotations come from `annotate()`: a shaded rectangle, a double-headed arrow made with `arrow(ends = "both")`, and two pieces of text.
+
+The exploration did not end in a number. It ended in a list: a photopeak to fit for its position and width (@sec-likelihood), a room background to subtract before the photopeak's area means anything (@sec-transform), and two more features to check the energy calibration at the low end. That list is what exploratory analysis is for.
+
+The plots in this chapter were made to be read on a screen by the person who made them. @sec-figures turns plots like these into figures for other people: axes with units and sensible breaks, mathematical labels, colors that survive a grayscale printer, several panels arranged as one figure, and a size chosen for the page.
+
+## Exercises
+
+1. Make the phase portrait of @fig-visualize-phase with the velocity divided by $\omega = 7.75$ rad/s, so that both axes are in meters, and add `coord_fixed()`. The ellipses become circles. Measure, from the plot or from the data, how much the radius shrinks in one turn, and compare it with $e^{-\gamma T}$ for $\gamma = 0.080$ s⁻¹ and $T = 2\pi/\omega$.
+
+2. `data/decay.csv` holds Geiger counts in consecutive 10 s intervals from a Ba-137m source. Plot the counts against `start_s` on a log scale, with Poisson error bars of $\pm\sqrt{N}$ drawn by `geom_linerange()`, and add the mean background from `data/background.csv` as a horizontal line. After how long is the source no longer clearly above the background?
+
+3. Draw the background counts as an empirical cumulative distribution with `stat_ecdf()`, and add the Poisson cumulative distribution, `ppois()` evaluated at the sample mean, as a second layer drawn with `geom_step()`. Where do the two differ most?
+
+4. Make normal quantile-quantile plots of the timing errors, one panel per student. Whose errors are normal? Explain the shape of the plot that is not straight in terms of how those errors were simulated.
+
+5. Replace the dipole with a quadrupole: +1 nC at $(\pm 0.1, 0)$ m and −1 nC at $(0, \pm 0.1)$ m. Draw the potential with `geom_raster()` and `geom_contour()`, and the direction of the field with arrows. Where is the field zero?
+
+6. Repeat the exploration of @sec-visualize-eda for the Co-60 spectrum. Compute the backscatter energies and Compton edges of the 1173.2 and 1332.5 keV lines, mark them on a log plot against energy, and decide which of them you can see. In which channel would a peak at the sum of the two energies fall, and could this spectrum show it?
+
+7. Plot all three gamma spectra in one panel on a log scale with color mapped to `source`, and then as three facets with `scales = "free_y"`. Which version shows more clearly that the room background is present under both sources?

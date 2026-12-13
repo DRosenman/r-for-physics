@@ -5,50 +5,89 @@
 source("_common.R")
 ```
 
-This is the R a physics student needs, and not much more. It is meant to be read in an afternoon or two, with RStudio open next to it. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a lab report.
+This is a book about using R to do physics: to analyze what you measured, to compute what you cannot solve on paper, and to write up both so that someone else can check your work. It is written for physics students, and every example in it is physics.
 
-R suits physics coursework for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.
+It is two books in one. The first part is a tour of R you can take in a weekend. The rest is a deep dive, for when you want to know R properly.
 
-Python and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over.
+R suits physics for a few practical reasons. Arithmetic works on whole columns of numbers at once, so a formula in your code looks like the formula in your notebook. The data table is a built-in type, which is what a lab measurement set already is. The plotting package, ggplot2, is among the best in any language. A fit hands back standard errors along with the best values. And a report can be written so that its numbers and figures are regenerated from the raw data every time you build it.
 
-
-The format is borrowed, with gratitude, from Jake VanderPlas's *A Whirlwind Tour of Python*: short chapters, one idea each, lots of small examples.
+Python and MATLAB do these jobs well too, and if your department teaches one of them, learn it. Most of what you learn here carries over, and Part VII is written for readers who already know one of them.
 
 ::: {.callout-note title="Free to read, free to reuse"}
 This book is free. The text is licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). The code and the data files are MIT-licensed, so use them in your own work however you like. The source is at <https://github.com/DRosenman/r-for-physics>.
 :::
 
+## Two ways to read this book {.unnumbered}
+
+**The weekend tour.** Part I, *The Whole Picture*, is thirteen short chapters, one idea each, meant to be read in an afternoon or two with RStudio open next to them. They take you from installing R to a finished lab report. By the end you will be able to load a table of lab measurements, plot it with error bars, fit a model and report the slope with its uncertainty, simulate a system you cannot solve on paper, and turn the whole thing into a report. If you need R for a lab course that starts on Monday, read Part I and stop there. You will be able to do the work.
+
+**The deep dive.** Parts II to VII go back over the same ground properly, and then much further. Each chapter takes a topic that Part I touched briefly, or skipped, and treats it the way a physics major needs it, with an eye on what graduate work will ask: how numbers really behave, how to fit data with honest uncertainties, how to solve differential equations and eigenvalue problems, how to write a thesis chapter that rebuilds itself from raw data. The deep-dive chapters end with exercises. Read them in order, or go straight to the one you need: each begins by saying which earlier chapters it builds on.
+
+| Part | What it covers | Read it when |
+|:---|:---|:---|
+| I. The Whole Picture | Installing R, R as a calculator, vectors, functions, data frames, the tidyverse, plots, fits, simulation, orbits, lab reports | First, in a weekend |
+| II. The Language | Numbers and floating point, vectors, lists and matrices, functions, iteration, debugging, text | You want to know why R behaves as it does |
+| III. Data | Instrument files, tidying, transforming, plotting in depth, publication-quality figures | Your data are messier than a textbook's |
+| IV. Measurement and Uncertainty | Probability, error propagation, least squares and χ², likelihood and the bootstrap | You have to defend an uncertainty |
+| V. Computational Physics | Calculus, differential equations, linear algebra, quantum mechanics, Fourier analysis, fields, Monte Carlo, speed | A course or a project asks you to compute |
+| VI. Communicate and Collaborate | Quarto for papers, theses, and talks; projects, git, and reproducibility | You write something other people will read |
+| VII. R and Other Tools | R for users of MATLAB, Mathematica, and Python | You already know one of them |
+
+The plan is borrowed, with gratitude, from two books. The weekend tour follows the format of Jake VanderPlas's *A Whirlwind Tour of Python*: short chapters, lots of small examples. The book as a whole follows *R for Data Science* by Hadley Wickham, Mine Çetinkaya-Rundel, and Garrett Grolemund, which plays the whole game first and then takes it apart.
+
 ## Who this book is for {.unnumbered}
 
-Physics undergraduates who have never used R. You do not need to have programmed before. You do need first-year mechanics and calculus, and it helps to have written a lab report by hand or in a spreadsheet, because then you already know the problem this book solves.
+Physics undergraduates, from the first lab course on. You do not need to have programmed before. You do need first-year mechanics and calculus, and it helps to have written a lab report by hand or in a spreadsheet, because then you already know the problem this book solves. The later parts use the physics of a typical undergraduate curriculum as it comes up, from oscillators and electrostatics to quantum mechanics and statistical mechanics, and explain the numerical methods from scratch.
 
-If you program in another language, you can read it faster. Skim the early chapters and slow down at @sec-tidyverse.
+Graduate students will find the deep dive useful for the parts of research that are R-shaped: reducing data, fitting models, simulating, making figures, and writing reproducible papers and theses. Notes titled *Going further* point to the methods and packages that research work needs.
 
-## What is in this book {.unnumbered}
-
-**Getting Started** installs R and RStudio (@sec-install) and uses R as a calculator for constants, units, and formulas (@sec-calculator).
-
-**Base R** covers the language itself: vectors, which hold a set of measurements (@sec-vectors), writing your own functions, decisions, and loops (@sec-functions), and data frames, R's tables (@sec-data-frames).
-
-**The Tidyverse** is the set of packages most R users reach for first. @sec-tidyverse introduces it, @sec-dplyr transforms and summarizes tables, @sec-ggplot2 plots them, and @sec-fitting fits straight lines and curves to lab data and reads off the uncertainties.
-
-**Doing Physics** puts it to work. @sec-simulation steps equations of motion forward in time, @sec-orbitr simulates orbits with my orbitr package, @sec-reports writes a lab report in Quarto, and @sec-next says what to read after this.
+If you already program in another language, read Part I quickly, slow down at @sec-tidyverse, and read the chapter on your old language in Part VII early.
 
 ## What you need {.unnumbered}
 
 - A computer running Windows, macOS, or Linux.
-- R, version 4.1 or later, and RStudio. Both are free.
-- The tidyverse, broom, and orbitr packages.
-- Two small data files, `pendulum.csv` and `cooling.csv`, which are simulated lab measurements. They live at <https://rforphysics.daverosenman.com/data/pendulum.csv> and <https://rforphysics.daverosenman.com/data/cooling.csv>.
+- R, version 4.3 or later, and RStudio. Both are free. This book was built with R 4.6.
+- For Part I, the tidyverse, broom, and orbitr packages, which you install in @sec-install.
+- For the deep dive, a few more packages, installed as each chapter asks for them: deSolve for differential equations, errors, units, and constants for uncertainties, units, and physical constants, and patchwork for multi-panel figures, among others. Every deep-dive chapter opens with a *Prerequisites* section that lists what it uses.
+- The book's data files, described next.
 
-@sec-install walks through installing the software and downloading the files.
+## The data {.unnumbered}
+
+Every data set in the book is small and realistic: what an undergraduate lab measures, with the noise a real instrument adds. They are simulated, by the script `data-raw/make_data.R` in the book's source, so the true values behind them are known and you can check what your analysis recovers.
+
+| File | What it holds |
+|:---|:---|
+| `pendulum.csv` | Time for ten swings of a pendulum, three trials at each of nine lengths |
+| `cooling.csv` | The temperature of a cup of hot water, read every two minutes |
+| `decay.csv` | Geiger counts in 10 s intervals from a Ba-137m source, over 20 minutes |
+| `background.csv` | The same counter with the source removed |
+| `oscillator.csv` | A damped mass on a spring, logged by a motion sensor at 50 samples per second |
+| `gamma.csv` | Gamma-ray spectra of Cs-137, Co-60, and the room background from a NaI detector |
+| `diode/iv_*.csv` | Current–voltage sweeps of a transistor junction at four temperatures, as the instrument saved them |
+
+Part I uses the first two, and @sec-install shows how to download them. To download all of them at once into the `data` folder of your project, run this once:
+
+```{r}
+#| eval: false
+files <- c("pendulum.csv", "cooling.csv", "decay.csv", "background.csv",
+           "oscillator.csv", "gamma.csv", "diode/iv_273K.csv",
+           "diode/iv_296K.csv", "diode/iv_323K.csv", "diode/iv_348K.csv")
+
+dir.create("data/diode", recursive = TRUE, showWarnings = FALSE)
+for (file in files) {
+  download.file(paste0("https://rforphysics.daverosenman.com/data/", file),
+                file.path("data", file))
+}
+```
 
 ## How the code works {.unnumbered}
 
-Code appears in shaded blocks, with its output directly below. Every number and every figure in this book was produced by the code next to it when the book was built, so if you run the same code you should get the same result.
+Code appears in shaded blocks, with its output directly below. Every number and every figure in this book was produced by the code next to it when the book was built, so if you run the same code you should get the same result. Where random numbers are involved, the code sets a seed so that the results repeat.
 
 Type the code rather than copying it. You will make typos, and reading the error messages they produce is part of learning the language. Then change something, a length, a mass, a time step, and see what happens.
 
+Notes in boxes come in a few kinds. *Tips* and *warnings* are what they sound like. In the deep dive, *Going further* notes point to methods for graduate work, and *Coming from MATLAB or Python* notes translate an idea for readers who know those languages.
+
 ## Where this book stops {.unnumbered}
 
-This is a tour, and it leaves a great deal out. For the rest of the tidyverse, read *R for Data Science* (<https://r4ds.hadley.nz>), which is free online. For the physics and numerical methods behind orbit simulation, my longer book *Orbital Mechanics with R* (<https://book.orbit-r.com>) picks up where @sec-orbitr ends. @sec-next has the fuller list.
+No book covers all of R, and this one stays close to physics. For the rest of the tidyverse, read *R for Data Science* (<https://r4ds.hadley.nz>), which is free online. For the physics and numerical methods of orbits, my longer book *Orbital Mechanics with R* (<https://book.orbit-r.com>) picks up where @sec-orbitr ends. @sec-further-reading lists more books, on R, on computational physics, and on data analysis and uncertainty.

@@ -227,7 +227,7 @@ period_sim_s / period_small_s
 The simulated period is 2.368 s against the small-angle formula's 2.006 s, 18% longer. The formula is wrong for that swing, and twenty lines of R told you by how much.
 
 ::: {.callout-note title="How good is that number?"}
-The time of the crossing is only known to the nearest step, 0.001 s, so the period is good to about 0.004 s. The exact ratio, from an integral you will meet in a later mechanics course, is 1.1803.
+The time of the crossing is only known to the nearest step, 0.001 s, so the period is good to about 0.004 s. The exact ratio, from an elliptic integral that @sec-calculus evaluates, is 1.1803.
 :::
 
 ## Bigger states
@@ -235,4 +235,8 @@ The time of the crossing is only known to the nearest step, 0.001 s, so the peri
 Nothing here was specific to springs or pendulums. A projectile with air resistance has a state of four numbers ($x$, $y$, $v_x$, $v_y$) and a different line for the acceleration. Three stars pulling on each other have eighteen. It is still the same loop: compute accelerations from the current state, update velocities, update positions, repeat.
 
 For gravity between several bodies, the method of choice is a close relative of Euler-Cromer called **velocity Verlet**, which keeps the bounded energy and is more accurate for the same step. You do not have to write it: @sec-orbitr introduces a package that does it for you and hands back a tibble.
+
+::: {.callout-tip title="Going deeper"}
+@sec-odes covers Runge–Kutta methods, the deSolve package, and chaos. @sec-calculus computes the exact period of the large-amplitude pendulum. @sec-performance shows how to make a slow simulation loop fast.
+:::
 

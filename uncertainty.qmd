@@ -1,0 +1,683 @@
+# Uncertainty and Error Propagation {#sec-uncertainty}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Every result in this book has come with a $\pm$ attached. @sec-dplyr computed standard errors from repeated trials. @sec-fitting took the uncertainty of a slope from `lm()`, pushed it through $g = 4\pi^2/\text{slope}$, and in a callout combined the uncertainties of a length and a period in quadrature. @sec-probability explained where standard errors come from and how to compare two results. This chapter is the general toolkit.
+
+It covers what an uncertainty is when it does not come from repeated readings, how to report one, how to combine several measurements of the same quantity, and how to carry uncertainties through a formula in four ways: by calculus, with R taking the derivatives; by matrix algebra, when the inputs are correlated; by simulation, when the calculus fails; and with the errors package, which does the bookkeeping for you. It ends where every real experiment ends, with systematic uncertainties and a budget that says which ones matter.
+
+## Prerequisites
+
+Three new packages handle uncertainties, physical constants, and units: errors, constants, and quantities. Install them once:
+
+```{r}
+#| eval: false
+install.packages(c("errors", "constants", "quantities"))
+```
+
+`library(quantities)` also attaches the units package, which it builds on. Tibbles normally print three significant figures, too few for a chapter that cares about the fourth digit, so the `pillar.sigfig` option raises that to five. The examples use the pendulum data, summarized as in @sec-dplyr, and the straight-line fit of $T^2$ against $L$ from @sec-fitting:
+
+```{r}
+library(tidyverse)
+library(errors)
+library(constants)
+library(quantities)
+
+options(pillar.sigfig = 5)
+
+pendulum <- read_csv("data/pendulum.csv", show_col_types = FALSE)
+
+pendulum_summary <- pendulum |>
+  mutate(period_s = time_10_s / 10) |>
+  summarise(
+    period_sd = sd(period_s),
+    n         = n(),
+    period_s  = mean(period_s),
+    period_se = period_sd / sqrt(n),
+    .by = length_m
+  ) |>
+  select(length_m, period_s, period_se, n)
+
+fit <- lm(period_s^2 ~ length_m, data = pendulum_summary)
+```
+
+## What an uncertainty is
+
+A measured value is never exactly the true value, and its **uncertainty** says how far off it might be. The convention in physics, written down in the international *Guide to the Expression of Uncertainty in Measurement* (the GUM) that standards laboratories follow, is to express it as a standard deviation. The **standard uncertainty** $u$ of a measured quantity is the standard deviation of the values it could reasonably have, given everything you know. When this book writes $9.84 \pm 0.02$ m/s², the 0.02 is a standard uncertainty.
+
+Errors come in two kinds. A **random** error differs from one reading to the next: your reaction time on the stopwatch, a draft on the pendulum, electronic noise. It shows up as scatter, and averaging $n$ readings shrinks it by $\sqrt{n}$. A **systematic** error is the same every time: a meter stick worn at the end, a stopwatch that runs fast, every length measured to the wrong point. It produces no scatter, so repeating the measurement cannot reveal it, and averaging does nothing to it.
+
+The GUM also sorts uncertainties by how they are evaluated. A **Type A** evaluation is a statistical analysis of repeated readings, such as the standard error $s/\sqrt{n}$ of @sec-dplyr. A **Type B** evaluation uses anything else: an instrument's resolution, a manufacturer's specification, a calibration certificate, a published constant, your judgment of how well you can line up a ruler. The labels describe the method, not the quality. A Type B uncertainty is a standard deviation like any other and combines with Type A ones in exactly the same way.
+
+The commonest Type B evaluation is for resolution. A meter stick with millimeter marks, read to the nearest mark, says the length lies somewhere within $\pm 0.5$ mm of the reading, with no reason to prefer any point in that range. That is a uniform distribution of half-width $a = 0.5$ mm, and a uniform distribution has standard deviation $a/\sqrt{3}$. Check it with the random numbers of @sec-probability:
+
+```{r}
+set.seed(1)
+reading_error_mm <- runif(100000, min = -0.5, max = 0.5)
+sd(reading_error_mm)
+0.5 / sqrt(3)
+```
+
+So reading to the nearest millimeter contributes 0.29 mm, not 0.5 mm. The same rule turns any statement of the form "within $\pm a$" into a standard uncertainty.
+
+Calibration certificates and data sheets usually quote an **expanded uncertainty** $U = k\,u$: a standard uncertainty multiplied by a **coverage factor** $k$, usually $k = 2$, which for a normal distribution covers about 95% of the probability. A certificate that says "$\pm 0.05$ mm ($k = 2$)" means $u = 0.025$ mm. Divide before you combine.
+
+Independent contributions combine in quadrature, for reasons @sec-uncertainty-linear explains, into the **combined standard uncertainty** $u_c$. Here is a Type B budget for a single pendulum length, measured with a meter stick from the pivot to the center of the bob. `tribble()` builds a small tibble row by row, which reads well for a table typed by hand:
+
+```{r}
+length_budget <- tribble(
+  ~source,                     ~half_width_mm,
+  "meter stick resolution",    0.5,
+  "locating the pivot",        1.0,
+  "locating the bob's center", 3.0
+) |>
+  mutate(u_mm = half_width_mm / sqrt(3))
+
+length_budget
+
+length_budget |>
+  summarise(u_c_mm = sqrt(sum(u_mm^2)))
+```
+
+The combined standard uncertainty is 1.8 mm, about the 2 mm @sec-fitting assumed for a single length. Finding the center of the bob by eye dominates, and the meter stick's markings hardly matter. The expanded uncertainty with $k = 2$ would be 3.7 mm. Physics papers usually quote standard uncertainties and calibration certificates expanded ones, so always say which you mean.
+
+## Reporting a result
+
+An uncertainty is itself an estimate, and @sec-probability showed that one based on a few readings is uncertain by tens of percent. Quoting it to more digits than that claims a precision nobody has. The conventions:
+
+- Round the uncertainty to one or two significant figures. A common rule is to keep two when the leading digit is 1 or 2, because rounding 0.15 to one figure changes it by a third. The Particle Data Group keeps two when the first three digits of the uncertainty lie between 100 and 354 and one when they lie between 355 and 949.
+- Round the value to the same decimal place as the uncertainty.
+- Keep full precision during the calculation and round only what you report.
+- Give the units, and for an expanded uncertainty the coverage factor.
+
+Take the slope result of @sec-fitting:
+
+```{r}
+slope    <- coef(fit)[["length_m"]]
+slope_se <- sqrt(vcov(fit)["length_m", "length_m"])
+
+g_fit    <- 4 * pi^2 / slope
+g_fit_se <- g_fit * slope_se / slope
+
+c(g = g_fit, se = g_fit_se, relative = g_fit_se / g_fit)
+```
+
+(`vcov()` is explained in @sec-uncertainty-correlated; the square root of its diagonal holds the standard errors.) The raw numbers are 9.840706 and 0.015771. Reported, that is $g = 9.84 \pm 0.02$ m/s² with one significant figure, or $9.841 \pm 0.016$ m/s² with two. The **relative uncertainty**, $u/|x|$, is 0.16%; it is the number to compare when asking which of two measurements is more precise. Physicists also use a compact **parenthesis notation**, in which the digits in parentheses are the uncertainty in units of the last digit of the value: 9.84(2) m/s² or 9.841(16) m/s².
+
+A short helper does the rounding. `floor(log10(sigma))` is the power of ten of the uncertainty's leading digit, and the number of decimal places follows from it; a negative number of decimals makes `round()` round to tens, hundreds, and so on. `formatC(x, format = "f", digits = d)` prints `x` with exactly `d` decimals, keeping trailing zeros.
+
+```{r}
+format_measurement <- function(value, sigma, sig_figs = 1) {
+  decimals <- sig_figs - 1 - floor(log10(sigma))
+  value <- round(value, digits = decimals)
+  sigma <- round(sigma, digits = decimals)
+  decimals <- max(decimals, 0)
+  paste(formatC(value, format = "f", digits = decimals), "±",
+        formatC(sigma, format = "f", digits = decimals))
+}
+
+format_measurement(g_fit, g_fit_se)
+format_measurement(g_fit, g_fit_se, sig_figs = 2)
+format_measurement(1234.5, 56)
+```
+
+@sec-strings builds a fuller version, and the errors package later in this chapter formats results automatically. The mistakes these conventions prevent are worth listing, because every grader has seen all of them:
+
+- Too many digits: "$g = 9.840706 \pm 0.015771$ m/s²".
+- Mismatched places: "$9.8 \pm 0.016$" hides digits you measured; "$9.8407 \pm 0.02$" claims digits you did not.
+- An uncertainty rounded to zero, as in "$9.84 \pm 0.0$".
+- Quoting the standard deviation of the trials when you mean the standard error of their mean, or the reverse, without saying which.
+- Calling the difference from a textbook value "the error". It is a discrepancy, to be judged against your uncertainty as in @sec-probability.
+
+## Combining measurements
+
+When you repeat a measurement $n$ times under the same conditions, the mean with its standard error $s/\sqrt{n}$ is the best you can do. It treats every reading as equally good. Results with different uncertainties should not count equally, and the way to combine them is the **weighted mean**.
+
+The nine estimates of $g$, one per length, are an example. Each period is known to its own standard error, and $g = 4\pi^2 L/T^2$ turns that into an uncertainty in $g$ of $\sigma_g = 2g\,\sigma_T/T$, the 2 coming from the power of $T$ as in the callout of @sec-fitting:
+
+```{r}
+g_estimates <- pendulum_summary |>
+  mutate(
+    g_m_s2 = 4 * pi^2 * length_m / period_s^2,
+    g_se   = 2 * g_m_s2 * period_se / period_s,
+    weight_share = (1 / g_se^2) / sum(1 / g_se^2)
+  ) |>
+  select(length_m, g_m_s2, g_se, weight_share)
+
+g_estimates
+```
+
+The weighted mean gives each result a weight $w_i = 1/\sigma_i^2$:
+
+$$
+\bar{x} = \frac{\sum_i w_i x_i}{\sum_i w_i}, \qquad
+\sigma_{\bar{x}} = \frac{1}{\sqrt{\sum_i w_i}} .
+$$
+
+It is the value that minimizes $\chi^2 = \sum_i (x_i - \bar{x})^2/\sigma_i^2$, and with equal uncertainties it reduces to the ordinary mean with standard error $\sigma/\sqrt{n}$. The column `weight_share` above is each estimate's fraction of the total weight. A function that returns the weighted mean together with a check of consistency:
+
+```{r}
+weighted_average <- function(x, sigma) {
+  w <- 1 / sigma^2
+  x_mean <- sum(w * x) / sum(w)
+  chi_sq <- sum(w * (x - x_mean)^2)
+  dof <- length(x) - 1
+  tibble(
+    mean    = x_mean,
+    se      = 1 / sqrt(sum(w)),
+    chi_sq  = chi_sq,
+    dof     = dof,
+    birge   = sqrt(chi_sq / dof),
+    p_value = pchisq(chi_sq, df = dof, lower.tail = FALSE)
+  )
+}
+
+weighted_average(g_estimates$g_m_s2, g_estimates$g_se)
+```
+
+The weighted mean is $9.817 \pm 0.006$ m/s², almost the same as the plain average of @sec-dplyr. The other columns ask whether the nine estimates agree with one another as well as their uncertainties say they should. If they do, each $(x_i - \bar{x})/\sigma_i$ is roughly a standard normal number, and $\chi^2$ follows the chi-squared distribution of @sec-probability-chisq with $N - 1 = 8$ degrees of freedom: it should come out near 8, give or take 4. The **Birge ratio** $\sqrt{\chi^2/(N-1)}$ should then be near 1. Here $\chi^2$ is 4.9 and the ratio 0.79, and a $\chi^2$ at least this large would occur 76% of the time. The estimates are consistent.
+
+::: {.callout-warning title="Weights from three trials"}
+Inverse-variance weights are only as good as the uncertainties they come from, and these come from three trials each. The 0.7 m and 0.8 m estimates carry almost two-thirds of the total weight, not because they were measured more carefully but because their three trials happened to agree. The same roughness makes the $\chi^2$ check only approximate. When every point was measured the same way, as here, with one stopwatch and one pair of hands, a sturdier choice is to pool the scatter of all 27 trials into one timing uncertainty and give it to every length. Exercise 3 does that.
+:::
+
+When results disagree by more than their uncertainties allow, the Birge ratio comes out well above 1. Here are five values of $g$ measured in the same building by five lab groups with different apparatus (the numbers are invented for the example):
+
+```{r}
+lab_groups <- tribble(
+  ~apparatus,   ~g_m_s2, ~g_se,
+  "pendulum",   9.817,   0.006,
+  "photogate",  9.842,   0.016,
+  "air track",  9.779,   0.011,
+  "drop tower", 9.808,   0.009,
+  "Kater",      9.836,   0.008
+)
+
+combined <- weighted_average(lab_groups$g_m_s2, lab_groups$g_se)
+combined
+```
+
+A $\chi^2$ of 21 for 4 degrees of freedom has a p-value of 0.0003. These results do not agree, and the 0.004 m/s² uncertainty of their average is too small to believe. The **pull** of each result, its distance from the average in its own standard deviations, shows where the trouble is:
+
+```{r}
+lab_groups |>
+  mutate(pull = (g_m_s2 - combined$mean) / g_se)
+```
+
+The air-track result is 3.4 of its standard deviations below the average, and the Kater pendulum is 2.4 above it. The right response is to look for a mistake, and the air track, which gives $g$ from a small acceleration down a gentle slope, is a natural suspect. If none can be found, the uncertainty of the average must still admit the disagreement. The Particle Data Group, which averages measurements of particle properties for its *Review of Particle Physics*, faces this all the time. When the Birge ratio, which it calls the scale factor $S$, exceeds 1, it multiplies the uncertainty of the average by $S$, on the reasoning that some of the uncertainties were underestimated and it cannot tell which. When $S$ is very large it may decline to quote an average at all.
+
+```{r}
+combined |>
+  mutate(se_scaled = se * max(1, birge)) |>
+  select(mean, se, birge, se_scaled)
+```
+
+The average becomes $9.817 \pm 0.009$ m/s². Scaling does not move the average; it only admits how poorly the inputs agree. (The PDG's procedure has refinements, such as leaving very imprecise measurements out of the calculation of $S$.)
+
+## Propagation by derivatives {#sec-uncertainty-linear}
+
+Suppose a result $f(x_1, \ldots, x_n)$ is computed from independent inputs with standard uncertainties $\sigma_i$. Expand $f$ to first order about the measured values: a small error $\delta_i$ in input $i$ shifts the result by $(\partial f/\partial x_i)\,\delta_i$. The variance of a sum of independent terms is the sum of their variances, so
+
+$$
+\sigma_f^2 = \sum_i \left(\frac{\partial f}{\partial x_i}\right)^2 \sigma_i^2 .
+$$
+
+The derivative $\partial f/\partial x_i$ is the **sensitivity** of the result to input $i$, and $|\partial f/\partial x_i|\,\sigma_i$ is that input's **contribution** to the uncertainty. The formula is exact for a linear function and a good approximation whenever the uncertainties are small enough that $f$ is nearly linear over a range of $\pm\sigma_i$ around each input. Three special cases cover most hand calculations:
+
+- **Sums and differences**, $f = x \pm y$: $\sigma_f^2 = \sigma_x^2 + \sigma_y^2$. Absolute uncertainties add in quadrature. This is why a small difference of two large numbers, such as a weak signal minus a large background, can be very uncertain.
+- **Products and quotients**, $f = xy$ or $f = x/y$: $(\sigma_f/f)^2 = (\sigma_x/x)^2 + (\sigma_y/y)^2$. Relative uncertainties add in quadrature.
+- **Powers**, $f = x^n$: $\sigma_f/|f| = |n|\,\sigma_x/|x|$. A power multiplies the relative uncertainty.
+
+Together they give the callout of @sec-fitting: for $g = 4\pi^2 L/T^2$, $(\sigma_g/g)^2 = (\sigma_L/L)^2 + (2\sigma_T/T)^2$.
+
+For anything less tidy, let R take the derivatives. `D()` differentiates an expression symbolically. The expression is captured unevaluated with `quote()`:
+
+```{r}
+g_expr <- quote(4 * pi^2 * L / T^2)
+D(g_expr, "L")
+D(g_expr, "T")
+```
+
+The results are themselves unevaluated expressions, correct but not simplified. `eval()` computes one with the values you give it in a list:
+
+```{r}
+eval(D(g_expr, "T"), list(L = 0.500, T = 1.42))
+```
+
+`deriv()` handles several variables at once. It returns an expression that computes the value of $f$ with the gradient attached as an attribute:
+
+```{r}
+g_grad <- deriv(g_expr, c("L", "T"))
+eval(g_grad, list(L = 0.500, T = 1.42))
+```
+
+For a length of 0.500 m and a period of 1.42 s, $g$ is 9.79 m/s², and the sensitivities are 19.6 m/s² per meter of length and $-13.8$ m/s² per second of period. That is everything the propagation formula needs. Wrap it in a function that takes an expression and named vectors of values and uncertainties, and returns the result, its uncertainty, and an **uncertainty budget** listing each input's contribution:
+
+```{r}
+propagate <- function(expr, values, sigmas) {
+  sigmas <- sigmas[names(values)]
+  result <- eval(deriv(expr, names(values)), as.list(values))
+  sensitivity  <- attr(result, "gradient")[1, ]
+  contribution <- sensitivity * sigmas
+
+  list(
+    value  = as.numeric(result),
+    sigma  = sqrt(sum(contribution^2)),
+    budget = tibble(
+      input        = names(values),
+      value        = values,
+      sigma        = sigmas,
+      sensitivity  = sensitivity,
+      contribution = abs(contribution),
+      share        = contribution^2 / sum(contribution^2)
+    )
+  )
+}
+```
+
+`sigmas[names(values)]` puts the uncertainties in the same order as the values, whatever order you typed them in, and `as.numeric()` strips the gradient attribute from the result. The `share` column is each input's fraction of the total variance. Here is the single pendulum reading of @sec-fitting's callout:
+
+```{r}
+g_single <- propagate(
+  g_expr,
+  values = c(L = 0.500, T = 1.42),
+  sigmas = c(L = 0.002, T = 0.01)
+)
+g_single
+```
+
+The result is $g = 9.79 \pm 0.14$ m/s², the 1.5% of @sec-fitting. The budget says where it comes from: the stopwatch contributes 0.138 m/s² and 93% of the variance, the meter stick 0.039 m/s² and 7%. Because contributions add in quadrature, the smaller one barely matters. Removing the length uncertainty entirely would shrink the total only from 0.143 to 0.138 m/s². To improve this measurement, time more swings; a better ruler would be wasted money.
+
+A second example. Light passing from air into a transparent block bends according to Snell's law, $\sin\theta_1 = n \sin\theta_2$, taking the refractive index of air as 1. With angles read from a protractor to half a degree, $\theta_1 = 40.0 \pm 0.5°$ and $\theta_2 = 25.5 \pm 0.5°$:
+
+```{r}
+snell <- propagate(
+  quote(sin(theta1 * pi / 180) / sin(theta2 * pi / 180)),
+  values = c(theta1 = 40.0, theta2 = 25.5),
+  sigmas = c(theta1 = 0.5, theta2 = 0.5)
+)
+snell$value
+snell$sigma
+snell$budget
+```
+
+The refractive index is $n = 1.49 \pm 0.03$, about right for a block of acrylic or glass, and the refracted angle accounts for three quarters of the variance. The relative sensitivity of $\sin\theta$ to $\theta$ is $\cot\theta$, which is larger for the smaller angle, so the smaller angle is the one to measure carefully. Note how the angles went in: in degrees, as they were measured, with the conversion to radians inside the formula. The derivative then includes the factor $\pi/180$ that turns a 0.5° uncertainty into radians. Propagate "0.5" through a formula written in radians and the uncertainty comes out 57 times too large.
+
+## Correlated inputs {#sec-uncertainty-correlated}
+
+The formula above assumes independent inputs. Quantities that come out of the same fit are usually not independent. `vcov()` returns the **covariance matrix** of a fit's parameters, with the variances (the squared standard errors) on the diagonal and the covariances off it, and `cov2cor()` converts it into a matrix of correlation coefficients:
+
+```{r}
+Sigma <- vcov(fit)
+Sigma
+cov2cor(Sigma)
+```
+
+The intercept and slope of the pendulum fit have a correlation of $-0.92$. The reason is geometric. The lengths run from 0.2 to 1.0 m, and a line fitted through them pivots about their middle; if it comes out a little steeper, it must cross the axis a little lower.
+
+With correlated inputs, the propagation formula gains cross terms. It is neatest in matrix form,
+
+$$
+\sigma_f^2 = \sum_{i,j} \frac{\partial f}{\partial x_i}\frac{\partial f}{\partial x_j}\,\Sigma_{ij} = J\,\Sigma\,J^{\mathsf{T}} ,
+$$
+
+where $J$ is the row of partial derivatives, the Jacobian. Without correlations $\Sigma$ is diagonal and this reduces to the earlier formula. Take the value of $T^2$ the fit predicts at $L = 0.6$ m, $a + bL$, whose derivatives with respect to the intercept $a$ and the slope $b$ are 1 and 0.6. In R, `%*%` is matrix multiplication and `t()` the transpose, and a plain vector counts as a column (@sec-linear-algebra has the details):
+
+```{r}
+J <- c(1, 0.6)
+
+sqrt(t(J) %*% Sigma %*% J)        # with the covariance
+sqrt(sum(J^2 * diag(Sigma)))      # pretending the two are independent
+```
+
+With the covariance, the predicted $T^2$ is uncertain by 0.0017 s². Ignoring it gives 0.0057 s², more than three times too large, because the negative correlation makes errors in the slope and intercept partly cancel in the middle of the data. Ignoring a correlation can err in either direction; which one depends on its sign and on the signs of the derivatives. `predict()` does this calculation internally and agrees:
+
+```{r}
+predict(fit, newdata = tibble(length_m = 0.6), se.fit = TRUE)$se.fit
+```
+
+## Monte Carlo propagation
+
+Linear propagation needs derivatives and assumes the function is nearly linear across the uncertainties. **Monte Carlo propagation** needs neither. Draw many sets of inputs from their distributions, compute the result for each set, and summarize the spread of the results. The GUM has a supplement devoted to the method. For the single pendulum reading:
+
+```{r}
+set.seed(2)
+n_draws <- 100000
+L_draws <- rnorm(n_draws, mean = 0.500, sd = 0.002)
+T_draws <- rnorm(n_draws, mean = 1.42, sd = 0.01)
+g_draws <- 4 * pi^2 * L_draws / T_draws^2
+
+sd(g_draws)
+quantile(g_draws, probs = c(0.16, 0.50, 0.84))
+```
+
+The standard deviation of the draws is 0.143 m/s², the same as the linear result, and the 16th and 84th percentiles, which bracket the central 68% of the draws, sit about 0.14 m/s² either side of the median. When the two methods agree, the linear approximation was good enough.
+
+Inputs need not be normal. Replace the length's normal distribution with the three uniform contributions of the length budget earlier in the chapter, drawn separately and added:
+
+```{r}
+L_draws <- 0.500 +
+  runif(n_draws, -0.0005, 0.0005) +   # meter stick resolution
+  runif(n_draws, -0.001, 0.001) +     # locating the pivot
+  runif(n_draws, -0.003, 0.003)       # locating the bob's center
+g_draws <- 4 * pi^2 * L_draws / T_draws^2
+
+sd(g_draws)
+```
+
+The answer hardly changes, because the stopwatch dominates.
+
+Linear propagation fails when an uncertainty is large enough that the function curves noticeably across it. Astronomers meet this with parallax. A star's distance in parsecs is the reciprocal of its parallax in arcseconds, so with the parallax in milliarcseconds (mas), $d = 1000/p$. For a faint star with $p = 10 \pm 4$ mas, a 40% uncertainty, linear propagation gives $d = 100 \pm 40$ pc. Simulate instead:
+
+```{r}
+set.seed(3)
+parallax_mas <- rnorm(n_draws, mean = 10, sd = 4)
+distance_pc  <- 1000 / parallax_mas
+
+quantile(distance_pc, probs = c(0.16, 0.50, 0.84))
+mean(distance_pc < 0)
+sd(distance_pc)
+```
+
+The median is 99 pc, but the central 68% runs from 71 to 164 pc. The distance is $99^{+65}_{-28}$ pc, strongly lopsided. Six draws in a thousand have a negative parallax and so a negative distance, which is meaningless, and the standard deviation of the draws, over 3500 pc, is set by the few draws with a parallax close to zero. For a result like this, quote percentiles and never the standard deviation. @fig-uncertainty-parallax shows the shape:
+
+```{r}
+#| label: fig-uncertainty-parallax
+#| fig-cap: "Monte Carlo distances for a parallax of 10 ± 4 mas (histogram of the draws between 0 and 400 pc) and the normal distribution of 100 ± 40 pc that linear propagation predicts (red)."
+#| fig-alt: "A histogram of simulated distances that is empty below about 40 parsecs, rises steeply to a peak near 80 parsecs, and falls slowly, with a long tail still visible at 400 parsecs. A red symmetric bell curve centered on 100 parsecs is too high on the left, too low at the peak, and drops to nearly zero by 220 parsecs, where the histogram is still above zero."
+#| fig-width: 6
+#| fig-height: 3.5
+tibble(distance_pc) |>
+  filter(distance_pc > 0, distance_pc < 400) |>
+  ggplot(aes(x = distance_pc)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 5, boundary = 0,
+                 fill = "gray75") +
+  geom_function(fun = dnorm, args = list(mean = 100, sd = 40),
+                color = "firebrick") +
+  labs(x = "Distance (pc)", y = "Density (1/pc)")
+```
+
+The simulated distances peak below 100 pc and trail off slowly to large distances, while the normal curve predicts a symmetric spread and nothing beyond about 220 pc. The cure is to keep working with the quantity you measured, whose uncertainty is normal, for as long as possible, and when you must convert, to report percentiles.
+
+::: {.callout-tip title="When to simulate"}
+Check a linear result with a Monte Carlo whenever a relative uncertainty reaches 10% or so, whenever the function has a maximum, a minimum, or a singularity near the measured values, or whenever an input's distribution is far from normal. It costs three lines. If the two agree, report the linear result with more confidence; if they disagree, report the Monte Carlo percentiles.
+:::
+
+Monte Carlo handles correlated inputs too, once you can draw correlated random numbers. The Cholesky decomposition, `chol()`, factors a covariance matrix as $\Sigma = R^{\mathsf{T}} R$ with $R$ upper triangular. If the rows of a matrix $Z$ are independent pairs of standard normal numbers, the rows of $Z R$ have covariance $R^{\mathsf{T}} R = \Sigma$. Add the fitted values and you have draws of the intercept and slope with the right correlation:
+
+```{r}
+set.seed(4)
+z <- matrix(rnorm(2 * n_draws), ncol = 2)
+param_draws <- z %*% chol(Sigma)
+
+intercept_draws <- coef(fit)[["(Intercept)"]] + param_draws[, 1]
+slope_draws     <- coef(fit)[["length_m"]] + param_draws[, 2]
+
+cor(intercept_draws, slope_draws)
+sd(intercept_draws + slope_draws * 0.6)
+```
+
+The draws have the fit's correlation of $-0.92$, and the predicted $T^2$ at 0.6 m scatters by 0.0017 s², as $J\Sigma J^{\mathsf{T}}$ said. `MASS::mvrnorm(n_draws, mu = coef(fit), Sigma = Sigma)` does the same job in one line. The MASS package comes with R; call it with `MASS::` rather than attaching it with `library(MASS)`, which would mask dplyr's `select()`.
+
+## Automatic propagation with errors
+
+Writing out derivatives for every calculation gets old. The errors package attaches an uncertainty to a number and propagates it automatically, to first order, through arithmetic and the standard mathematical functions. `set_errors()` creates such a number:
+
+```{r}
+L_m <- set_errors(0.500, 0.002)
+T_s <- set_errors(1.42, 0.01)
+
+g_single_m_s2 <- 4 * pi^2 * L_m / T_s^2
+g_single_m_s2
+```
+
+The result prints in parenthesis notation with one significant figure of uncertainty: 9.8(1) means $9.8 \pm 0.1$. `format()` gives other styles. Its `digits` argument sets the number of significant figures in the uncertainty, and `digits = "pdg"` applies the Particle Data Group's rule. `errors()` extracts the uncertainty and `drop_errors()` the bare value:
+
+```{r}
+format(g_single_m_s2, notation = "plus-minus", digits = 2)
+format(g_single_m_s2, digits = "pdg")
+errors(g_single_m_s2)
+drop_errors(g_single_m_s2)
+```
+
+These are the 9.789 and 0.143 that `propagate()` found, with no derivatives in sight. `options(errors.notation = "plus-minus")` changes the default for the rest of a session.
+
+An errors column works inside `mutate()`, and the uncertainty of $g$ that needed an explicit formula in the weighted-mean section now comes for free. The column types print as `(err)`:
+
+```{r}
+pendulum_errors <- pendulum_summary |>
+  mutate(
+    period_s = set_errors(period_s, period_se),
+    g_m_s2   = 4 * pi^2 * length_m / period_s^2
+  ) |>
+  select(length_m, period_s, g_m_s2)
+
+pendulum_errors
+```
+
+Averaging the column needs care. The two summaries below look as if they should agree:
+
+```{r}
+pendulum_errors |>
+  summarise(g_by_mean = mean(g_m_s2), g_by_sum = sum(g_m_s2) / n())
+```
+
+They do not. `sum()` propagates as you would expect: the uncertainty of the sum is the quadrature sum of the nine uncertainties, and dividing by 9 gives about 0.01 m/s². `mean()` follows a rule of its own: the package sets the uncertainty of a mean to the larger of the average individual uncertainty and the standard error of the values, here about 0.03 m/s², the typical uncertainty of a single estimate. Neither is the inverse-variance weighted mean, and the package's `weighted.mean()` follows the same rule as its `mean()`. To combine measurements, use `weighted_average()` from earlier.
+
+The package also tracks correlations, and its handling of the simplest case is worth seeing:
+
+```{r}
+L_m - L_m
+L_m - set_errors(0.500, 0.002)
+```
+
+The package knows that both operands of `L_m - L_m` are the same measurement, treats them as perfectly correlated, and returns exactly zero with zero uncertainty, which is right: a length minus itself is zero however poorly the length is known. Two separate measurements that happen to share a value and an uncertainty differ by $0.000 \pm 0.003$ m, or $\sqrt{2} \times 0.002$ m, also right. A hand calculation that treats every symbol as an independent input gets the first case wrong.
+
+Other correlations you declare yourself, with `covar()` for a covariance or `correl()` for a correlation coefficient. Give the fit's intercept and slope their covariance and the prediction at 0.6 m matches the matrix calculation:
+
+```{r}
+intercept_s2 <- set_errors(coef(fit)[["(Intercept)"]], sqrt(Sigma[1, 1]))
+slope_s2_m   <- set_errors(coef(fit)[["length_m"]], sqrt(Sigma[2, 2]))
+covar(intercept_s2, slope_s2_m) <- Sigma[1, 2]
+
+prediction_s2 <- intercept_s2 + slope_s2_m * 0.6
+prediction_s2
+errors(prediction_s2)
+```
+
+The package has limits, those of first-order propagation plus a few of its own. The most important is that it is linear. For the parallax it gives the symmetric answer that the Monte Carlo showed to be wrong:
+
+```{r}
+1000 / set_errors(10, 4)
+```
+
+The others:
+
+- `mean()` and `weighted.mean()` follow the rule described above, not the weighted mean.
+- It tracks correlations only between quantities computed in your session. Numbers you type in from elsewhere start out independent unless you declare their covariances.
+- Only arithmetic and the standard math functions propagate. A number that comes out of `uniroot()`, `integrate()`, or a simulation loses its uncertainty, and you are back to `propagate()` or Monte Carlo.
+- Two-digit uncertainties in scientific notation sometimes print with a stray space inside the parentheses, as in "( 15)"; `notation = "plus-minus"` avoids it.
+- It knows nothing about units. That is what the quantities package adds.
+
+## Constants with uncertainties
+
+The constants package holds the CODATA 2022 recommended values of the fundamental physical constants, the internationally agreed set, together with their uncertainties. `lookup()` searches the table by name, and the list `syms_with_errors` holds each constant as an errors object, named by its symbol:
+
+```{r}
+lookup("gravitation")
+
+G <- syms_with_errors$bg
+format(G, notation = "plus-minus", digits = 2)
+errors(G) / drop_errors(G)
+```
+
+The Newtonian constant of gravitation, symbol `bg` for "big G", is $(6.67430 \pm 0.00015) \times 10^{-11}$ m³ kg⁻¹ s⁻², or $6.674\,30(15) \times 10^{-11}$ in parenthesis notation. Its relative uncertainty of 22 parts per million makes it one of the least precisely known fundamental constants, far behind $c$, $h$, and $e$, which are now exact.
+
+A pendulum and $G$ together weigh the Earth. At the surface $g = GM/R^2$, so $M = gR^2/G$. Use the pendulum's $g = 9.82 \pm 0.01$ m/s² from @sec-dplyr and a mean radius of $6371 \pm 10$ km. That $\pm 10$ km is not a measurement uncertainty: the Earth is not a sphere, its equatorial radius exceeds its polar radius by about 21 km, and the uncertainty says how well one number describes it.
+
+```{r}
+g_lab_m_s2 <- set_errors(9.82, 0.01)
+R_earth_m  <- set_errors(6.371e6, 1e4)
+
+M_earth_kg <- g_lab_m_s2 * R_earth_m^2 / G
+format(M_earth_kg, notation = "plus-minus", digits = 2)
+```
+
+The result, $(5.972 \pm 0.020) \times 10^{24}$ kg, agrees with the accepted mass of the Earth, $5.972 \times 10^{24}$ kg. The formula ignores the Earth's rotation, which lowers the measured $g$ at mid-latitudes by nearly 0.02 m/s², a systematic effect larger than the stated uncertainty, so the perfect agreement is partly luck. `propagate()` shows which input matters:
+
+```{r}
+earth <- propagate(
+  quote(g * R^2 / G),
+  values = c(g = 9.82, R = 6.371e6, G = drop_errors(G)),
+  sigmas = c(g = 0.01, R = 1e4, G = errors(G))
+)
+earth$budget |>
+  select(input, contribution, share)
+```
+
+The radius contributes 90% of the variance and the pendulum the rest. $G$, for all its fame as a poorly known constant, contributes a share too small to matter.
+
+The quantities package combines errors with the units package, so that a number carries a unit and an uncertainty together and both propagate. `set_quantities()` takes a value, a unit, and an uncertainty, and `syms_with_quantities` holds the constants with their units:
+
+```{r}
+g_q <- set_quantities(9.82, m/s^2, 0.01)
+R_q <- set_quantities(6371, km, 10)
+
+g_q * R_q^2 / syms_with_quantities$bg
+```
+
+Kilometers and meters were reconciled without being asked, and the result came out in kilograms. Get an exponent wrong in the formula and the unit comes out wrong too, which is a free check on the algebra. @sec-numbers covers the units package in detail.
+
+## Systematic uncertainties
+
+Everything so far has treated uncertainties as random. Systematic errors behave differently because they shift every reading the same way. Averaging cannot reduce them, and the scatter of the data cannot reveal them.
+
+The classic pendulum example is the length. The physics needs the distance from the pivot to the center of the bob, but it is easy to measure to the top of the bob instead, which makes every length too short by the bob's radius. The standard way to find the effect of such an error is to change the assumption and redo the analysis. Wrap the analysis in a function whose arguments are the assumptions, here an offset added to every length, a scale factor for the meter stick, and a rate factor for the stopwatch, and have it return $g$ both ways, by the averaging of @sec-dplyr and the slope of @sec-fitting:
+
+```{r}
+pendulum_g <- function(offset_m = 0, length_scale = 1, clock_rate = 1) {
+  data <- pendulum_summary |>
+    mutate(
+      length_m = (length_m + offset_m) * length_scale,
+      period_s = period_s * clock_rate
+    )
+  slope <- coef(lm(period_s^2 ~ length_m, data = data))[["length_m"]]
+  c(
+    averaging = mean(4 * pi^2 * data$length_m / data$period_s^2),
+    slope     = 4 * pi^2 / slope
+  )
+}
+
+nominal <- pendulum_g()
+nominal
+pendulum_g(offset_m = 0.010) - nominal
+```
+
+If every length were 1.0 cm short, the averaging method would be off by 0.21 m/s², more than thirty times its statistical uncertainty of 0.006 m/s² from @sec-dplyr. Timing 300 trials per length instead of 3 would shrink the statistical part tenfold and leave the shift exactly where it is. The slope does not move at all. A constant offset in $L$ slides the line sideways, which changes the intercept and leaves the slope alone. That is the check on the apparatus that @sec-fitting promised.
+
+The intercept does more than absorb an offset; it measures it. With an offset $\delta$ the law reads $T^2 = (4\pi^2/g)(L + \delta)$, so the intercept is the slope times $\delta$:
+
+```{r}
+coefs <- summary(fit)$coefficients
+offset_mm    <- 1000 * coefs["(Intercept)", "Estimate"] / slope
+offset_se_mm <- 1000 * coefs["(Intercept)", "Std. Error"] / slope
+
+c(offset_mm = offset_mm, se_mm = offset_se_mm,
+  sigmas_from_10_mm = (10 - offset_mm) / offset_se_mm)
+```
+
+The data say the lengths are off by $1.2 \pm 1.0$ mm: consistent with zero, and more than eight standard errors away from the 10 mm that measuring to the top of a 1 cm bob would produce. The lengths were measured to the center. This millimeter also settles a loose end from Part I. Correct the lengths by it and the two methods agree to about 0.001 m/s²:
+
+```{r}
+pendulum_g(offset_m = offset_mm / 1000)
+```
+
+The gap between the 9.82 m/s² of @sec-dplyr and the 9.84 m/s² of @sec-fitting is the intercept: averaging assumes the line passes through the origin, and the fit lets the data decide.
+
+Whether to apply such a correction is a judgment call. This one is barely more than one standard error from zero, so the usual choice is not to correct but to carry an uncertainty for the offset. Finding the center of the bob by eye was the largest item in the length budget at the start of this chapter, and if you sighted the same way at every length, that error is common to all nine lengths: systematic, not random. Take its standard uncertainty as 1 mm, about what the intercept allows. Add two more Type B estimates: suppose the meter stick's scale is good to $\pm 0.5$ mm over its full meter, and the stopwatch's rate to $\pm 0.01\%$, both as uniform half-widths, so each standard uncertainty is the half-width divided by $\sqrt{3}$. Shifting each assumption by its standard uncertainty and recording how far $g$ moves is the first-order propagation of @sec-uncertainty-linear done numerically, with the whole analysis as the function. The statistical uncertainties are the standard error of the mean of the nine estimates and the standard uncertainty of the fitted $g$:
+
+```{r}
+statistical <- c(
+  averaging = sd(g_estimates$g_m_s2) / sqrt(nrow(g_estimates)),
+  slope     = g_fit_se
+)
+
+u_offset_m <- 0.001                 # common offset of every length
+u_scale    <- 0.0005 / sqrt(3)      # meter stick, relative
+u_rate     <- 0.0001 / sqrt(3)      # stopwatch, relative
+
+budget <- rbind(
+  "Timing scatter"    = statistical,
+  "Length offset"     = pendulum_g(offset_m = u_offset_m) - nominal,
+  "Meter stick scale" = pendulum_g(length_scale = 1 + u_scale) - nominal,
+  "Stopwatch rate"    = pendulum_g(clock_rate = 1 + u_rate) - nominal
+) |>
+  abs() |>
+  as_tibble(rownames = "source") |>
+  mutate(type = c("A", "B", "B", "B"), .after = source)
+```
+
+`rbind()` stacks the named vectors into a matrix with one row per source, `as_tibble(rownames = "source")` turns the row names into a column, and `.after` places the new `type` column second.
+
+## An uncertainty budget for the pendulum
+
+A budget table is how an experiment reports its uncertainties: every source, how it was evaluated, and what it contributes. Add the systematic and combined totals, in quadrature, and print it with `knitr::kable()`, as in @sec-reports:
+
+```{r}
+totals <- bind_rows(
+  budget |>
+    filter(type == "B") |>
+    summarise(source = "Systematic total", type = "",
+              averaging = sqrt(sum(averaging^2)), slope = sqrt(sum(slope^2))),
+  budget |>
+    summarise(source = "Combined", type = "",
+              averaging = sqrt(sum(averaging^2)), slope = sqrt(sum(slope^2)))
+)
+
+budget |>
+  bind_rows(totals) |>
+  knitr::kable(
+    digits = 4,
+    col.names = c("Source", "Type", "Averaging (m/s²)", "Slope (m/s²)")
+  )
+```
+
+The slope's entry for the length offset is zero, as it should be. The two columns tell different stories. The averaging method's $\pm 0.006$ m/s² from @sec-dplyr was honest about the timing scatter and silent about the length offset, which dominates its budget once admitted. The slope method pays for its free intercept with a larger statistical uncertainty and is immune to the offset in return. Report the parts separately and then combined, so that a reader can see what more data would buy:
+
+- averaging: $g = 9.818 \pm 0.006\,(\text{stat}) \pm 0.021\,(\text{syst})$ m/s², or $9.818 \pm 0.022$ m/s² combined;
+- slope: $g = 9.841 \pm 0.016\,(\text{stat}) \pm 0.003\,(\text{syst})$ m/s², or $9.841 \pm 0.016$ m/s² combined.
+
+For the averaging method, more trials would buy almost nothing: the systematic part dominates. For the slope method, more trials, or more lengths, would help directly. With all the uncertainties admitted, the two methods end up nearly equally precise, $9.82 \pm 0.02$ and $9.84 \pm 0.02$ m/s², and both are consistent with the accepted 9.81 m/s².
+
+Two cautions about this table. First, Type B estimates are judgment calls. The ones here are assumptions, stated so that someone can disagree with them, and stating them is the point. Second, the budget lists only the effects someone thought of. The finite amplitude of the swing, the mass of the string, and air drag would all belong in the budget of a careful experiment, and an effect nobody thought of cannot appear in any table. The only defense against those is a second, independent method, which is why the agreement of the averaging and slope results is less reassuring than it looks: they share every timing and every length.
+
+::: {.callout-note title="Going further"}
+The GUM itself (JCGM 100:2008) and its supplement on Monte Carlo propagation (JCGM 101:2008) are free to download from the website of the International Bureau of Weights and Measures (BIPM), and they are more readable than their reputation. For combining results whose uncertainties are correlated, such as measurements that share a calibration, the weighted mean generalizes to the "best linear unbiased estimate" (BLUE) used in particle physics. Bayesian analyses treat a systematic effect as a nuisance parameter with a prior distribution and integrate over it; the likelihood that underlies that approach is the subject of @sec-likelihood.
+:::
+
+::: {.callout-tip title="Coming from MATLAB or Python"}
+The errors package is R's counterpart of Python's uncertainties package, whose `ufloat(0.500, 0.002)` also propagates to first order and tracks correlations, so `x - x` is zero there too.
+:::
+
+## From uncertainties to fits
+
+The weighted mean, the chi-squared check, and the covariance matrix of a fit all reappear in @sec-least-squares, which builds weighted straight-line and polynomial fits from them, uses $\chi^2$ to judge whether a model describes the data, and treats the correlations between fitted parameters in full. @sec-likelihood goes beyond least squares, to maximum likelihood and the bootstrap, for problems where the uncertainties are not normal.
+
+## Exercises
+
+1. A resistor's resistance is found from $R = V/I$ with $V = 4.52 \pm 0.02$ V and $I = 0.153 \pm 0.002$ A. Compute $R$ and its uncertainty four ways: with the quotient rule by hand, with `propagate()`, with the errors package, and by Monte Carlo. Which input dominates the budget?
+
+2. A projectile launched at speed $v$ and angle $\theta$ on level ground has range $R = v^2 \sin(2\theta)/g$. Take $v = 10.0 \pm 0.1$ m/s and $\theta = 45 \pm 5°$. What does linear propagation say the angle contributes, and why? Use a Monte Carlo to find the true distribution of $R$, plot its histogram, and compare its median and percentiles with the linear result.
+
+3. Pool the timing scatter of the pendulum data: compute the variance of the three periods at each length, average the nine variances, and take the square root to get one standard deviation for a single period. Give every length the standard error that follows from it, recompute the nine values of $g$ with their uncertainties, and redo the weighted mean and $\chi^2$. How do the weights change, and why do the long strings now count the most?
+
+4. In the method of mixtures, a hot metal sample of mass $m_s$ at temperature $T_s$ is dropped into water of mass $m_w$ at $T_w$, and the mixture settles at $T_f$. The specific heat of the sample is $c_s = m_w c_w (T_f - T_w) / [m_s (T_s - T_f)]$, with $c_w = 4186$ J/(kg K). Take $m_w = 0.2000 \pm 0.0005$ kg, $m_s = 0.1000 \pm 0.0005$ kg, $T_w = 20.0$ °C, $T_f = 23.5$ °C, $T_s = 98.0$ °C, each temperature $\pm 0.2$ °C. Build the budget with `propagate()`. Which measurement would you improve first?
+
+5. Remove the air-track result from `lab_groups` and recompute the weighted average and the Birge ratio. Then put it back, double every uncertainty, and recompute. Explain in a sentence each why neither change is an honest way to deal with a discrepant result.
+
+6. Use `pendulum_g()` to find how a stopwatch that runs 0.5% slow changes both estimates of $g$. Would the intercept, the residuals, or the $\chi^2$ of the weighted mean reveal the problem? What measurement would?
+
+7. Use the constants package to compute the Bohr radius, $a_0 = 4\pi\varepsilon_0\hbar^2/(m_e e^2)$, with uncertainties, from `syms_with_errors` (look up the symbols with `lookup()`). Compare your value and uncertainty with the package's own value of $a_0$. The CODATA constants are correlated with one another, and the package stores the correlation matrix as `codata.cor`. Explain why ignoring those correlations can give the wrong uncertainty even when the value is right.
